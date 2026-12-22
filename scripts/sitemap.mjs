@@ -12,7 +12,7 @@ try {
   console.warn(`sitemap: catalog unreachable (${e.message}), static pages only`);
 }
 const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const paths = ['/', '/library', ...slugs.map((s) => `/song/${encodeURIComponent(s)}`)];
+const paths = ['/', '/library', '/art', ...slugs.map((s) => `/song/${encodeURIComponent(s)}`)];
 writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${xml(SITE + p)}</loc></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync('dist/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 console.log(`sitemap: ${paths.length} pages`);

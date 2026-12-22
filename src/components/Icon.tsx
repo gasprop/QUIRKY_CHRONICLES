@@ -17,6 +17,15 @@ const PATHS = {
   heart: <path d="M12 20s-8-4.9-8-11a4.4 4.4 0 018-2.5A4.4 4.4 0 0120 9c0 6.1-8 11-8 11z" />,
   heartFull: <path d="M12 20s-8-4.9-8-11a4.4 4.4 0 018-2.5A4.4 4.4 0 0120 9c0 6.1-8 11-8 11z" fill="currentColor" />,
   share: <path d="M12 15V4M7 8l5-5 5 5M6 12H5v9h14v-9h-1" />,
+  shuffle: <path d="M3 7h3c6 0 6 10 12 10h3M3 17h3c2.5 0 3.8-1.6 5-3.6M13 10.6C14.2 8.6 15.5 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3" />,
+  repeat: <path d="M17 3l3 3-3 3M20 6H8a4 4 0 00-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 004-4v-1" />,
+  repeatOne: <path d="M17 3l3 3-3 3M20 6H8a4 4 0 00-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 004-4v-1M11 10l1.5-1v6" />,
+  queue: <path d="M4 6h16M4 11h16M4 16h9M17 14v6l4-3z" />,
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3.6" />,
+  sparkle: <path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />,
+  shrink: <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />,
+  playlist: <path d="M4 6h11M4 11h11M4 16h6M19 8v9M19 8l2 1.5M19 17a2.3 2.3 0 11-4.6 0 2.3 2.3 0 014.6 0z" />,
+  line: <path d="M4 8h16M4 13h7M16 14l3 3-3 3M19 17h-4a2 2 0 010-4" />,
   expand: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
 };
 

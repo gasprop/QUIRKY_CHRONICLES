@@ -5,6 +5,8 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
   const items: { label: string; icon: IconName; path: string; on: boolean }[] = [
     { label: 'Home', icon: 'home', path: '/', on: route.page === 'home' },
     { label: 'Library', icon: 'library', path: '/library', on: route.page === 'library' },
+    { label: 'Playlists', icon: 'playlist', path: '/playlists', on: route.page === 'playlists' || route.page === 'playlist' },
+    { label: 'Art', icon: 'sparkle', path: '/art', on: route.page === 'art' },
     ...(nowSlug ? [{ label: 'Listening', icon: 'listen' as const, path: songPath(nowSlug), on: route.page === 'song' }] : []),
   ];
   return (
@@ -15,7 +17,7 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
       </a>
       <nav aria-label="Main">
         {items.map((i) => (
-          <a key={i.label} href={i.path} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}
+          <a key={i.label} href={i.path} className={`${i.on ? 'on' : ''} to-${i.label.toLowerCase()}`} aria-current={i.on ? 'page' : undefined}
             onClick={(e) => inApp(e, () => navigate(i.path))}>
             <Icon name={i.icon} size={17} />
             {i.label}

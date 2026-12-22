@@ -122,6 +122,58 @@ if (!songs.length) {
     check(`${song.slug}: repeat visit uses IndexedDB`, true);
   }
 }
+if (songs.length) {
+  const fresh = await browser.newContext();
+  const tab = await fresh.newPage();
+  tab.on('pageerror', (e) => errors.push(e.message));
+  const first = songs[0];
+  const clock = async () => {
+    const [m, s] = (await tab.locator('.time > span').first().textContent()).split(':');
+    return Number(m) * 60 + Number(s);
+  };
+
+  // instant play: the stems are held back, the MP3 must already be playing
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await tab.route(/\/stems\//, async (route) => { await held; await route.continue(); });
+  await tab.goto(`${APP}/song/${encodeURIComponent(first.slug)}`);
+  await tab.getByRole('button', { name: 'Play', exact: true }).click();
+  await tab.waitForTimeout(6000);
+  check('plays before the stems arrive', (await clock()) > 1, `t=${await clock()}`);
+  release();
+  await tab.getByText(/Stems ready|device cache/).waitFor({ state: 'attached', timeout: 120000 });
+  await tab.unroute(/\/stems\//);
+
+  // search by a few words of a real song
+  const cues = await (await fetch(BASE + first.paths.lyrics)).json().catch(() => []);
+  if (cues.length > 8) {
+    await tab.goto(`${APP}/library`);
+    await tab.getByRole('button', { name: 'Lyrics', exact: true }).click();
+    await tab.getByRole('searchbox', { name: 'Search lyrics' }).fill(cues.slice(2, 4).map((c) => c.text).join(' '));
+    const found = await tab.locator('.hits button').first().waitFor({ timeout: 30000 }).then(() => true, () => false);
+    check('lyric search finds a real line', found);
+  }
+
+  // save for offline, then cut the connection
+  await tab.goto(`${APP}/library`);
+  await tab.evaluate(() => navigator.serviceWorker.ready);
+  await tab.getByRole('button', { name: `More for ${first.title}` }).click();
+  await tab.getByRole('button', { name: 'Save for offline' }).click();
+  const saved = await tab.getByRole('button', { name: 'Remove download' }).waitFor({ timeout: 120000 }).then(() => true, () => false);
+  check('saves a song for offline', saved);
+  if (saved) {
+    await fresh.setOffline(true);
+    await tab.goto(`${APP}/song/${encodeURIComponent(first.slug)}`);
+    const opened = await tab.getByText(/Loaded from your device cache/).waitFor({ state: 'attached', timeout: 60000 }).then(() => true, () => false);
+    check('saved song opens without a connection', opened);
+    if (opened) {
+      await tab.getByRole('button', { name: 'Play', exact: true }).click();
+      await tab.waitForTimeout(3000);
+      check('saved song plays without a connection', (await clock()) > 1.5 && (await tab.locator('.word').count()) > 0, `t=${await clock()}`);
+    }
+  }
+  await fresh.close();
+}
 const clip = songs.find((s) => s.hasVideo && s.paths.video);
 if (clip) {
   await page.setViewportSize({ width: 390, height: 760 });

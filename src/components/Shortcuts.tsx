@@ -2,7 +2,7 @@ import { forwardRef } from 'react';
 
 const KEYS: [string, string][] = [
   ['Space', 'Play or pause'], ['← →', 'Back or forward 5 seconds'], [', .', 'Previous or next lyric line'], ['R', 'Repeat this line'],
-  ['A  B', 'Set loop start and end'], ['L', 'Loop on or off'], ['S', 'Sync lyrics'], ['F', 'Favourite'], ['?', 'This list'],
+  ['A  B', 'Set loop start and end'], ['L', 'Loop on or off'], ['S', 'Sync lyrics'], ['F', 'Favourite'], ['Q', 'Queue'], ['V', 'Living artwork'], ['?', 'This list'],
 ];
 
 export const Shortcuts = forwardRef<HTMLDialogElement>(function Shortcuts(_, ref) {

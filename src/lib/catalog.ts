@@ -1,4 +1,7 @@
 import { BASE_URL } from '../config';
+import { cacheGet } from './cache';
+import { fileKey, versionFor } from './offline';
+import { readPref, writePref } from './prefs';
 import type { Catalog, Checkpoint, LyricCue, Peaks, Song } from './types';
 
 export function mediaUrl(path: string): string {
@@ -29,10 +32,18 @@ export async function fetchCatalog(): Promise<CatalogResult> {
   if (import.meta.env.VITE_USE_MOCK === '1') {
     return { status: 'ok', catalog: (await import('../mock/mock')).mockCatalog };
   }
-  const res = await fetch(`${BASE_URL}catalog.json?t=${Date.now()}`, { cache: 'no-store' });
-  if (res.status === 404) return { status: 'missing' };
-  if (!res.ok) throw new Error(`catalog.json request failed (HTTP ${res.status})`);
-  return { status: 'ok', catalog: parseCatalog(await res.json()) };
+  try {
+    const res = await fetch(`${BASE_URL}catalog.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.status === 404) return { status: 'missing' };
+    if (!res.ok) throw new Error(`catalog.json request failed (HTTP ${res.status})`);
+    const catalog = parseCatalog(await res.json());
+    writePref('catalog', catalog);
+    return { status: 'ok', catalog };
+  } catch (e) { // no connection: the list as it was last time, so downloaded songs can be played
+    const last = readPref<Catalog | null>('catalog', null);
+    if (!last) throw e;
+    return { status: 'ok', catalog: parseCatalog(last) };
+  }
 }
 
 /** Per-song JSON. `no-cache` = keep it cached but revalidate, so re-processed songs show up. */
@@ -44,7 +55,7 @@ async function getJson<T>(path: string): Promise<T> {
 
 export interface SongData { peaks: Peaks | null; lyrics: LyricCue[]; checkpoints: Checkpoint[] }
 
-export async function loadSongData(song: Song, onPart: (part: Partial<SongData>) => void): Promise<string[]> {
+export async function loadSongData(song: Song, onPart: (part: Partial<SongData>) => void, updatedAt = ''): Promise<string[]> {
   if (import.meta.env.VITE_USE_MOCK === '1') {
     onPart((await import('../mock/mock')).mockSongData(song));
     return [];
@@ -52,8 +63,16 @@ export async function loadSongData(song: Song, onPart: (part: Partial<SongData>)
   const failures: string[] = [];
   const part = async <T,>(path: string | null | undefined, apply: (v: T) => Partial<SongData>) => {
     if (!path) return;
-    try { onPart(apply(await getJson<T>(path))); }
-    catch { failures.push(path.split('/').pop()!); }
+    try {
+      let value: T;
+      try { value = await getJson<T>(path); }
+      catch (e) { // offline: the saved copy
+        const bytes = await cacheGet(fileKey(song.slug, versionFor(song.slug, updatedAt), path));
+        if (!bytes) throw e;
+        value = JSON.parse(new TextDecoder().decode(bytes)) as T;
+      }
+      onPart(apply(value));
+    } catch { failures.push(path.split('/').pop()!); }
   };
   await Promise.all([
     part<Peaks>(song.paths.peaks, (peaks) => ({ peaks: Array.isArray(peaks?.peaks) ? peaks : null })),
@@ -61,4 +80,21 @@ export async function loadSongData(song: Song, onPart: (part: Partial<SongData>)
     part<Checkpoint[]>(song.paths.checkpoints, (c) => ({ checkpoints: Array.isArray(c) ? [...c].sort((a, b) => a.timeMs - b.timeMs) : [] })),
   ]);
   return failures;
+}
+
+const lyricCache = new Map<string, Promise<LyricCue[]>>();
+/** Just the words of a song, for searching. A song that fails to load is simply not searched. */
+export function loadLyrics(song: Song, updatedAt: string): Promise<LyricCue[]> {
+  const key = `${song.slug}:${updatedAt}`;
+  let hit = lyricCache.get(key);
+  if (!hit) {
+    hit = (async () => {
+      let found: LyricCue[] = [];
+      await loadSongData({ ...song, paths: { ...song.paths, peaks: null, checkpoints: null } }, (part) => { if (part.lyrics) found = part.lyrics; }, updatedAt)
+        .then((failed) => { if (failed.length) lyricCache.delete(key); });
+      return found;
+    })();
+    lyricCache.set(key, hit);
+  }
+  return hit;
 }

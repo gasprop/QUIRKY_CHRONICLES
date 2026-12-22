@@ -1,26 +1,34 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
-import { audioContext, unlockAudio } from '../audio/context';
+import { audioContext, audioDeck, unlockAudio } from '../audio/context';
 import { Engine } from '../audio/engine';
 import { loadStems } from '../audio/load';
-import { loadSongData, type SongData } from '../lib/catalog';
+import { renderMix } from '../audio/mixdown';
+import { USE_MOCK } from '../config';
 import { songArt } from '../lib/art';
+import { loadSongData, mediaUrl, type SongData } from '../lib/catalog';
 import { fmt } from '../lib/format';
 import { activeLine, groupLines, lineLoop } from '../lib/lyrics';
-import { readPref, readSong, toggleFavourite, useFavourites, writePref, writeSong } from '../lib/prefs';
+import { useMediaSession } from '../lib/media';
+import { savedAudio } from '../lib/offline';
+import { readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong } from '../lib/prefs';
+import { cycleRepeat, getQueue, nextSlug, prevSlug, toggleShuffle, useQueue } from '../lib/queue';
 import { songPath } from '../lib/router';
 import type { Song } from '../lib/types';
+import { openMenu } from '../lib/ui';
 import { Downloads } from './Downloads';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { useEngine, useFrame } from './hooks';
-import { Lyrics } from './Lyrics';
+import { LivingArt } from './LivingArt';
+import { LyricCard } from './LyricCard';
+import { Lyrics, TEXT_SIZES } from './Lyrics';
 import { Mixer } from './Mixer';
+import { QueuePanel } from './QueuePanel';
 import { Shortcuts } from './Shortcuts';
 import { Video } from './Video';
 import { Waveform } from './Waveform';
 
 const RATES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
-const AT_END = { stop: 'Stop', next: 'Play next song', repeat: 'Repeat this song' } as const;
-type AtEnd = keyof typeof AT_END;
+const touch = () => matchMedia('(pointer: coarse)').matches;
 
 export interface PlayerProps {
   song: Song;
@@ -29,6 +37,9 @@ export interface PlayerProps {
   minimized: boolean;
   /** true when the listener picked this song by tapping it, so it should start by itself */
   autoplay: MutableRefObject<boolean>;
+  /** start from this moment (a lyric search result) */
+  jump: { slug: string; at: number } | null;
+  onJumped: () => void;
   onSelect: (slug: string, play: boolean) => void;
   onBack: () => void;
   onExpand: () => void;
@@ -38,20 +49,29 @@ export function Player(props: PlayerProps) {
   const { song, autoplay } = props;
   const [engine, setEngine] = useState<Engine | null>(null);
   useEffect(() => {
-    const e = new Engine(audioContext());
+    const e = new Engine(audioContext(), audioDeck());
     e.duration = song.durationMs / 1000;
     // this song the way it was left: mix and speed
-    const saved = readSong(song.slug);
-    e.volume = saved.volume ?? {};
-    e.mute = new Set(saved.mute);
-    e.solo = new Set(saved.solo);
-    if (RATES.includes(saved.rate ?? 0)) e.rate = saved.rate!;
+    const kept = readSong(song.slug);
+    e.volume = kept.volume ?? {};
+    e.mute = new Set(kept.mute);
+    e.solo = new Set(kept.solo);
+    if (RATES.includes(kept.rate ?? 0)) e.rate = kept.rate!;
     // a shared link can point at a moment: /song/name?t=83
     const at = Number(new URLSearchParams(location.search).get('t'));
     if (at > 0 && location.pathname === songPath(song.slug)) e.seek(at);
-    if (autoplay.current) e.play(); // begins as soon as the stems are decoded
+    // the finished MP3 starts at once, while the stems are still on their way
+    let gone = false;
+    const urls: string[] = [];
+    const local = (url: string) => { urls.push(url); if (!gone) e.setOriginal(url); };
+    if (USE_MOCK) void import('../mock/mock').then((m) => local(URL.createObjectURL(m.mockMix(e.ctx, song))));
+    else if (saved.get()[song.slug]) void savedAudio(song, readSong(song.slug).version ?? saved.get()[song.slug]).then((url) => {
+      if (url) local(url); else if (!gone && song.paths.mp3) e.setOriginal(mediaUrl(song.paths.mp3));
+    });
+    else if (song.paths.mp3) e.setOriginal(mediaUrl(song.paths.mp3));
+    if (autoplay.current) e.play();
     setEngine(e);
-    return () => e.dispose();
+    return () => { gone = true; e.dispose(); urls.forEach((u) => URL.revokeObjectURL(u)); };
   }, [song, autoplay]);
   return engine ? <PlayerView engine={engine} {...props} /> : null;
 }
@@ -59,7 +79,7 @@ export function Player(props: PlayerProps) {
 type Tab = 'lyrics' | 'video' | 'mixer' | 'practice' | 'files';
 let lastTab: Tab = 'lyrics'; // the open tab stays put when the song changes
 
-function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBack, onExpand }: PlayerProps & { engine: Engine }) {
+function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped, onSelect, onBack, onExpand }: PlayerProps & { engine: Engine }) {
   const [tab, setTab] = useState<Tab>(() => (lastTab === 'video' && !(song.hasVideo && song.paths.video) ? 'lyrics' : lastTab));
   useEffect(() => { lastTab = tab; }, [tab]);
   const [find, setFind] = useState('');
@@ -75,12 +95,15 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
   const lines = useMemo(() => groupLines(data.lyrics), [data.lyrics]);
   const liked = useFavourites().has(song.slug);
   const help = useRef<HTMLDialogElement>(null);
-  const [atEnd, setAtEnd] = useState<AtEnd>(() => readPref<AtEnd>('end', 'stop'));
-  const [toast, setToast] = useState('');
+  const queue = useQueue();
+  const [panel, setPanel] = useState<'queue' | 'card' | null>(null);
+  const [living, setLiving] = useState(() => readPref('living', false));
+  const [full, setFull] = useState(false);
+  const [textSize, setTextSize] = useState(() => readPref('text', 1));
   const [lineMark, setLineMark] = useState<{ a: number; b: number } | null>(null);
   const [resume, setResume] = useState<number | null>(() => {
     const pos = readSong(song.slug).pos ?? 0;
-    return pos > 10 && pos < song.durationMs / 1000 - 10 && !(engine.position() > 0) ? pos : null;
+    return pos > 10 && pos < song.durationMs / 1000 - 10 && !(engine.position() > 0) && jump?.slug !== song.slug ? pos : null;
   });
 
   // the time in a shared link is used once
@@ -115,17 +138,44 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
   }, [engine, engine.playing]);
 
   useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(''), 2500);
-    return () => clearTimeout(id);
-  }, [toast]);
+    if (jump?.slug !== song.slug) return;
+    unlockAudio();
+    engine.seek(jump.at);
+    engine.play();
+    onJumped();
+  }, [jump, engine, song.slug, onJumped]);
+
+  // Phones silence Web Audio when the screen locks: hand over to the audio element, with a copy of a custom mix.
+  useEffect(() => {
+    if (!touch()) return;
+    const visibility = () => engine.setHidden(document.visibilityState === 'hidden');
+    visibility();
+    document.addEventListener('visibilitychange', visibility);
+    let mixed = '', url = '', timer: ReturnType<typeof setTimeout> | undefined, gone = false;
+    const prepare = () => {
+      const key = engine.ready && !engine.neutral ? JSON.stringify([engine.volume, [...engine.mute], [...engine.solo]]) : '';
+      if (key === mixed) return;
+      mixed = key;
+      clearTimeout(timer);
+      if (!key) return;
+      timer = setTimeout(() => void renderMix(engine).then((blob) => {
+        if (gone || mixed !== key || !blob) return;
+        if (url) URL.revokeObjectURL(url);
+        url = URL.createObjectURL(blob);
+        engine.setRendered(url);
+      }).catch(() => {}), 700);
+    };
+    prepare();
+    const off = engine.subscribe(prepare);
+    return () => { gone = true; off(); clearTimeout(timer); document.removeEventListener('visibilitychange', visibility); if (url) URL.revokeObjectURL(url); };
+  }, [engine]);
 
   useEffect(() => {
     let alive = true;
-    void loadSongData(song, (part) => { if (alive) setData((d) => ({ ...d, ...part })); })
+    void loadSongData(song, (part) => { if (alive) setData((d) => ({ ...d, ...part })); }, updatedAt)
       .then((f) => { if (alive) setDataErrors(f); });
     return () => { alive = false; };
-  }, [song]);
+  }, [song, updatedAt]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -134,11 +184,12 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
       .then(({ buffers, fromCache }) => {
         if (abort.signal.aborted) return;
         engine.setBuffers(buffers);
+        writeSong(song.slug, { version: updatedAt });
         setLoad({ progress: 1, fromCache });
       })
       .catch((e) => {
         if (abort.signal.aborted) return;
-        engine.pause();
+        if (engine.output !== 'deck') engine.pause(); // the MP3 can carry on without stems
         setLoad({ progress: 0, error: e instanceof Error ? e.message : String(e) });
       });
     return () => abort.abort();
@@ -187,22 +238,29 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
     engine.setLoop(loop);
   };
 
-  const share = async () => {
-    const at = Math.floor(engine.position());
-    const url = `${location.origin}${songPath(song.slug)}${at > 3 ? `?t=${at}` : ''}`;
-    try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: `${song.title} — ${song.artist}`, url });
-      else { await navigator.clipboard.writeText(url); setToast(at > 3 ? `Link copied, starts at ${fmt(at)}` : 'Link copied'); }
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') setToast(url);
-    }
+  const all = songs.map((s) => s.slug);
+  const go = (slug: string | null, play: boolean) => {
+    if (!slug) return;
+    if (slug === song.slug) { engine.seek(0); if (play) engine.play(); } else onSelect(slug, play);
   };
+  const skip = () => go(nextSlug(getQueue(), song.slug, all, true), engine.playing);
+  // like most players: "previous" first restarts the song, a second press goes to the one before
+  const previous = () => { if (engine.position() > 3) engine.seek(0); else go(prevSlug(getQueue(), song.slug, all), engine.playing); };
+  const toggleLiving = () => { writePref('living', !living); setLiving(!living); setTab('lyrics'); };
+  const resizeText = () => { const next = (textSize + 1) % TEXT_SIZES.length; setTextSize(next); writePref('text', next); };
+  const more = () => openMenu(song.slug, [
+    { label: living ? 'Show lyrics' : 'Living artwork', icon: 'sparkle', run: toggleLiving },
+    { label: full ? 'Leave full screen' : 'Full screen', icon: full ? 'shrink' : 'expand', run: () => { setFull(!full); setTab('lyrics'); } },
+    { label: `Lyrics text size (${textSize + 1} of ${TEXT_SIZES.length})`, icon: 'mic', run: resizeText },
+    ...(lines.length ? [{ label: 'Lyric card', icon: 'files' as IconName, run: () => setPanel('card') }] : []),
+    ...(touch() ? [] : [{ label: 'Keyboard shortcuts', icon: 'mixer' as IconName, run: () => help.current?.showModal() }]),
+  ], () => engine.position());
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target as HTMLElement;
-    if (minimized || help.current?.open) return;
+    if (minimized || document.querySelector('dialog[open]')) return;
     if (t.closest('input, select, textarea, video, a')) return;
     const k = e.key.toLowerCase();
     if (k === ' ' && !t.closest('button')) toggle();
@@ -217,6 +275,9 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
     else if (k === 's') document.querySelector<HTMLButtonElement>('.sync')?.click();
     else if (k === 'f') toggleFavourite(song.slug);
     else if (k === '?') help.current?.showModal();
+    else if (k === 'q') setPanel('queue');
+    else if (k === 'v') toggleLiving();
+    else if (k === 'escape' && full) setFull(false);
     else return;
     e.preventDefault();
   };
@@ -243,19 +304,17 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
   const index = Math.max(0, songs.findIndex((s) => s.slug === song.slug));
   const art = songArt(song.slug, index);
   const artStyle = { '--art': art.image, '--deep': art.deep, '--accent': art.accent } as CSSProperties;
-  const skip = (by: number) => onSelect(songs[(index + by + songs.length) % songs.length].slug, engine.playing);
-  // like most players: "previous" first restarts the song, a second press goes to the one before
-  const previous = () => { if (engine.position() > 3) engine.seek(0); else skip(-1); };
+  useMediaSession(engine, song, art.url, previous, skip);
   engine.onEnded = () => {
     writeSong(song.slug, { pos: 0 });
-    if (atEnd === 'repeat') { engine.seek(0); engine.play(); }
-    else if (atEnd === 'next') onSelect(songs[(index + 1) % songs.length].slug, true);
+    if (getQueue().repeat === 'one') { engine.seek(0); engine.play(); }
+    else go(nextSlug(getQueue(), song.slug, all, false), true);
   };
   const needle = find.trim().toLowerCase();
   const pane = tab === 'practice' || tab === 'files' ? tab : 'mixer';
-  const tabs: [Tab, string, Parameters<typeof Icon>[0]['name']][] = [
+  const tabs: [Tab, string, IconName][] = [
     ['lyrics', 'Lyrics', 'mic'],
-    ...(hasVideo ? [['video', 'Video', 'video'] as [Tab, string, 'video']] : []),
+    ...(hasVideo ? [['video', 'Video', 'video'] as [Tab, string, IconName]] : []),
     ['mixer', 'Mixer', 'mixer'],
     ['practice', 'Practice', 'loop'],
     ['files', 'Downloads', 'files'],
@@ -271,6 +330,9 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
       <Icon name={engine.playing ? 'pause' : 'play'} />
     </button>
   );
+  const iconButton = (label: string, icon: IconName, run: () => void, on?: boolean, extra = '') => (
+    <button className={`icon ${on ? 'on' : ''} ${extra}`} aria-label={label} title={label} aria-pressed={on} onClick={run}><Icon name={icon} /></button>
+  );
 
   return (
     <>
@@ -281,10 +343,10 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
             <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
           </button>
           {playButton}
-          <button className="icon" onClick={() => skip(1)} aria-label="Next song"><Icon name="next" /></button>
+          <button className="icon" onClick={skip} aria-label="Next song"><Icon name="next" /></button>
         </div>
       )}
-      <div className="shell" data-tab={tab} data-pane={pane} hidden={minimized} style={artStyle}>
+      <div className="shell" data-tab={tab} data-pane={pane} data-full={full || undefined} hidden={minimized} style={artStyle}>
         <nav className="side" aria-label="Songs">
           <input type="search" placeholder="Find a song" aria-label="Find a song" value={find} onChange={(e) => setFind(e.target.value)} />
           <ul>
@@ -300,18 +362,19 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
         </nav>
 
         <header className="np-top">
-          <button className="icon" onClick={onBack} aria-label="Back"><Icon name="down" /></button>
+          <button className="icon back" onClick={onBack} aria-label="Back"><Icon name="down" /></button>
           <div className="who"><h1 className={song.title.length > 22 ? 'long' : ''} title={song.title}>{song.title}</h1><small>{song.artist}</small></div>
           <div className="np-actions">
-            <button className={`icon ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Favourite" title="Favourite (F)" onClick={() => toggleFavourite(song.slug)}>
-              <Icon name={liked ? 'heartFull' : 'heart'} />
-            </button>
-            <button className="icon" aria-label="Share" title="Copy a link to this moment" onClick={() => void share()}><Icon name="share" /></button>
+            {iconButton('Favourite', liked ? 'heartFull' : 'heart', () => toggleFavourite(song.slug), liked)}
+            {iconButton('Living artwork', 'sparkle', toggleLiving, living)}
+            {iconButton('Full screen', full ? 'shrink' : 'expand', () => { setFull(!full); setTab('lyrics'); }, full, 'wide')}
+            {iconButton('More', 'more', more)}
           </div>
         </header>
 
-        <section className="stage" aria-label="Lyrics">
-          <Lyrics engine={engine} cues={data.lyrics} repeating={repeatingLine} onRepeatLine={repeatLine}>
+        <section className={`stage ${living ? 'is-living' : ''}`} aria-label="Lyrics">
+          {living && <LivingArt engine={engine} art={art} peaks={data.peaks?.peaks ?? null} />}
+          <Lyrics engine={engine} cues={data.lyrics} size={textSize}>
             {resume != null && (
               <span className="chip">
                 <button onClick={() => { unlockAudio(); engine.seek(resume); engine.play(); setResume(null); }}>Resume from {fmt(resume)}</button>
@@ -358,18 +421,6 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
                 ))}
               </div>
             </section>
-            <section aria-label="Playback">
-              <h2>When the song ends</h2>
-              <div className="row">
-                <label>
-                  <span className="sr">When the song ends</span>
-                  <select value={atEnd} onChange={(e) => { setAtEnd(e.target.value as AtEnd); writePref('end', e.target.value); }}>
-                    {Object.entries(AT_END).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                  </select>
-                </label>
-                <button className="btn keys-only" onClick={() => help.current?.showModal()}>Keyboard shortcuts</button>
-              </div>
-            </section>
           </div>
           <div className="pane pane-files"><Downloads song={song} /></div>
         </aside>
@@ -387,27 +438,35 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
             <span className="time"><span ref={timeRef}>0:00.0</span><span>{fmt(duration)}</span></span>
           </div>
           <div className="controls">
+            {iconButton('Shuffle', 'shuffle', toggleShuffle, queue.shuffle)}
+            <button className="icon" onClick={previous} aria-label="Previous song"><Icon name="prev" /></button>
+            {playButton}
+            <button className="icon" onClick={skip} aria-label="Next song"><Icon name="next" /></button>
+            <button className={`icon ${queue.repeat !== 'off' ? 'on' : ''}`} aria-label={`Repeat: ${queue.repeat}`} title={`Repeat: ${queue.repeat}`} onClick={cycleRepeat}>
+              <Icon name={queue.repeat === 'one' ? 'repeatOne' : 'repeat'} />
+            </button>
+          </div>
+          <div className="tools">
             <label className="speed" title="Speed changes pitch too">
               <span className="sr">Speed (changes pitch too)</span>
               <select value={engine.rate} onChange={(e) => engine.setRate(Number(e.target.value))}>
                 {RATES.map((r) => <option key={r} value={r}>{r}×</option>)}
               </select>
             </label>
-            <button className="icon" onClick={previous} aria-label="Previous song"><Icon name="prev" /></button>
-            <button className="icon" onClick={() => engine.seek(engine.position() - 5)} aria-label="Back 5 seconds"><Icon name="back" /></button>
-            {playButton}
-            <button className="icon" onClick={() => engine.seek(engine.position() + 5)} aria-label="Forward 5 seconds"><Icon name="forward" /></button>
-            <button className="icon" onClick={() => skip(1)} aria-label="Next song"><Icon name="next" /></button>
-            <button className={`icon ${looping ? 'on' : ''}`} aria-label="Loop" aria-pressed={looping}
+            <button className="icon" onClick={() => engine.seek(engine.position() - 5)} aria-label="Back 5 seconds"><Icon name="back" size={20} /></button>
+            <button className="icon" onClick={() => engine.seek(engine.position() + 5)} aria-label="Forward 5 seconds"><Icon name="forward" size={20} /></button>
+            <button className={`icon ${looping && !repeatingLine ? 'on' : ''}`} aria-label="Loop" title="A–B loop" aria-pressed={looping}
               onClick={() => { if (mark.a != null && mark.b != null) toggleLoop(); else setTab('practice'); }}>
-              <Icon name="loop" />
+              <span className="ab">A–B</span>
             </button>
+            {iconButton('Repeat this line', 'line', repeatLine, repeatingLine)}
+            {iconButton('Queue', 'queue', () => setPanel('queue'))}
           </div>
-          <div className="status" role="status">
+          <div className={`status ${engine.ready && !load.error && !dataErrors.length ? 'sr' : ''}`} role="status">
             {load.error ? (
-              <>Couldn’t load the audio ({load.error}). <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Retry</button></>
+              <>Couldn’t load the stems ({load.error}). <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Retry</button></>
             ) : !engine.ready ? (
-              <><progress value={load.progress} max={1} /> Loading stems… {Math.round(load.progress * 100)}%</>
+              <><progress value={load.progress} max={1} /> {engine.output === 'deck' ? 'Playing the full mix · loading stems' : 'Loading stems…'} {Math.round(load.progress * 100)}%</>
             ) : (
               <span>{load.fromCache === song.stems.length ? 'Loaded from your device cache' : 'Stems ready'}</span>
             )}
@@ -415,11 +474,12 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBac
           </div>
         </footer>
 
-        {toast && <p className="toast" role="status">{toast}</p>}
         <Shortcuts ref={help} />
 
         <nav className="tabs" aria-label="Views">{tabs.map((t) => tabButton(t, tab === t[0]))}</nav>
       </div>
+      {panel === 'queue' && <QueuePanel songs={songs} current={song} onPlay={(slug) => { setPanel(null); go(slug, true); }} onClose={() => setPanel(null)} />}
+      {panel === 'card' && <LyricCard song={song} index={index} lines={lines} start={lineNow()} onClose={() => setPanel(null)} />}
     </>
   );
 }

@@ -56,3 +56,16 @@ export async function cachePrune(slug: string, updatedAt: string): Promise<void>
     };
   } catch { /* cache is best-effort */ }
 }
+
+/** Removes every entry of one song (when a download is deleted). */
+export async function cacheForget(slug: string): Promise<void> {
+  const db = await open();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).delete(IDBKeyRange.bound(`${slug}:`, `${slug}:\uffff`));
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    } catch { resolve(); }
+  });
+}

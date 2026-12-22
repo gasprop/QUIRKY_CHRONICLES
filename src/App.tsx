@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Player } from './components/Player';
+import { SongMenu } from './components/SongMenu';
 import { TopNav } from './components/TopNav';
+import { unlockAudio } from './audio/context';
 import { USE_MOCK } from './config';
 import { fetchCatalog } from './lib/catalog';
+import { arrived, setContext } from './lib/queue';
 import { songPath, useRoute } from './lib/router';
+import { toastText } from './lib/ui';
 import type { Catalog, Song } from './lib/types';
 import { Home } from './pages/Home';
+import { ArtPage } from './pages/ArtPage';
 import { Library } from './pages/Library';
+import { Playlists, PlaylistPage } from './pages/Playlists';
 
 type State =
   | { status: 'loading' }
@@ -21,6 +27,9 @@ export function App() {
   const [lastSlug, setLastSlug] = useState(slug); // keeps playing while you browse other pages
   if (slug && slug !== lastSlug) setLastSlug(slug);
   const autoplay = useRef(false);
+  const [jump, setJump] = useState<{ slug: string; at: number } | null>(null);
+  const onJumped = useCallback(() => setJump(null), []);
+  const message = toastText.use();
 
   const refresh = useCallback(async () => {
     try {
@@ -66,14 +75,22 @@ export function App() {
   }
   const playing = now ? pinned.current : null;
 
-  const title = onSong ? `${now.title} — ${now.artist}` : route.page === 'library' ? 'Library' : null;
+  const playingSlug = playing?.song.slug;
+  useEffect(() => { if (playingSlug) arrived(playingSlug); }, [playingSlug]);
+
+  const PAGES: Partial<Record<typeof route.page, string>> = { library: 'Library', playlists: 'Playlists', playlist: 'Playlist', art: 'Artwork' };
+  const title = onSong ? `${now.title} — ${now.artist}` : PAGES[route.page] ?? null;
   useEffect(() => { document.title = title ? `${title} · Stem Vault` : 'Stem Vault — Quirky Chronicles'; }, [title]);
 
   /** Opening from a list starts the song; returning to the one already loaded leaves it as it is. */
-  const open = (next: string) => {
+  const open = (next: string, context?: string[]) => {
+    unlockAudio();
+    if (context) setContext(context, next);
     if (next !== lastSlug) autoplay.current = true;
     navigate(songPath(next));
   };
+  /** From a lyric search result: open the song at that line. */
+  const openAt = (next: string, at: number, context: string[]) => { setJump({ slug: next, at }); open(next, context); };
   /** Switching songs inside the player replaces the history entry, so Back leaves the player. */
   const select = (next: string, play: boolean) => {
     autoplay.current = play;
@@ -102,17 +119,24 @@ export function App() {
     </main>
   );
 
+  const listed = (content: ReactNode) => (gate ? <main className="page">{gate}</main>
+    : state.status === 'loading' ? (
+      <main className="page library" aria-busy="true">
+        <ul className="songs">{[0, 1, 2, 3].map((i) => <li key={i}><div className="bone square" /></li>)}</ul>
+      </main>
+    ) : content);
+
   let page = null;
   if (route.page === 'home') {
     page = <><Home songs={songs} onOpen={open} goLibrary={() => navigate('/library')} />{gate}</>;
   } else if (route.page === 'library') {
-    page = gate ? <main className="page">{gate}</main>
-      : state.status === 'loading' ? (
-        <main className="page library" aria-busy="true">
-          <div className="page-head"><h1>Library</h1></div>
-          <ul className="songs">{[0, 1, 2, 3].map((i) => <li key={i}><div className="bone square" /></li>)}</ul>
-        </main>
-      ) : <Library songs={songs} onOpen={open} />;
+    page = listed(<Library songs={songs} updatedAt={state.status === 'ok' ? state.catalog.updatedAt : ''} onOpen={open} onOpenAt={openAt} />);
+  } else if (route.page === 'playlists') {
+    page = listed(<Playlists songs={songs} navigate={navigate} />);
+  } else if (route.page === 'playlist') {
+    page = listed(<PlaylistPage id={route.id} songs={songs} onPlay={open} navigate={navigate} />);
+  } else if (route.page === 'art') {
+    page = listed(<ArtPage songs={songs} onOpen={open} />);
   } else if (route.page === 'song') {
     // while the catalog loads show the player's outline, never the home page
     page = gate ? <main className="page">{gate}</main>
@@ -130,11 +154,13 @@ export function App() {
       {playing && state.status === 'ok' && (
         <Player
           key={playing.key} song={playing.song} songs={songs} updatedAt={playing.updatedAt}
-          minimized={!onSong} autoplay={autoplay}
+          minimized={!onSong} autoplay={autoplay} jump={jump} onJumped={onJumped}
           onSelect={select} onBack={back} onExpand={() => navigate(songPath(playing.song.slug))}
         />
       )}
       {page}
+      {state.status === 'ok' && <SongMenu songs={songs} updatedAt={state.catalog.updatedAt} />}
+      {message && <div className="toast global" role="status">{message}</div>}
     </div>
   );
 }

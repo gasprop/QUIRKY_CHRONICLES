@@ -9,8 +9,20 @@ export function audioContext(): AudioContext {
   return ctx;
 }
 
+/** One <audio> element for the whole app, so phones keep allowing it to start the next song by itself. */
+let deck: HTMLAudioElement | null = null;
+export function audioDeck(): HTMLAudioElement {
+  if (!deck) {
+    deck = document.createElement('audio');
+    deck.preload = 'auto';
+  }
+  return deck;
+}
+
 export function unlockAudio() {
   const c = audioContext();
+  const d = audioDeck();
+  if (!d.src) d.load(); // iOS remembers that this element was touched by a tap
   // iOS 17+: play even when the ring/silent switch is on silent
   const nav = navigator as Navigator & { audioSession?: { type: string } };
   if (nav.audioSession) nav.audioSession.type = 'playback';

@@ -19,15 +19,15 @@ Upload songs and update `catalog.json`; no commit or redeploy is needed.
 
 ## Pages
 
-`/` home · `/library` search, filters and sorting · `/song/<slug>` player. The top bar has Home, Library and Listening.
-`sitemap.xml` is written at build time from the catalog, so songs added later appear in it after the next deploy
-(their pages work immediately).
+`/` home · `/library` search (by song or by lyrics), filters and sorting · `/playlists` · `/playlist/<id>` · `/art` all artwork ·
+`/song/<slug>` player. `sitemap.xml` is written at build time from the catalog, so songs added later appear in it after the
+next deploy (their pages work immediately).
 
 ## Layout
 
 - **Phone:** now-playing screen with bottom tabs (Lyrics, Video, Mixer, Practice, Downloads); a mini player on the library page.
 - **900 px and up:** lyrics in the middle, video and mixer on the right, player bar with waveform at the bottom; from 1200 px a song list on the left.
-- Each song's cover and lyrics backdrop are drawn in code (`src/lib/art.ts`).
+- Each song gets its own cover and colours, drawn in code: 112 designs (`src/lib/art.ts`, `src/lib/designs.ts`).
 
 ## Behaviour to know
 
@@ -41,14 +41,17 @@ Upload songs and update `catalog.json`; no commit or redeploy is needed.
 
 ## Listening and practice
 
-- **Sync lyrics:** scrolling the lyrics stops the auto-scroll; a button shows the line being sung and jumps back to it.
-- **Line by line:** previous / next line, and repeat one line.
-- A countdown during instrumental breaks, four lyric text sizes, favourites, and a share link that starts at the current time.
-- Mix, speed and place are remembered per song. At the end of a song: stop, play the next, or repeat.
-- The screen is kept awake while playing (where the browser supports it).
-- Favourites and memory live in this browser only; they do not sync between devices.
+- **Words:** tap any word to jump to it; the word being sung fills up in time. Scrolling away shows a **Sync** button.
+- **Line by line:** previous / next line, repeat one line, A–B loop, sections. A countdown during instrumental breaks.
+- **Living artwork** moves with the stems. **Lyric cards** turn a line into a shareable image. Full screen, four text sizes.
+- **Queue, shuffle, repeat, playlists, favourites.** Mix, speed and place are remembered per song.
+- **Instant play:** while the mix is untouched the finished MP3 plays, so a song starts before its stems have arrived.
+- **Locked screen:** phones silence Web Audio in the background, so playback moves to an `<audio>` element
+  (for a custom mix, a copy rendered in memory). Lock-screen and headphone buttons work.
+- **Offline:** the site can be installed; "Save for offline" (in a song's ⋯ menu) keeps stems, MP3 and lyrics on the device.
+- Playlists, favourites and downloads live in this browser only; they do not sync between devices.
 
-Keys: `Space` play/pause · `←` `→` 5 s · `,` `.` previous/next line · `R` repeat line · `A` / `B` loop points · `L` loop · `S` sync lyrics · `F` favourite · `?` list · `/` search the library.
+Keys: `Space` play/pause · `←` `→` 5 s · `,` `.` previous/next line · `R` repeat line · `A` / `B` loop points · `L` loop · `S` sync lyrics · `F` favourite · `Q` queue · `V` living artwork · `Esc` leave full screen · `?` list · `/` search the library.
 
 ## Develop
 

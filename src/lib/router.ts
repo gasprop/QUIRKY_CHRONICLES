@@ -4,6 +4,9 @@ export type Route =
   | { page: 'home' }
   | { page: 'library' }
   | { page: 'song'; slug: string }
+  | { page: 'playlists' }
+  | { page: 'playlist'; id: string }
+  | { page: 'art' }
   | { page: 'notfound' };
 
 export const songPath = (slug: string) => `/song/${encodeURIComponent(slug)}`;
@@ -12,6 +15,10 @@ export function parseRoute(pathname: string): Route {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') return { page: 'home' };
   if (path === '/library') return { page: 'library' };
+  if (path === '/playlists') return { page: 'playlists' };
+  if (path === '/art') return { page: 'art' };
+  const list = /^\/playlist\/([a-z0-9]+)$/.exec(path);
+  if (list) return { page: 'playlist', id: list[1] };
   const song = /^\/song\/([^/]+)$/.exec(path);
   if (!song) return { page: 'notfound' };
   try { return { page: 'song', slug: decodeURIComponent(song[1]) }; } catch { return { page: 'notfound' }; }

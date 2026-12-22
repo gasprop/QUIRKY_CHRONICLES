@@ -1,5 +1,6 @@
 import { cacheGet, cachePrune, cachePut, stemKey } from '../lib/cache';
 import { mediaUrl } from '../lib/catalog';
+import { versionFor } from '../lib/offline';
 import type { Song } from '../lib/types';
 
 async function fetchBytes(url: string, signal: AbortSignal, onProgress: (frac: number) => void): Promise<ArrayBuffer> {
@@ -28,7 +29,8 @@ export async function loadStems(
   if (import.meta.env.VITE_USE_MOCK === '1') {
     return { buffers: (await import('../mock/mock')).mockBuffers(ctx, song), fromCache: 0 };
   }
-  void cachePrune(song.slug, updatedAt);
+  updatedAt = versionFor(song.slug, updatedAt);
+  if (navigator.onLine) void cachePrune(song.slug, updatedAt);
   const progress = song.stems.map(() => 0);
   const report = (i: number, f: number) => {
     progress[i] = f;

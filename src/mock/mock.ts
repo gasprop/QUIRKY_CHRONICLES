@@ -2,6 +2,7 @@
  * MOCK FIXTURE — only bundled when VITE_USE_MOCK=1. Placeholder names and words;
  * the "stems" are quiet test tones synthesised in memory (no media files exist anywhere).
  */
+import { encodeWav } from '../audio/mixdown';
 import type { SongData } from '../lib/catalog';
 import type { Catalog, Song } from '../lib/types';
 
@@ -59,4 +60,12 @@ export function mockBuffers(ctx: BaseAudioContext, s: Song): Record<string, Audi
       return [name, buf];
     }),
   );
+}
+
+/** Stands in for full.mp3: the stems added together, built in memory. */
+export function mockMix(ctx: BaseAudioContext, s: Song): Blob {
+  const stems = Object.values(mockBuffers(ctx, s));
+  const sum = new Float32Array(stems[0].length);
+  for (const b of stems) b.getChannelData(0).forEach((v, i) => { sum[i] += v; });
+  return encodeWav([sum], stems[0].sampleRate);
 }

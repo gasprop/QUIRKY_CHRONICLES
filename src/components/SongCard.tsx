@@ -1,13 +1,16 @@
 import { fmt } from '../lib/format';
 import { inApp, songPath } from '../lib/router';
-import { useFavourites } from '../lib/prefs';
+import { saved, useFavourites } from '../lib/prefs';
+import { openMenu } from '../lib/ui';
 import type { Song } from '../lib/types';
 import { Cover } from './Cover';
 import { Icon } from './Icon';
 
 export function SongCard({ song, index, onOpen }: { song: Song; index: number; onOpen: (slug: string) => void }) {
   const liked = useFavourites().has(song.slug);
+  const kept = !!saved.use()[song.slug];
   return (
+    <div className="card">
     <a className="song" href={songPath(song.slug)} title={`${song.title} — ${song.artist}`} onClick={(e) => inApp(e, () => onOpen(song.slug))}>
       <span className="art">
         <Cover slug={song.slug} index={index} title={song.title} />
@@ -15,7 +18,9 @@ export function SongCard({ song, index, onOpen }: { song: Song; index: number; o
         <span className="disc"><Icon name="play" size={18} /></span>
       </span>
       <strong>{song.artist}</strong>
-      <span className="muted small">{fmt(song.durationMs / 1000)}{song.hasVideo ? ' · Video' : ''}</span>
+      <span className="muted small">{fmt(song.durationMs / 1000)}{song.hasVideo ? ' · Video' : ''}{kept ? ' · Downloaded' : ''}</span>
     </a>
+    <button className="card-more" aria-label={`More for ${song.title}`} onClick={() => openMenu(song.slug)}><Icon name="more" size={18} /></button>
+    </div>
   );
 }

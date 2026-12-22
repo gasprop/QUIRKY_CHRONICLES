@@ -1,4 +1,6 @@
-/** Code-drawn artwork. Each song gets its own style + palette, used as cover and lyrics backdrop. */
+/** Code-drawn artwork: every song in the catalog gets its own design (no repeats for the first 112 songs). */
+import { DESIGNS, type Rand, type Style } from './designs';
+
 const PALETTES = [
   { deep: '#21382c', mid: '#3f6b4c', accent: '#d9a23c', light: '#efe6cf' }, // forest
   { deep: '#6a251e', mid: '#a43d30', accent: '#eab85a', light: '#f6e7cc' }, // brick
@@ -10,16 +12,12 @@ const PALETTES = [
   { deep: '#1d2526', mid: '#46585a', accent: '#cf4f3c', light: '#e9e1cc' }, // charcoal
 ];
 
-type Palette = (typeof PALETTES)[number];
-type Rand = (min: number, max: number) => number;
-type Style = (p: Palette, n: Rand) => string;
-
 const many = (count: number, f: (i: number) => string) => Array.from({ length: count }, (_, i) => f(i)).join('');
 const circle = (cx: number, cy: number, r: number, fill: string, extra = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" ${extra}/>`;
 const ring = (cx: number, cy: number, r: number, stroke: string, width: number, extra = '') =>
   `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${stroke}" stroke-width="${width}" ${extra}/>`;
 
-const STYLES: Style[] = [
+const ORIGINALS: Style[] = [
   // giant record
   (p, n) => {
     const cx = n(480, 620), cy = n(260, 360);
@@ -79,7 +77,11 @@ const STYLES: Style[] = [
   }) + ring(n(150, 650), n(150, 650), n(70, 130), p.light, 10),
 ];
 
-export interface Art { deep: string; accent: string; image: string }
+export const STYLES: Style[] = [...ORIGINALS, ...DESIGNS];
+/** The first eight keep the colours they have always had; later ones step through the palettes differently. */
+export const paletteFor = (index: number) => PALETTES[index < 8 ? index : (index * 3 + Math.floor(index / 8)) % PALETTES.length];
+
+export interface Art { deep: string; accent: string; light: string; image: string; url: string }
 
 const cache = new Map<string, Art>();
 
@@ -93,13 +95,14 @@ export function songArt(slug: string, index: number): Art {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return Math.round(min + (seed / 4294967296) * (max - min));
   };
-  const p = PALETTES[index % PALETTES.length];
+  const p = paletteFor(index);
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" preserveAspectRatio="xMidYMid slice"><rect width="800" height="800" fill="${p.deep}"/>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" preserveAspectRatio="xMidYMid slice"><rect width="800" height="800" fill="${p.deep}"/>` +
     STYLES[index % STYLES.length](p, n) +
     // printed-paper grain
     `<filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .5 -.17"/></filter><rect width="800" height="800" filter="url(#g)"/></svg>`;
-  const art = { deep: p.deep, accent: p.accent, image: `url("data:image/svg+xml,${encodeURIComponent(svg)}")` };
+  const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  const art = { deep: p.deep, accent: p.accent, light: p.light, url, image: `url("${url}")` };
   cache.set(key, art);
   return art;
 }

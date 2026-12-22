@@ -182,7 +182,7 @@ await sync.waitFor();
 const scrolled = await page.locator('.lyrics').evaluate((e) => e.scrollTop);
 await wait(1500);
 check('scrolling away is not undone', (await page.locator('.lyrics').evaluate((e) => e.scrollTop)) === scrolled);
-check('sync button says what is being sung', /Now: .*\w/.test(await sync.textContent()), await sync.textContent());
+check('sync button is a small pill', (await sync.boundingBox()).width < 130, await sync.textContent());
 await shot('sync-desktop');
 await sync.click();
 await wait(900);
@@ -202,14 +202,15 @@ await page.keyboard.press('?');
 check('shortcut list opens', await page.getByRole('dialog').isVisible());
 await page.keyboard.press('Escape');
 const fontSize = () => page.locator('.lyrics').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
-const f0 = await fontSize(); await page.getByRole('button', { name: 'Lyrics text size' }).click();
+const menuItem = async (name) => { await page.getByRole('button', { name: 'More', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name }).click(); };
+const f0 = await fontSize(); await menuItem(/Lyrics text size/);
 check('text size grows', (await fontSize()) > f0);
 await page.getByRole('button', { name: 'Favourite', exact: true }).click();
 await page.locator('.speed select').selectOption('0.8');
 await page.getByRole('button', { name: 'Mute drums' }).click();
 await page.locator('canvas').click({ position: { x: (await page.locator('canvas').boundingBox()).width * 0.5, y: 10 } });
 await page.getByRole('button', { name: 'Pause', exact: true }).click();
-await page.getByRole('button', { name: 'Share' }).click();
+await menuItem('Share');
 const link = await page.evaluate(() => navigator.clipboard.readText());
 check('share copies a link to the moment', /\/song\/mock-four-stems\?t=2\d$/.test(link), link);
 await page.reload();
@@ -231,13 +232,91 @@ await page.getByText(/Stems ready|device cache/).waitFor();
 await page.locator('canvas').click({ position: { x: (await page.locator('canvas').boundingBox()).width * 0.25, y: 10 } });
 await page.getByText(/words in \d+s/).waitFor();
 check('instrumental countdown', true);
-await view('Practice');
-await page.getByRole('combobox', { name: 'When the song ends' }).selectOption('next');
 await page.locator('canvas').click({ position: { x: (await page.locator('canvas').boundingBox()).width * 0.96, y: 10 } });
 await page.getByRole('button', { name: 'Play', exact: true }).click();
 await page.waitForURL('**/song/mock-long-title', { timeout: 8000 });
 check('plays the next song at the end', true);
-await page.getByRole('combobox', { name: 'When the song ends' }).selectOption('stop');
+
+// words: tapping one jumps to it, and the sung one fills up
+await page.goto(`${APP}/song/mock-four-stems`);
+await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.word').nth(20).click();
+const at20 = await time();
+await page.locator('.word').nth(6).click();
+check('tapping a word jumps to it', (await time()) < at20, `${at20} -> ${await time()}`);
+await page.getByRole('button', { name: 'Play', exact: true }).click();
+const fill = () => page.locator('.word.now').evaluate((e) => parseFloat(e.style.getPropertyValue('--fill'))).catch(() => -1);
+const fills = [];
+for (let i = 0; i < 6; i++) { fills.push(await fill()); await wait(70); }
+check('karaoke fill moves through the word', new Set(fills).size > 2, fills.join(' '));
+await shot('karaoke');
+
+// queue, shuffle, repeat
+await page.getByRole('button', { name: 'Queue' }).click();
+check('queue shows what comes next', (await page.getByRole('dialog').locator('.rows li').count()) >= 2);
+await shot('queue');
+await page.keyboard.press('Escape');
+await page.getByRole('button', { name: 'Repeat: off' }).click();
+await page.getByRole('button', { name: 'Repeat: all' }).click();
+check('repeat cycles to one', (await page.getByRole('button', { name: 'Repeat: one' }).count()) === 1);
+await page.getByRole('button', { name: 'Repeat: one' }).click();
+
+// lyric card, living artwork, full screen
+await menuItem('Lyric card');
+await wait(600);
+check('lyric card is drawn', await page.locator('.card-preview').evaluate((c) => c.getContext('2d').getImageData(540, 300, 1, 1).data[3] === 255));
+await shot('card');
+const download = page.waitForEvent('download');
+await page.getByRole('button', { name: 'Share / save image' }).click();
+check('lyric card saves as an image', (await download).suggestedFilename().endsWith('.png'));
+await page.keyboard.press('Escape');
+await page.getByRole('button', { name: 'Living artwork' }).click();
+await wait(1500);
+const picture = () => page.locator('canvas.living').evaluate((c) => c.toDataURL());
+const frame = await picture(); await wait(400);
+check('living artwork moves with the music', frame !== (await picture()));
+await shot('living');
+await page.getByRole('button', { name: 'Living artwork' }).click();
+await page.getByRole('button', { name: 'Full screen' }).click();
+check('full screen shows only words and transport', !(await page.locator('.aside').isVisible()) && (await page.locator('.stage').boundingBox()).width > 1200);
+await shot('full');
+await page.keyboard.press('Escape');
+check('escape leaves full screen', await page.locator('.aside').isVisible());
+
+// playlists, play next, download
+await page.getByRole('button', { name: 'More', exact: true }).click();
+await page.getByRole('textbox', { name: 'New playlist name' }).fill('Road trip');
+await page.getByRole('button', { name: 'Create' }).click();
+await page.getByRole('dialog').getByRole('button', { name: 'Save for offline' }).click();
+await page.getByRole('dialog').getByRole('button', { name: 'Remove download' }).waitFor();
+check('song can be saved for offline', true);
+await shot('menu');
+await page.keyboard.press('Escape');
+await main.getByRole('link', { name: 'Playlists' }).click();
+await page.getByRole('link', { name: /Road trip/ }).click();
+check('playlist has the song', (await page.locator('.track').count()) === 1);
+await shot('playlist');
+await main.getByRole('link', { name: 'Library' }).click();
+await page.getByRole('button', { name: 'Downloaded' }).click();
+check('downloaded filter', (await page.locator('.song').count()) === 1);
+await page.getByRole('button', { name: 'All', exact: true }).click();
+
+// search by the words of a song
+await page.getByRole('button', { name: 'Lyrics', exact: true }).click();
+await page.getByRole('searchbox', { name: 'Search lyrics' }).fill('every word lights');
+await page.locator('.hits button').first().waitFor();
+check('lyric search finds a line', (await page.locator('.hits li').count()) >= 1);
+await shot('search');
+const stamp = await page.locator('.hits button small').last().textContent();
+await page.locator('.hits button').last().click();
+await wait(600);
+const [sm, ss] = stamp.split(':').map(Number);
+check('search result plays from that line', Math.abs((await time()) - (sm * 60 + ss)) < 4, `${stamp} -> ${await time()}`);
+await main.getByRole('link', { name: 'Art' }).click();
+check('112 artworks, all different', (await page.locator('.gallery img').evaluateAll((els) => new Set(els.map((e) => e.src)).size)) === 112);
+await shot('art');
+check('app can be installed', (await (await fetch(`${APP}/manifest.webmanifest`)).json()).icons.length === 3);
+
 for (const [w, h] of [[375, 640], [320, 568]]) {
   await page.setViewportSize({ width: w, height: h });
   await page.goto(`${APP}/song/mock-long-title`);
@@ -248,12 +327,52 @@ for (const [w, h] of [[375, 640], [320, 568]]) {
   await sync.waitFor();
   await wait(400);
   await shot(`sync-${w}`);
-  const boxes = await page.evaluate(() => ['.sync', '.stage-tools', '.np-actions', '.stage', '.bar .play'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()));
-  const [pill, tools, actions, stage, play] = boxes;
-  const cut = await page.evaluate(() => [...document.querySelectorAll('.nav a, .controls > *, .waveform, .np-top button, .tabs button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 0.5 || r.left < -0.5); }).length);
+  const boxes = await page.evaluate(() => ['.sync', '.np-actions', '.stage', '.bar .play'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()));
+  const [pill, actions, stage, play] = boxes;
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.nav a, .controls > *, .tools > *, .waveform, .np-top button, .tabs button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 0.5 || r.left < -0.5); }).length);
   check(`${w}px nothing is cut off`, cut === 0, `${cut} outside the screen`);
-  check(`${w}px lyric controls fit`, pill.left >= stage.left && pill.right <= stage.right && pill.bottom <= tools.top && actions.right <= w && play.bottom <= h, JSON.stringify(boxes.map((b) => [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)])));
+  check(`${w}px lyric controls fit`, pill.left >= stage.left && pill.right <= stage.right && pill.bottom <= stage.bottom && actions.right <= w && play.bottom <= h, JSON.stringify(boxes.map((b) => [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)])));
 }
+
+// a phone with the screen locked: sound moves to the <audio> element, custom mix included
+const phone = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+const locked = await phone.newPage();
+locked.on('pageerror', (e) => errors.push(e.message));
+await locked.addInitScript(() => {
+  const real = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () { if (this.tagName === 'AUDIO') window.deck = this; return real.call(this); };
+  let state = 'visible';
+  Object.defineProperty(document, 'visibilityState', { get: () => state });
+  window.lock = (on) => { state = on ? 'hidden' : 'visible'; document.dispatchEvent(new Event('visibilitychange')); };
+});
+const deck = () => locked.evaluate(() => window.deck && { paused: window.deck.paused, t: window.deck.currentTime, src: window.deck.src });
+await locked.goto(`${APP}/song/mock-four-stems`);
+await locked.getByText(/Stems ready/).waitFor({ state: 'attached' });
+await locked.getByRole('button', { name: 'Play', exact: true }).click();
+await locked.waitForTimeout(1500);
+const d1 = await deck();
+check('untouched mix plays from the audio element', !!d1 && !d1.paused && d1.t > 0.5, JSON.stringify(d1));
+check('lock screen shows the song', (await locked.evaluate(() => navigator.mediaSession.metadata?.title)) === 'Demo Track A');
+await locked.locator('.tabs').getByRole('button', { name: 'Mixer' }).click();
+await locked.getByRole('button', { name: 'Mute drums' }).click();
+await locked.waitForTimeout(1500);
+check('custom mix plays from the stems while visible', (await deck()).paused);
+await locked.evaluate(() => window.lock(true));
+await locked.waitForTimeout(1500);
+const d2 = await deck();
+check('locking keeps the custom mix playing', !d2.paused && d2.src !== d1.src && d2.t > 2, JSON.stringify(d2));
+await locked.evaluate(() => window.lock(false));
+await locked.waitForTimeout(600);
+check('unlocking returns to the stems', (await deck()).paused);
+await locked.evaluate(() => window.lock(true));
+await locked.waitForTimeout(400);
+await locked.evaluate(() => window.deck.currentTime = window.deck.duration - 0.4);
+await locked.waitForURL('**/song/mock-six-stems', { timeout: 8000 });
+await locked.waitForFunction(() => !window.deck.paused && window.deck.currentTime > 0.5, null, { timeout: 8000 }).catch(() => {});
+const d3 = await deck();
+check('next song starts by itself while locked', !d3.paused && d3.t > 0.5, JSON.stringify(d3));
+await locked.screenshot({ path: shots ? `${shots}/locked.png` : undefined });
+await phone.close();
 
 // refreshing a song page must never flash the home page
 const fresh = await browser.newPage();

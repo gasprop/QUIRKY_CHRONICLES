@@ -12,7 +12,7 @@ export function writePref(key: string, value: unknown): void {
   try { localStorage.setItem(`sv:${key}`, JSON.stringify(value)); } catch { /* not essential */ }
 }
 
-export interface SongPrefs { volume?: Record<string, number>; mute?: string[]; solo?: string[]; rate?: number; pos?: number }
+export interface SongPrefs { volume?: Record<string, number>; mute?: string[]; solo?: string[]; rate?: number; pos?: number; version?: string }
 export const readSong = (slug: string) => readPref<SongPrefs>(`song:${slug}`, {}) ?? {};
 export const writeSong = (slug: string, patch: SongPrefs) => writePref(`song:${slug}`, { ...readSong(slug), ...patch });
 
@@ -29,3 +29,30 @@ export function toggleFavourite(slug: string) {
   listeners.forEach((f) => f());
 }
 export const useFavourites = () => useSyncExternalStore(subscribe, () => favourites);
+
+/** A small saved value that React components can watch. */
+function store<T>(key: string, initial: T, valid: (v: unknown) => boolean) {
+  const saved = readPref<unknown>(key, initial);
+  let value = valid(saved) ? (saved as T) : initial;
+  const subs = new Set<() => void>();
+  const sub = (fn: () => void) => { subs.add(fn); return () => { subs.delete(fn); }; };
+  return {
+    get: () => value,
+    set(next: T) { value = next; writePref(key, next); subs.forEach((f) => f()); },
+    use: () => useSyncExternalStore(sub, () => value),
+  };
+}
+
+export interface Playlist { id: string; name: string; slugs: string[] }
+export const playlists = store<Playlist[]>('playlists', [], Array.isArray);
+
+export function createPlaylist(name: string, slug?: string): string {
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  playlists.set([...playlists.get(), { id, name: name.trim() || 'My playlist', slugs: slug ? [slug] : [] }]);
+  return id;
+}
+export const updatePlaylist = (id: string, change: (p: Playlist) => Playlist) => playlists.set(playlists.get().map((p) => (p.id === id ? change(p) : p)));
+export const deletePlaylist = (id: string) => playlists.set(playlists.get().filter((p) => p.id !== id));
+
+/** Songs kept on this device: slug → the catalog version they were saved from. */
+export const saved = store<Record<string, string>>('saved', {}, (v) => !!v && typeof v === 'object');
