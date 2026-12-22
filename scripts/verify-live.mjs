@@ -84,6 +84,18 @@ if (!songs.length) {
       });
       check(`${song.slug}: video follows`, drift !== null && drift < 0.5, `offset=${drift}`);
     }
+    if (await page.locator('.word').count() > 30) {
+      const sync = page.getByRole('button', { name: /Sync lyrics/ });
+      await page.locator('.lyrics').hover();
+      await page.mouse.wheel(0, 20000);
+      const offered = await sync.waitFor({ timeout: 5000 }).then(() => true, () => false);
+      check(`${song.slug}: scrolling away offers Sync lyrics`, offered, offered ? (await sync.textContent()).slice(0, 60) : '');
+      if (offered) {
+        await sync.click();
+        await page.waitForTimeout(1200);
+        check(`${song.slug}: sync returns to the sung word`, (await sync.count()) === 0);
+      }
+    }
     const view = (name) => page.locator('.side-tabs').getByRole('button', { name }).click();
     await view('Practice');
     const loops = page.getByRole('button', { name: /^Loop / }).filter({ hasText: '⟲' });
