@@ -497,5 +497,31 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
   await tab.close();
 }
 
+// the turntable on the home page: play, a band that mutes and solos, a needle to drag
+{
+  const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  tab.on('pageerror', (e) => errors.push(e.message));
+  await tab.goto(APP);
+  const record = tab.getByRole('button', { name: 'Play the record' });
+  await record.waitFor();
+  await record.click();
+  await tab.getByRole('button', { name: 'Pause the record' }).waitFor();
+  check('the record plays without leaving home', new URL(tab.url()).pathname === '/');
+  const band = tab.locator('.bandmate');
+  await tab.waitForTimeout(1500);
+  await band.first().click();
+  check('tapping a player silences them', (await band.first().getAttribute('aria-pressed')) === 'false');
+  await band.first().click();
+  await band.last().click({ delay: 700 });
+  check('holding a player is a solo', (await tab.locator('.bandmate[data-solo]').count()) === 1 && (await tab.locator('.bandmate[data-off]').count()) === (await band.count()) - 1);
+  const needle = tab.getByRole('slider', { name: 'Needle' });
+  const before = Number(await needle.getAttribute('aria-valuenow'));
+  await needle.press('ArrowRight');
+  await tab.waitForTimeout(300);
+  check('the needle moves through the song', Number(await needle.getAttribute('aria-valuenow')) >= before + 3);
+  if (shots) await tab.screenshot({ path: `${shots}/home-turntable.png` });
+  await tab.close();
+}
+
 await browser.close();
 process.exit(failed ? 1 : 0);

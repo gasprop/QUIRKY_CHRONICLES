@@ -117,9 +117,9 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
     return () => { delete document.documentElement.dataset.playing; };
   }, [engine.playing, song.slug]);
   useEffect(() => {
-    nowPlaying.current = { engine, peaks: data.peaks?.peaks ?? null };
+    nowPlaying.current = { slug: song.slug, engine, peaks: data.peaks?.peaks ?? null, cues: data.pure?.length ? data.pure : data.lyrics, progress: load.progress };
     return () => { nowPlaying.current = null; };
-  }, [engine, data.peaks]);
+  }, [engine, song.slug, data.peaks, data.pure, data.lyrics, load.progress]);
   const queue = useQueue();
   const [panel, setPanel] = useState<'queue' | 'card' | null>(null);
   const [living, setLiving] = useState(() => readPref('living', false));

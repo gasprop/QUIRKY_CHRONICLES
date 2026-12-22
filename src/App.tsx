@@ -145,7 +145,7 @@ export function App() {
 
   let page = null;
   if (route.page === 'home') {
-    page = <><Home songs={songs} loaded={now?.slug ?? null} onOpen={open} goLibrary={() => navigate('/library')} />{gate}</>;
+    page = <><Home songs={songs} loaded={now?.slug ?? null} onOpen={open} onLoad={(next) => { autoplay.current = true; setLastSlug(next); }} goLibrary={() => navigate('/library')} />{gate}</>;
   } else if (route.page === 'library') {
     page = listed(<Library songs={songs} updatedAt={state.status === 'ok' ? state.catalog.updatedAt : ''} onOpen={open} onOpenAt={openAt} />);
   } else if (route.page === 'playlists') {

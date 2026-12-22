@@ -2,9 +2,9 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { FeatureCards } from '../components/FeatureCards';
 import { SongCard } from '../components/SongCard';
 import { SoundStage } from '../components/SoundStage';
+import { SpinStage } from '../components/SpinStage';
 import { CHARACTER_IMAGE } from '../config';
 import { songArt } from '../lib/art';
-import { fmt, titleCase } from '../lib/format';
 import { lastHeard } from '../lib/prefs';
 import { inApp, songPath } from '../lib/router';
 import type { Song } from '../lib/types';
@@ -42,7 +42,7 @@ function Tapes({ songs, onOpen }: { songs: { s: Song; i: number }[]; onOpen: (sl
   );
 }
 
-export function Home({ songs, loaded, onOpen, goLibrary }: { songs: Song[]; loaded: string | null; onOpen: (slug: string) => void; goLibrary: () => void }) {
+export function Home({ songs, loaded, onOpen, onLoad, goLibrary }: { songs: Song[]; loaded: string | null; onOpen: (slug: string) => void; onLoad: (slug: string) => void; goLibrary: () => void }) {
   const heard = lastHeard.use();
   const [risen, setRisen] = useState(false); // animate only once the image is decoded, so it never pops in
   const latest = songs.map((s, i) => ({ s, i })).reverse();
@@ -73,19 +73,10 @@ export function Home({ songs, loaded, onOpen, goLibrary }: { songs: Song[]; load
         <>
           <Tapes songs={latest} onOpen={onOpen} />
 
-          <section className="spotlight reveal" aria-label="On the turntable" style={{ '--art': songArt(top.s.slug, top.i).image } as CSSProperties}>
-            <div className="sleeve">
-              <span className="platter"><span className="label" /></span>
-              <span className="jacket" />
-            </div>
-            <div className="about">
-              <p className="eyebrow"><span className="when-playing">Now spinning</span><span className="when-still">{spun ? 'Last played' : 'Just added'}</span></p>
-              <h2>{top.s.title}</h2>
-              <p className="by">{top.s.artist} · {fmt(top.s.durationMs / 1000)}</p>
-              <p className="stem-chips">{top.s.stems.map((n) => <span key={n} className={`stem-${n}`}>{titleCase(n)}</span>)}</p>
-              <a className="cta flat" href={songPath(top.s.slug)} onClick={(e) => inApp(e, () => onOpen(top.s.slug))}>{loaded === top.s.slug ? 'Open player' : 'Play it'} <span aria-hidden="true">▶</span></a>
-            </div>
-          </section>
+          <SpinStage key={top.s.slug} song={top.s} onLoad={onLoad} art={{ '--art': songArt(top.s.slug, top.i).image } as CSSProperties}
+            eyebrow={<><span className="when-playing">Now spinning</span><span className="when-still">{spun ? 'Last played' : 'Just added'}</span></>}>
+            <a className="cta flat" href={songPath(top.s.slug)} onClick={(e) => inApp(e, () => onOpen(top.s.slug))}>{loaded === top.s.slug ? 'Open player' : 'Lyrics & mixer'} <span aria-hidden="true">↗</span></a>
+          </SpinStage>
 
           <FeatureCards slug={top.s.slug} onOpen={onOpen} />
 
