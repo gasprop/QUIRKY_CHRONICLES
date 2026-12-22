@@ -17,6 +17,12 @@ Upload songs and update `catalog.json`; no commit or redeploy is needed.
   (`<slug>:<updatedAt>:<stem>`), so a bump also means stems are downloaded again on the next visit.
 - Upload the media first and `catalog.json` last, so listed songs are always complete.
 
+## Pages
+
+`/` home · `/library` search, filters and sorting · `/song/<slug>` player. The top bar has Home, Library and Listening.
+`sitemap.xml` is written at build time from the catalog, so songs added later appear in it after the next deploy
+(their pages work immediately).
+
 ## Layout
 
 - **Phone:** now-playing screen with bottom tabs (Lyrics, Video, Mixer, Practice, Downloads); a mini player on the library page.

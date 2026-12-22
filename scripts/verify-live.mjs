@@ -53,6 +53,13 @@ const res = await page.goto(APP, { waitUntil: 'networkidle' });
 check('site responds publicly', res.ok() && (await page.title()).includes('Stem Vault'), `status=${res.status()}`);
 check('no mock data in production', (await page.getByText('MOCK DATA').count()) === 0);
 
+for (const path of ['/library', '/sitemap.xml', '/robots.txt', ...(songs[0] ? [`/song/${songs[0].slug}`] : [])]) {
+  const r = await fetch(APP + path);
+  check(`page served: ${path}`, r.ok, `status=${r.status}`);
+}
+const map = await (await fetch(`${APP}/sitemap.xml`)).text();
+check('sitemap lists every song', songs.every((s) => map.includes(`/song/${encodeURIComponent(s.slug)}<`)));
+
 if (!songs.length) {
   await page.getByText('No songs yet').waitFor({ timeout: 20000 });
   check('empty-vault state renders', true);
@@ -62,7 +69,7 @@ if (!songs.length) {
     return Number(m) * 60 + Number(s);
   };
   for (const song of songs.slice(0, 3)) {
-    await page.goto(`${APP}/?song=${encodeURIComponent(song.slug)}`);
+    await page.goto(`${APP}/song/${encodeURIComponent(song.slug)}`);
     await page.getByText(/Stems ready|device cache/).waitFor({ timeout: 120000 });
     check(`${song.slug}: stems decode`, true);
     await page.getByRole('button', { name: 'Play', exact: true }).click();
@@ -106,7 +113,7 @@ if (!songs.length) {
 const clip = songs.find((s) => s.hasVideo && s.paths.video);
 if (clip) {
   await page.setViewportSize({ width: 390, height: 760 });
-  await page.goto(`${APP}/?song=${encodeURIComponent(clip.slug)}`);
+  await page.goto(`${APP}/song/${encodeURIComponent(clip.slug)}`);
   await page.getByText(/Stems ready|device cache/).waitFor({ state: 'attached', timeout: 120000 });
   await page.locator('.tabs').getByRole('button', { name: 'Video' }).click();
   await page.getByRole('button', { name: 'Play', exact: true }).click();

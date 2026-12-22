@@ -21,9 +21,22 @@ const wait = (ms) => page.waitForTimeout(ms);
 
 await page.goto(APP);
 await page.locator('.song').first().waitFor();
-await wait(1500);
+await wait(2000);
 await shot('home-desktop');
-await page.getByRole('button', { name: /Demo Track A/ }).click();
+const main = page.getByRole('navigation', { name: 'Main' });
+await main.getByRole('link', { name: 'Library' }).click();
+check('library has its own address', new URL(page.url()).pathname === '/library');
+await shot('library-desktop');
+await page.getByRole('searchbox', { name: 'Search songs' }).fill('track b');
+check('search filters the library', (await page.locator('.song').count()) === 1);
+await page.getByRole('searchbox', { name: 'Search songs' }).fill('');
+await page.getByRole('button', { name: 'With video' }).click();
+check('video filter', (await page.locator('.song').count()) === 0);
+await page.getByRole('button', { name: 'All', exact: true }).click();
+const clipped = await page.locator('.cover-title > span').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.parentElement.offsetHeight > e.closest('.cover').offsetHeight).length);
+check('cover titles fit their art', clipped === 0, `${clipped} overflowing`);
+await page.getByRole('link', { name: /Demo Track A/ }).click();
+check('song has its own address', new URL(page.url()).pathname === '/song/mock-four-stems');
 await page.getByText(/Stems ready|device cache/).waitFor();
 await page.getByRole('button', { name: 'Pause', exact: true }).waitFor(); // a tapped song starts by itself
 await wait(1500);
@@ -111,25 +124,33 @@ for (const [name, r] of Object.entries(nulls)) check(`null test: ${name}`, r.inv
 
 await view('Mixer');
 await page.getByRole('button', { name: 'Play', exact: true }).click();
-await page.getByRole('button', { name: 'Back to library' }).isVisible();
-await page.locator('.side .brand').click();
-await page.locator('.mini').waitFor();
-await wait(600);
+await wait(3600);
+await page.getByRole('button', { name: 'Previous song' }).click();
+await wait(200);
+check('previous restarts the song first', new URL(page.url()).pathname === '/song/mock-four-stems' && (await time()) < 1);
+await page.getByRole('button', { name: 'Next song' }).click();
+await page.waitForURL('**/song/mock-six-stems');
+await page.goBack();
+check('browser Back after switching songs returns to the library', new URL(page.url()).pathname === '/library', page.url());
 await page.locator('.mini').getByRole('button', { name: 'Pause', exact: true }).waitFor();
 check('keeps playing in the mini player on the library page', true);
 await shot('library-mini');
-await page.getByRole('button', { name: /Demo Track B/ }).click();
+await main.getByRole('link', { name: 'Listening' }).click();
+await page.getByRole('button', { name: 'Back', exact: true }).isVisible();
 await page.getByText(/Stems ready/).waitFor();
 check('6 stems get 6 channels', (await page.locator('.channel').count()) === 6);
 
 for (const [name, w, h] of [['phone', 375, 700], ['tablet', 820, 1100], ['landscape', 1024, 700]]) {
   await page.setViewportSize({ width: w, height: h });
   await page.goto(APP);
-  await page.locator('.song >> nth=0').waitFor();
+  await page.locator('.song >> nth=0').waitFor({ state: 'attached' });
   await wait(1900);
   check(`${name} home has no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
   await shot(`home-${name}`);
-  await page.locator('.song >> nth=0').click();
+  await page.goto(`${APP}/library`);
+  await page.locator('.song >> nth=0').waitFor();
+  await shot(`library-${name}`);
+  await page.getByRole('link', { name: /Demo Track A/ }).click();
   await page.getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
   await wait(2500);
   await shot(`player-${name}`);
@@ -146,6 +167,20 @@ for (const [name, w, h] of [['phone', 375, 700], ['tablet', 820, 1100], ['landsc
     }
   }
 }
+// refreshing a song page must never flash the home page
+const fresh = await browser.newPage();
+fresh.on('pageerror', (e) => errors.push(e.message));
+await fresh.addInitScript(() => {
+  new MutationObserver(() => { if (document.querySelector('.hero')) window.sawHome = true; }).observe(document, { childList: true, subtree: true });
+});
+await fresh.goto(`${APP}/song/mock-six-stems`);
+await fresh.getByText(/Stems ready|device cache/).waitFor();
+check('reload on a song page never shows home', !(await fresh.evaluate(() => window.sawHome)));
+await fresh.goto(`${APP}/?song=mock-four-stems`);
+await fresh.getByText(/Stems ready|device cache/).waitFor();
+check('old ?song= links redirect', new URL(fresh.url()).pathname === '/song/mock-four-stems');
+await fresh.goto(`${APP}/nope`);
+check('unknown address shows not found', await fresh.getByText('Page not found').isVisible());
 check('no console errors or warnings', errors.length === 0, errors.join(' | '));
 await browser.close();
 process.exit(failed ? 1 : 0);

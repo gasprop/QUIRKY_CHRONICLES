@@ -24,7 +24,7 @@ export interface PlayerProps {
   /** true when the listener picked this song by tapping it, so it should start by itself */
   autoplay: MutableRefObject<boolean>;
   onSelect: (slug: string, play: boolean) => void;
-  onHome: () => void;
+  onBack: () => void;
   onExpand: () => void;
 }
 
@@ -43,8 +43,9 @@ export function Player(props: PlayerProps) {
 
 type Tab = 'lyrics' | 'video' | 'mixer' | 'practice' | 'files';
 
-function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onHome, onExpand }: PlayerProps & { engine: Engine }) {
+function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onBack, onExpand }: PlayerProps & { engine: Engine }) {
   const [tab, setTab] = useState<Tab>('lyrics');
+  const [find, setFind] = useState('');
   useEngine(engine);
   const [data, setData] = useState<SongData>({ peaks: null, lyrics: [], checkpoints: [] });
   const [dataErrors, setDataErrors] = useState<string[]>([]);
@@ -141,6 +142,9 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onHom
   const art = songArt(song.slug, index);
   const artStyle = { '--art': art.image, '--deep': art.deep, '--accent': art.accent } as CSSProperties;
   const skip = (by: number) => onSelect(songs[(index + by + songs.length) % songs.length].slug, engine.playing);
+  // like most players: "previous" first restarts the song, a second press goes to the one before
+  const previous = () => { if (engine.position() > 3) engine.seek(0); else skip(-1); };
+  const needle = find.trim().toLowerCase();
   const pane = tab === 'practice' || tab === 'files' ? tab : 'mixer';
   const tabs: [Tab, string, Parameters<typeof Icon>[0]['name']][] = [
     ['lyrics', 'Lyrics', 'mic'],
@@ -175,13 +179,10 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onHom
       )}
       <div className="shell" data-tab={tab} data-pane={pane} hidden={minimized} style={artStyle}>
         <nav className="side" aria-label="Songs">
-          <button className="brand" onClick={onHome}>
-            <img src="/favicon.svg" alt="" width="30" height="30" />
-            <span>Stem Vault<small>Quirky Chronicles</small></span>
-          </button>
+          <input type="search" placeholder="Find a song" aria-label="Find a song" value={find} onChange={(e) => setFind(e.target.value)} />
           <ul>
             {songs.map((s, i) => (
-              <li key={s.slug}>
+              <li key={s.slug} hidden={!!needle && !`${s.title} ${s.artist}`.toLowerCase().includes(needle)}>
                 <button className={s.slug === song.slug ? 'on' : ''} onClick={() => { if (s.slug !== song.slug) onSelect(s.slug, true); }}>
                   <span className="cover" style={{ '--art': songArt(s.slug, i).image } as CSSProperties} />
                   <span className="who"><strong>{s.title}</strong><small>{s.artist}</small></span>
@@ -192,8 +193,8 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onHom
         </nav>
 
         <header className="np-top">
-          <button className="icon" onClick={onHome} aria-label="Back to library"><Icon name="down" /></button>
-          <div className="who"><h1>{song.title}</h1><small>{song.artist}</small></div>
+          <button className="icon" onClick={onBack} aria-label="Back"><Icon name="down" /></button>
+          <div className="who"><h1 className={song.title.length > 22 ? 'long' : ''} title={song.title}>{song.title}</h1><small>{song.artist}</small></div>
           <span className="cover" />
         </header>
 
@@ -251,7 +252,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onHom
                 {RATES.map((r) => <option key={r} value={r}>{r}×</option>)}
               </select>
             </label>
-            <button className="icon" onClick={() => skip(-1)} aria-label="Previous song"><Icon name="prev" /></button>
+            <button className="icon" onClick={previous} aria-label="Previous song"><Icon name="prev" /></button>
             <button className="icon" onClick={() => engine.seek(engine.position() - 5)} aria-label="Back 5 seconds"><Icon name="back" /></button>
             {playButton}
             <button className="icon" onClick={() => engine.seek(engine.position() + 5)} aria-label="Forward 5 seconds"><Icon name="forward" /></button>

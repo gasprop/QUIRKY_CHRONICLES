@@ -1,11 +1,82 @@
-/** Code-drawn artwork: each song gets its own colours and line-work, used as cover and lyrics backdrop. */
+/** Code-drawn artwork. Each song gets its own style + palette, used as cover and lyrics backdrop. */
 const PALETTES = [
-  { deep: '#21382c', mid: '#3a5c43', accent: '#c9963a' }, // forest
-  { deep: '#6a251e', mid: '#96392d', accent: '#e2b45a' }, // brick
-  { deep: '#16343a', mid: '#27555c', accent: '#d9825b' }, // teal ink
-  { deep: '#232944', mid: '#3a466e', accent: '#d8a05a' }, // indigo
-  { deep: '#3e2a1b', mid: '#66452b', accent: '#c8553f' }, // umber
-  { deep: '#38391b', mid: '#5a5b2a', accent: '#d2704f' }, // olive
+  { deep: '#21382c', mid: '#3f6b4c', accent: '#d9a23c', light: '#efe6cf' }, // forest
+  { deep: '#6a251e', mid: '#a43d30', accent: '#eab85a', light: '#f6e7cc' }, // brick
+  { deep: '#14343c', mid: '#24626b', accent: '#e8835a', light: '#eee6d2' }, // teal ink
+  { deep: '#232947', mid: '#414f84', accent: '#e6a85c', light: '#f1e6d4' }, // indigo
+  { deep: '#44230f', mid: '#8a4b23', accent: '#e0654a', light: '#f4e3c8' }, // umber
+  { deep: '#33361a', mid: '#696b2c', accent: '#e07a55', light: '#f0e9c9' }, // olive
+  { deep: '#3d1c34', mid: '#73335e', accent: '#e99a6b', light: '#f5e3d8' }, // plum
+  { deep: '#1d2526', mid: '#46585a', accent: '#cf4f3c', light: '#e9e1cc' }, // charcoal
+];
+
+type Palette = (typeof PALETTES)[number];
+type Rand = (min: number, max: number) => number;
+type Style = (p: Palette, n: Rand) => string;
+
+const many = (count: number, f: (i: number) => string) => Array.from({ length: count }, (_, i) => f(i)).join('');
+const circle = (cx: number, cy: number, r: number, fill: string, extra = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" ${extra}/>`;
+const ring = (cx: number, cy: number, r: number, stroke: string, width: number, extra = '') =>
+  `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${stroke}" stroke-width="${width}" ${extra}/>`;
+
+const STYLES: Style[] = [
+  // giant record
+  (p, n) => {
+    const cx = n(480, 620), cy = n(260, 360);
+    return circle(cx, cy, 390, '#14110f') + many(16, (i) => ring(cx, cy, 160 + i * 14, p.light, i % 4 ? 1.2 : 2.5, `opacity=".16" stroke-dasharray="${n(200, 700)} ${n(8, 40)}"`)) +
+      circle(cx, cy, 140, p.accent) + circle(cx, cy, 96, p.mid) + circle(cx, cy, 18, p.light) +
+      `<path d="M${cx} ${cy}L${cx - 390} ${cy - 120}A408 408 0 0 1 ${cx - 280} ${cy - 297}Z" fill="${p.light}" opacity=".09"/>`;
+  },
+  // sunburst
+  (p, n) => {
+    const cx = n(280, 520), cy = n(470, 560);
+    return many(24, (i) => {
+      const a = (i / 24) * Math.PI * 2, b = a + Math.PI / 24;
+      return `<path d="M${cx} ${cy}L${cx + 1200 * Math.cos(a)} ${cy + 1200 * Math.sin(a)}L${cx + 1200 * Math.cos(b)} ${cy + 1200 * Math.sin(b)}Z" fill="${p.mid}" opacity=".85"/>`;
+    }) + circle(cx, cy, 230, p.deep) + circle(cx, cy, 200, p.accent) + many(5, (i) => `<rect x="${cx - 230}" y="${cy + 26 + i * 40}" width="460" height="${9 + i * 4}" fill="${p.deep}"/>`);
+  },
+  // equaliser skyline
+  (p, n) => circle(n(200, 600), n(170, 260), n(90, 130), p.accent) +
+    many(13, (i) => { const h = n(130, 520); return `<rect x="${i * 62 + 4}" y="${800 - h}" width="50" height="${h + 40}" rx="25" fill="${i % 3 === 0 ? p.light : p.mid}" opacity="${i % 3 === 0 ? 0.85 : 1}"/>`; }) +
+    many(40, () => circle(n(0, 800), n(0, 330), n(2, 4), p.light, 'opacity=".7"')),
+  // seventies arches
+  (p, n) => {
+    const cx = n(300, 500), colors = [p.accent, p.light, p.mid, p.accent, p.deep, p.light, p.mid];
+    return many(7, (i) => `<path d="M${cx - (400 - i * 52)} 820V430a${400 - i * 52} ${400 - i * 52} 0 0 1 ${(400 - i * 52) * 2} 0v390Z" fill="${colors[i]}"/>`) +
+      many(3, (i) => circle(n(60, 740), n(50, 170), 14 + i * 8, p.light, 'opacity=".8"'));
+  },
+  // layered hills
+  (p, n) => circle(n(180, 620), n(200, 300), n(110, 160), p.light, 'opacity=".9"') +
+    many(6, (i) => {
+      const y = 330 + i * 82;
+      return `<path d="M0 ${y}C${n(100, 250)} ${y - n(40, 150)} ${n(300, 420)} ${y + n(20, 100)} 520 ${y - n(0, 60)}S${n(700, 780)} ${y - n(20, 110)} 800 ${y - n(0, 50)}V800H0Z" fill="${[p.mid, p.accent, p.deep, p.mid, p.accent, p.deep][i]}" stroke="${p.light}" stroke-width="3" stroke-opacity=".5"/>`;
+    }),
+  // geometric tiles
+  (p, n) => many(16, (i) => {
+    const x = (i % 4) * 200, y = Math.floor(i / 4) * 200, c = [p.mid, p.accent, p.light, p.deep];
+    const a = n(0, 3), b = (a + n(1, 3)) % 4, rot = n(0, 3) * 90;
+    const shapes = [
+      `<path d="M0 0H200A200 200 0 0 1 0 200Z"/>`,
+      `<circle cx="100" cy="100" r="78"/>`,
+      `<path d="M0 200A100 100 0 0 1 200 200Z"/>`,
+      `<path d="M0 0L200 200H0Z"/>`,
+    ];
+    return `<g transform="translate(${x} ${y}) rotate(${rot} 100 100)"><rect width="200" height="200" fill="${c[a]}"/><g fill="${c[b]}">${shapes[n(0, 3)]}</g></g>`;
+  }),
+  // halftone burst
+  (p, n) => {
+    const fx = n(200, 600), fy = n(150, 450);
+    return many(17 * 17, (i) => {
+      const x = (i % 17) * 50, y = Math.floor(i / 17) * 50;
+      const d = Math.hypot(x - fx, y - fy);
+      return circle(x, y, Math.max(3, Math.round(30 - d / 19)), d < 250 ? p.accent : p.light, d < 250 ? '' : 'opacity=".55"');
+    });
+  },
+  // flowing ribbons
+  (p, n) => many(7, (i) => {
+    const y = 60 + i * 115;
+    return `<path d="M-60 ${y + n(-60, 60)}C${n(120, 300)} ${y - n(80, 240)} ${n(420, 640)} ${y + n(80, 240)} 860 ${y + n(-80, 80)}" fill="none" stroke="${[p.mid, p.accent, p.light, p.mid][i % 4]}" stroke-width="${n(30, 74)}" stroke-linecap="round" opacity=".92"/>`;
+  }) + ring(n(150, 650), n(150, 650), n(70, 130), p.light, 10),
 ];
 
 export interface Art { deep: string; accent: string; image: string }
@@ -18,28 +89,16 @@ export function songArt(slug: string, index: number): Art {
   if (hit) return hit;
   let seed = 2166136261;
   for (const ch of slug) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
-  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const n: Rand = (min, max) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.round(min + (seed / 4294967296) * (max - min));
+  };
   const p = PALETTES[index % PALETTES.length];
-  const n = (min: number, max: number) => Math.round(min + rnd() * (max - min));
-
-  // large soft shapes
-  const blob = (color: string, opacity: number) =>
-    `<circle cx="${n(0, 800)}" cy="${n(0, 800)}" r="${n(180, 330)}" fill="${color}" opacity="${opacity}"/>`;
-  // vinyl grooves / contour rings
-  const rings = (cx: number, cy: number, color: string) =>
-    Array.from({ length: 11 }, (_, i) =>
-      `<ellipse cx="${cx}" cy="${cy}" rx="${34 + i * 27}" ry="${28 + i * 23}" transform="rotate(${n(-25, 25)} ${cx} ${cy})" fill="none" stroke="${color}" stroke-width="1.6" stroke-dasharray="${n(90, 260)} ${n(6, 22)}" opacity="${(0.34 - i * 0.022).toFixed(2)}"/>`,
-    ).join('');
-  // flowing sound-wave lines
-  const y = n(380, 620), amp = n(30, 100), len = n(140, 260);
-  const waves = Array.from({ length: 7 }, (_, i) =>
-    `<path d="M-40 ${y + i * 22}Q${len / 2} ${y - amp + i * 22} ${len} ${y + i * 22}${`t${len} 0`.repeat(6)}" fill="none" stroke="${i % 3 ? '#efe6cf' : p.accent}" stroke-width="1.8" opacity="${(0.26 - i * 0.025).toFixed(2)}"/>`,
-  ).join('');
-
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" preserveAspectRatio="xMidYMid slice"><rect width="800" height="800" fill="${p.deep}"/>` +
-    blob(p.mid, 0.75) + blob(p.mid, 0.45) + blob(p.accent, 0.16) +
-    rings(n(80, 720), n(60, 300), '#efe6cf') + rings(n(80, 720), n(500, 760), p.accent) + waves + '</svg>';
+    STYLES[index % STYLES.length](p, n) +
+    // printed-paper grain
+    `<filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .5 -.17"/></filter><rect width="800" height="800" filter="url(#g)"/></svg>`;
   const art = { deep: p.deep, accent: p.accent, image: `url("data:image/svg+xml,${encodeURIComponent(svg)}")` };
   cache.set(key, art);
   return art;

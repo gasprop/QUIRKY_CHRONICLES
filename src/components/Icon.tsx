@@ -1,4 +1,7 @@
 const PATHS = {
+  home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
+  library: <path d="M4 4v16M9 4v16M14 5l5 14" />,
+  listen: <path d="M4 15v-2a8 8 0 0116 0v2M4 14h3v6H5a1 1 0 01-1-1zM20 14h-3v6h2a1 1 0 001-1z" />,
   play: <path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none" />,
   pause: <path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor" stroke="none" />,
   prev: <path d="M18 5v14L8 12zM6 5v14" fill="currentColor" />,
@@ -14,7 +17,9 @@ const PATHS = {
   expand: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
 };
 
-export function Icon({ name, size = 22 }: { name: keyof typeof PATHS; size?: number }) {
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {PATHS[name]}

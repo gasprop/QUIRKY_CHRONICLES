@@ -24,6 +24,7 @@ export const mockCatalog: Catalog = {
   songs: [
     song('mock-four-stems', 'Demo Track A', 48, ['vocals', 'drums', 'bass', 'other']),
     song('mock-six-stems', 'Demo Track B', 32, ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other']),
+    song('mock-long-title', "Demo C With An Extraordinarily Long Placeholder Name (Someone's Introduction, Extended)", 20, ['vocals', 'drums']),
   ],
 };
 
