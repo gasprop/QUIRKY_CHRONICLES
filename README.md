@@ -39,7 +39,7 @@ npm test
 npm run build
 ```
 
-Center character: replace `public/character.svg`, or set `VITE_CHARACTER_IMAGE` (see `.env.example`).
+Center character: replace `public/character.webp`, or set `VITE_CHARACTER_IMAGE` (see `.env.example`).
 
 ## Checks
 

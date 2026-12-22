@@ -43,7 +43,7 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
     const x = (t: number) => (t / duration) * w;
 
     if (a != null && b != null) {
-      g.fillStyle = engine.loop || drag ? 'rgba(77,225,193,.18)' : 'rgba(255,255,255,.07)';
+      g.fillStyle = engine.loop || drag ? 'rgba(63,85,64,.22)' : 'rgba(28,43,41,.08)';
       g.fillRect(x(a), 0, x(b) - x(a), h);
     }
 
@@ -58,21 +58,21 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
         for (let j = from; j < to; j++) v = Math.max(v, peaks[j] ?? 0);
       }
       const bh = Math.max(2 * dpr, Math.min(1, v) * (h - 16 * dpr));
-      g.fillStyle = i * step < played ? '#ff6ec7' : '#55508a';
+      g.fillStyle = i * step < played ? '#a43d30' : '#a89f86';
       g.fillRect(i * step, (h - bh) / 2, 2 * dpr, bh);
     }
 
-    g.fillStyle = '#ffd166';
+    g.fillStyle = '#9a6b14';
     for (const c of checkpoints) g.fillRect(x(c.timeMs / 1000), 0, dpr, 9 * dpr);
     g.font = `${10 * dpr}px system-ui, sans-serif`;
-    g.fillStyle = '#4de1c1';
+    g.fillStyle = '#2f5a3a';
     for (const [t, label] of [[a, 'A'], [b, 'B']] as const) {
       if (t == null) continue;
       const px = Math.min(w - 2 * dpr, x(t));
       g.fillRect(px, 0, 2 * dpr, h);
       g.fillText(label, label === 'A' ? px + 4 * dpr : px - 10 * dpr, h - 4 * dpr);
     }
-    g.fillStyle = '#fff';
+    g.fillStyle = '#1c2b29';
     g.fillRect(Math.min(w - 2 * dpr, played), 0, 2 * dpr, h);
   });
 

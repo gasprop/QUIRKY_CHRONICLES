@@ -66,28 +66,34 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <button className="brand" onClick={() => open(null)}>
-          <img src="/favicon.svg" alt="" width="28" height="28" />
-          <span>Stem Vault<small>Quirky Chronicles</small></span>
-        </button>
-        {USE_MOCK && <span className="badge warn">MOCK DATA</span>}
-        {song && <button className="btn" onClick={() => open(null)}>← Library</button>}
-      </header>
+      {song ? (
+        <header className="topbar">
+          <button className="brand" onClick={() => open(null)}>
+            <img src="/favicon.svg" alt="" width="30" height="30" />
+            <span>Stem Vault<small>Quirky Chronicles</small></span>
+          </button>
+          {USE_MOCK && <span className="badge warn">MOCK DATA</span>}
+          <button className="btn" onClick={() => open(null)}>← Library</button>
+        </header>
+      ) : USE_MOCK && <span className="badge warn floating">MOCK DATA</span>}
 
       {song && state.status === 'ok' ? (
         <Player key={`${song.slug}:${state.catalog.updatedAt}`} song={song} updatedAt={state.catalog.updatedAt} />
       ) : (
         <main className="home">
           <section className="hero">
-            <div className="stage">
-              <div className="halo" />
-              <div className="eq" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 9) * -0.17}s` }} />)}</div>
-              <img className="character" src={CHARACTER_IMAGE} alt="Stem Vault mascot" />
+            <img className="emblem" src="/emblem.svg" alt="" />
+            <div className="tagline">
+              <p className="eyebrow">Stems · Loops · Lyrics</p>
+              <p>Pull any song apart and sing along.</p>
             </div>
-            <h1>Pull the song apart.</h1>
-            <p>Solo the vocals, mute the drums, loop the hard bit and sing along.</p>
+            <h1 aria-label="Stem Vault"><span>STEM</span><span>VAULT</span></h1>
+            <img className="character" src={CHARACTER_IMAGE} alt="Woman in red headphones holding a vinyl record" />
+            <button className="cta" onClick={() => document.getElementById('library')?.scrollIntoView({ behavior: 'smooth' })}>
+              Open library <span aria-hidden="true">↗</span>
+            </button>
           </section>
+          <div id="library">
 
           {state.status === 'loading' && <p className="notice" role="status">Opening the vault…</p>}
           {state.status === 'error' && (
@@ -131,6 +137,7 @@ export function App() {
               {!shown.length && <p className="notice">Nothing matches “{query}”.</p>}
             </section>
           )}
+          </div>
         </main>
       )}
     </div>
