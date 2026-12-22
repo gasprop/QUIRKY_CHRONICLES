@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { positionAt, stemGain } from '../src/audio/math';
+import { downloadUrl, mediaUrl, parseCatalog } from '../src/lib/catalog';
+import { activeCue, groupLines } from '../src/lib/lyrics';
+
+describe('transport position', () => {
+  it('advances by rate and clamps at the end', () => {
+    expect(positionAt(2, 4, 0.5, 100, null)).toBe(4);
+    expect(positionAt(99, 4, 1.5, 100, null)).toBe(100);
+  });
+  it('wraps inside an A-B loop, including when started before A', () => {
+    expect(positionAt(0, 12, 1, 100, { a: 5, b: 10 })).toBe(7);
+    expect(positionAt(6, 14, 1, 100, { a: 5, b: 10 })).toBe(5);
+  });
+});
+
+describe('mix gains', () => {
+  it('mute beats solo, solo silences the rest', () => {
+    expect(stemGain('bass', {}, new Set(), new Set(['vocals']))).toBe(0);
+    expect(stemGain('vocals', { vocals: 0.5 }, new Set(), new Set(['vocals']))).toBe(0.5);
+    expect(stemGain('vocals', {}, new Set(['vocals']), new Set(['vocals']))).toBe(0);
+  });
+});
+
+describe('catalog', () => {
+  it('skips half-uploaded songs', () => {
+    const c = parseCatalog({ songs: [
+      { slug: 'ok', stems: ['vocals'], paths: { stems: { vocals: 'a.m4a' } } },
+      { slug: 'bad', stems: ['vocals'], paths: { stems: {} } },
+    ] });
+    expect(c.songs.map((s) => s.slug)).toEqual(['ok']);
+  });
+  it('builds direct Hugging Face URLs', () => {
+    expect(mediaUrl('songs/a b/x.m4a')).toBe('https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault/resolve/main/songs/a%20b/x.m4a');
+    expect(downloadUrl('s/x.wav')).toMatch(/resolve\/main\/s\/x\.wav\?download=true$/);
+  });
+});
+
+describe('lyrics', () => {
+  const cues = [
+    { i: 1, startMs: 0, endMs: 400, text: 'one' },
+    { i: 2, startMs: 400, endMs: 800, text: 'two.' },
+    { i: 3, startMs: 900, endMs: 1200, text: 'three' },
+    { i: 4, startMs: 3000, endMs: 3300, text: 'four' },
+  ];
+  it('groups words into lines', () => expect(groupLines(cues).map((l) => l.length)).toEqual([2, 1, 1]));
+  it('finds the active word', () => {
+    expect(activeCue(cues, -1)).toBe(-1);
+    expect(activeCue(cues, 950)).toBe(2);
+    expect(activeCue(cues, 99999)).toBe(3);
+  });
+});
