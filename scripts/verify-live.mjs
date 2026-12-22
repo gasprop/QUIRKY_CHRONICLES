@@ -211,10 +211,14 @@ for (const song of songs) {
   await tab.locator('.side-tabs').getByRole('button', { name: 'Downloads' }).click();
   for (const [label, file] of [['Pure SRT', song.paths.srtPure], ['Stretched / Edit SRT', song.paths.srt]]) {
     if (!file) continue;
-    const href = await tab.locator('.downloads a', { hasText: label }).getAttribute('href').catch(() => null);
-    const d = href ? await fetch(href, { redirect: 'follow' }) : null;
-    const text = d ? await d.text() : '';
-    check(`${song.slug}: ${label} downloads`, !!d && d.ok && /attachment/i.test(d.headers.get('content-disposition') ?? '') && text.includes('-->'), `status=${d?.status}`);
+    const [d] = await Promise.all([
+      tab.waitForEvent('download', { timeout: 30000 }).catch(() => null),
+      tab.locator('.downloads a', { hasText: label }).click(),
+    ]);
+    const path = d && (await d.path());
+    const text = path ? (await import('node:fs')).readFileSync(path, 'utf8') : '';
+    const want = await (await fetch(BASE + file)).text();
+    check(`${song.slug}: ${label} saves the file`, !!d && text === want && text.includes('-->'), `${d?.suggestedFilename()} ${text.length}/${want.length} chars`);
   }
   await fresh.close();
 }
