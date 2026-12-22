@@ -1,5 +1,5 @@
 /** How one player acts: listens to their own stem, keeps time, blinks, looks about and pulls faces. */
-import { ANIMALS } from './animals';
+import { CHARACTERS } from './characters';
 import { drawFace, pick, type Face, type Mood } from './faces';
 
 export interface Heard { level: number; bright: number }
@@ -73,7 +73,7 @@ export class Player {
     const key = `${face.eyes}${face.brows}${face.mouth}${face.extra}${open}${look.x}${look.y}`;
     if (key !== this.drawn) {
       this.drawn = key;
-      this.slot.innerHTML = drawFace(face, (ANIMALS[this.stem] ?? ANIMALS.other).face, look, open);
+      this.slot.innerHTML = drawFace(face, (CHARACTERS[this.stem] ?? CHARACTERS.other).face, look, open);
     }
     const s = this.el.style;
     s.setProperty('--l', now.still ? '0' : this.level.toFixed(3));

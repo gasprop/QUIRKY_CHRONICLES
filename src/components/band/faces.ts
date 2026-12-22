@@ -1,14 +1,14 @@
 /**
  * The faces of the band. A face is eyes + brows + mouth + something extra, each drawn here from a few numbers,
- * so one animal can pull well over a thousand different faces. A mood says which parts may be picked.
+ * so one player can pull well over a thousand different faces. A mood says which parts may be picked.
  */
 export const INK = '#1c2b29';
-const CREAM = '#f3efe4', RED = '#a43d30', PINK = '#e8806f', GOLD = '#f2b72e', BLUE = '#6fb7d6', MOUTH = '#4a1a1a';
+const RED = '#a43d30', PINK = '#e8806f', GOLD = '#f2b72e', BLUE = '#6fb7d6', MOUTH = '#4a1a1a';
 
 export const EYES = ['open', 'wide', 'happy', 'shut', 'squeeze', 'half', 'wink', 'stars', 'hearts', 'spiral', 'side', 'cross', 'sparkle'] as const;
 export const BROWS = ['none', 'flat', 'up', 'down', 'sad', 'one'] as const;
 export const MOUTHS = ['smile', 'grin', 'oh', 'ah', 'ee', 'oo', 'tongue', 'grit', 'wavy', 'smirk', 'cat', 'whistle', 'gasp', 'flat', 'pout', 'laugh', 'shout', 'zip', 'yawn'] as const;
-export const EXTRAS = ['none', 'blush', 'sweat', 'notes', 'sparkle', 'zzz', 'heart', 'vein', 'tear', 'steam'] as const;
+export const EXTRAS = ['none', 'blush', 'sweat'] as const;
 export type Eye = (typeof EYES)[number];
 export type Brow = (typeof BROWS)[number];
 export type Mouth = (typeof MOUTHS)[number];
@@ -17,14 +17,14 @@ export interface Face { eyes: Eye; brows: Brow; mouth: Mouth; extra: Extra }
 
 export type Mood = 'idle' | 'rest' | 'mellow' | 'groove' | 'hype' | 'peak' | 'off' | 'poked';
 const POOLS: Record<Mood, [Eye[], Brow[], Mouth[], Extra[]]> = {
-  idle: [['open', 'open', 'open', 'side', 'half', 'happy', 'wink'], ['none', 'none', 'flat', 'up'], ['smile', 'smile', 'smirk', 'cat', 'flat', 'whistle', 'yawn'], ['none', 'none', 'none', 'blush']],
-  rest: [['half', 'shut', 'side', 'open'], ['flat', 'none', 'sad'], ['flat', 'smile', 'oo', 'cat', 'yawn'], ['none', 'none', 'none', 'zzz']],
-  mellow: [['happy', 'shut', 'half', 'open', 'wink'], ['none', 'up', 'sad'], ['smile', 'cat', 'oo', 'smirk', 'whistle'], ['none', 'blush', 'notes']],
-  groove: [['open', 'happy', 'wink', 'side', 'sparkle', 'half'], ['up', 'none', 'one', 'down'], ['grin', 'smile', 'tongue', 'ee', 'oh', 'cat', 'smirk'], ['none', 'blush', 'notes']],
-  hype: [['wide', 'squeeze', 'happy', 'sparkle', 'stars', 'wink'], ['up', 'down', 'one'], ['laugh', 'grin', 'ah', 'shout', 'tongue', 'ee'], ['notes', 'blush', 'sweat', 'sparkle']],
-  peak: [['squeeze', 'stars', 'hearts', 'spiral', 'wide', 'cross'], ['up', 'down'], ['shout', 'laugh', 'ah', 'grit', 'tongue'], ['sweat', 'sparkle', 'heart', 'steam', 'vein']],
-  off: [['half', 'side', 'shut'], ['sad', 'flat'], ['pout', 'zip', 'flat', 'wavy'], ['none', 'none', 'zzz', 'tear']],
-  poked: [['wide', 'cross', 'spiral'], ['up', 'sad'], ['gasp', 'oh', 'wavy'], ['sweat', 'vein', 'none']],
+  idle: [['open', 'open', 'open', 'side', 'half', 'happy', 'wink'], ['none', 'none', 'flat', 'up'], ['smile', 'smile', 'smirk', 'cat', 'flat', 'whistle'], ['none', 'none', 'blush']],
+  rest: [['half', 'shut', 'side', 'open'], ['none', 'none', 'sad'], ['flat', 'smile', 'oo', 'cat', 'yawn'], ['none']],
+  mellow: [['happy', 'shut', 'half', 'open', 'wink'], ['none', 'up'], ['smile', 'cat', 'oo', 'smirk', 'whistle'], ['none', 'blush']],
+  groove: [['open', 'happy', 'wink', 'side', 'sparkle', 'half'], ['none', 'up', 'one'], ['grin', 'smile', 'tongue', 'ee', 'oh', 'cat', 'smirk'], ['none', 'blush']],
+  hype: [['wide', 'squeeze', 'happy', 'sparkle', 'stars', 'wink'], ['none', 'up', 'down'], ['laugh', 'grin', 'ah', 'shout', 'tongue', 'ee'], ['none', 'blush']],
+  peak: [['squeeze', 'stars', 'hearts', 'spiral', 'wide', 'happy'], ['none', 'up', 'down'], ['shout', 'laugh', 'ah', 'grit', 'tongue'], ['blush', 'sweat']],
+  off: [['half', 'side', 'shut'], ['none', 'sad'], ['pout', 'zip', 'flat', 'wavy'], ['none']],
+  poked: [['wide', 'cross', 'spiral'], ['up', 'sad'], ['gasp', 'oh', 'wavy'], ['sweat', 'none']],
 };
 
 const one = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
@@ -33,7 +33,7 @@ export function pick(mood: Mood): Face {
   return { eyes: one(e), brows: one(b), mouth: one(m), extra: one(x) };
 }
 
-/** Where the features sit on one animal's head. */
+/** Where the features sit on one player. */
 export interface Geometry { x: number; y: number; gap: number; r: number; mouth: number }
 
 const line = (d: string, w = 3, c = INK) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -49,7 +49,7 @@ const heart = (x: number, y: number, s: number, c = RED) => fill(`M${x} ${y + s}
 /** One eye. `side` is -1 for the left and 1 for the right; `lx`, `ly` (-1…1) say where the pupil looks. */
 function eye(kind: Eye, x: number, y: number, r: number, side: number, lx: number, ly: number): string {
   const ball = (rx: number, ry: number, pupil: number, px = lx * r * 0.34, py = ly * r * 0.3) =>
-    `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" stroke="${INK}" stroke-width="2.4"/>`
+    `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fbf8ef"/>`
     + dot(x + px, y + py, pupil) + dot(x + px - pupil * 0.38, y + py - pupil * 0.42, pupil * 0.34, '#fff') + dot(x + px + pupil * 0.36, y + py + pupil * 0.36, pupil * 0.15, '#fff');
   switch (kind) {
     case 'open': return ball(r * 0.86, r, r * 0.56);
@@ -64,7 +64,7 @@ function eye(kind: Eye, x: number, y: number, r: number, side: number, lx: numbe
     case 'cross': return ball(r * 0.9, r, r * 0.44, -side * r * 0.36, 0);
     case 'stars': return star(x, y, r * 1.35, INK) + star(x, y, r * 0.95, GOLD);
     case 'hearts': return heart(x, y, r * 1.02, INK) + heart(x, y, r * 0.78);
-    case 'spiral': return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="2.4"/>` + line(`M${x} ${y}q3 -2 3 2q-1 5 -6 2q-4 -7 3 -9q10 0 8 9q-3 9 -12 5`, 2);
+    case 'spiral': return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fbf8ef"/>` + line(`M${x} ${y}q3 -2 3 2q-1 5 -6 2q-4 -7 3 -9q10 0 8 9q-3 9 -12 5`, 2);
   }
 }
 
@@ -105,20 +105,9 @@ export function mouth(kind: Mouth, x: number, y: number, open = 0.6): string {
 }
 
 function extra(kind: Extra, g: Geometry): string {
-  const cheek = (side: number) => `<ellipse cx="${g.x + side * (g.gap + g.r + 1)}" cy="${g.y + g.r + 5}" rx="7" ry="4.500" fill="${PINK}" opacity="${kind === 'blush' || kind === 'heart' ? 0.9 : 0.4}"/>`;
-  const out = g.x + g.gap + g.r + 14, up = g.y - g.r - 12;
-  const cheeks = cheek(-1) + cheek(1);
-  switch (kind) {
-    case 'sweat': return cheeks + `<path d="M${out} ${up}q9 13 0 17q-9 -4 0 -17Z" fill="${BLUE}" stroke="${INK}" stroke-width="2"/>`;
-    case 'notes': return cheeks + `<g class="float">${line(`M${out + 2} ${up + 4}v-18l13 -4v18`, 2.6, CREAM)}${dot(out - 2, up + 5, 5, CREAM)}${dot(out + 11, up + 1, 5, CREAM)}</g>`;
-    case 'sparkle': return cheeks + `<g class="float">${star(out + 4, up, 9, GOLD, 0.25, 4)}${star(g.x - g.gap - g.r - 18, up + 14, 6, CREAM, 0.25, 4)}</g>`;
-    case 'zzz': return cheeks + `<g class="float">${line(`M${out - 4} ${up + 6}h10l-10 10h10M${out + 10} ${up - 12}h7l-7 7h7`, 2.6, CREAM)}</g>`;
-    case 'heart': return cheeks + `<g class="float">${heart(out + 4, up, 8)}${heart(out + 16, up - 14, 5)}</g>`;
-    case 'vein': return cheeks + line(`M${out - 6} ${up + 2}q6 1 7 -6M${out + 7} ${up - 4}q0 6 7 7M${out + 14} ${up + 9}q-7 0 -7 7M${out} ${up + 16}q0 -7 -6 -8`, 3, RED);
-    case 'tear': return cheeks + `<path d="M${g.x - g.gap - 2} ${g.y + g.r - 1}q8 13 0 16q-8 -3 0 -16Z" fill="${BLUE}" stroke="${INK}" stroke-width="1.6"/>`;
-    case 'steam': return cheeks + `<g class="float">${line(`M${out - 6} ${up}q-7 -9 1 -16q7 -6 0 -13M${out + 8} ${up + 4}q-7 -9 1 -16`, 3.4, CREAM)}</g>`;
-    default: return cheeks;
-  }
+  const cheek = (side: number) => `<ellipse cx="${g.x + side * (g.gap + g.r + 3)}" cy="${g.y + g.r + 6}" rx="6.500" ry="4" fill="${PINK}" opacity="${kind === 'blush' ? 0.85 : 0.35}"/>`;
+  const drop = kind === 'sweat' ? `<path d="M${g.x + g.gap + g.r + 8} ${g.y - g.r - 8}q8 12 0 15q-8 -3 0 -15Z" fill="${BLUE}"/>` : '';
+  return cheek(-1) + cheek(1) + drop;
 }
 
 /** The whole face as SVG. */

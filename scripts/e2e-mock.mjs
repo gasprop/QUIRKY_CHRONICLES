@@ -497,7 +497,7 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
   await tab.close();
 }
 
-// the turntable on the home page: play, a band that mutes and solos, a strip to seek with
+// the turntable on the home page: play, a band that mutes and solos, a waveform to seek with
 {
   const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
   tab.on('pageerror', (e) => errors.push(e.message));

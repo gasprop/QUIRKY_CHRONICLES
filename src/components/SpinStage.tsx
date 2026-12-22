@@ -1,8 +1,7 @@
 /**
- * The listening room on the home page: a turntable on a round table with the band sitting round it, drawn in code
- * and seen through a camera that follows the pointer (or the tilt of the phone), so near and far things part.
- * Tap the record to play, spin it to scratch, slide along the table's edge to move through the song, and tap a
- * player to take their sound out (hold for a solo).
+ * The turntable on the home page: a floating record with the band behind it, all drawn in code. The layers move
+ * apart with the pointer (or the tilt of the phone), so it has depth. Tap the record to play, spin it to scratch,
+ * slide along the waveform to move through the song, and tap a player to take their sound out (hold for a solo).
  */
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { audioContext, unlockAudio } from '../audio/context';
@@ -11,15 +10,14 @@ import { activeCue, groupLines } from '../lib/lyrics';
 import { fmt, titleCase } from '../lib/format';
 import { nowPlaying } from '../lib/nowPlaying';
 import type { Song } from '../lib/types';
-import { animalSvg } from './band/animals';
 import { listen, Player } from './band/behave';
-import { arm, type Camera, CIRCLE, deck, DECK, project, rug, SEATS, table } from './band/room';
+import { bodySvg, handsSvg, RIM } from './band/characters';
 
 /** Degrees the record turns per second of music. */
 const TURN = 200;
 /** A finger moves through the song more gently than the motor does. */
 const SCRATCH = 60;
-const BARS = 64;
+const BARS = 72;
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
 /** A short burst of the mix at `at`, run at the speed of the finger, backwards when it pulls back. */
@@ -43,16 +41,11 @@ function scratch(engine: Engine, at: number, speed: number) {
 
 interface Props { song: Song; art: CSSProperties; eyebrow: ReactNode; onLoad: (slug: string) => void; children: ReactNode }
 
-// singer and drummer at the back, where their faces are best seen
-const ORDER = ['vocals', 'drums', 'piano', 'guitar', 'bass', 'other'];
+// left to right: singer and drummer end up in the middle
+const ORDER = ['piano', 'bass', 'vocals', 'drums', 'guitar', 'other'];
 
 export function SpinStage({ song, art, eyebrow, onLoad, children }: Props) {
   const room = useRef<HTMLDivElement>(null);
-  const floor = useRef<SVGSVGElement>(null);
-  const furniture = useRef<SVGSVGElement>(null);
-  const things = useRef<SVGSVGElement>(null);
-  const tone = useRef<SVGSVGElement>(null);
-  const wall = useRef<HTMLDivElement>(null);
   const spot = useRef<HTMLDivElement>(null);
   const disc = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
@@ -69,71 +62,56 @@ export function SpinStage({ song, art, eyebrow, onLoad, children }: Props) {
   const engineOf = () => (nowPlaying.current?.slug === song.slug ? nowPlaying.current.engine : null);
   const duration = () => engineOf()?.duration || song.durationMs / 1000;
   const band = useMemo(() => [...song.stems].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), [song.stems]);
-  const drawings = useMemo(() => new Map(band.map((n) => [n, { __html: animalSvg(n) }])), [band]);
+  const drawings = useMemo(() => new Map(band.map((n) => [n, { body: { __html: bodySvg(n) }, hands: { __html: handsSvg(n) } }])), [band]);
 
   // one loop draws everything that moves, only while the room is on screen
   useEffect(() => {
     let frame = 0, last = '', size = '', made = '', cues: unknown = null, lines: ReturnType<typeof groupLines> = [];
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const acting = new Map<string, Player>();
-    const yaw = { now: 0, lift: 0 };
-    let W = 0, H = 0;
+    const eye = { x: 0, y: 0 };
+    let W = 0;
     const draw = (time: number) => {
       frame = requestAnimationFrame(draw);
       const box = room.current!;
-      if (`${box.clientWidth}` !== size) {
-        size = `${box.clientWidth}`; W = box.clientWidth; made = '';
-        H = Math.round(W * clamp(1.01 - (W - 340) / 700, 0.6, 1.01));
-        box.style.height = `${H}px`;
-        for (const svg of [floor, furniture, things, tone]) svg.current!.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      }
+      if (`${box.clientWidth}` !== size) { size = `${box.clientWidth}`; W = box.clientWidth; made = ''; }
       const now = nowPlaying.current?.slug === song.slug ? nowPlaying.current : null;
       const engine = now?.engine ?? null;
       const length = engine?.duration || song.durationMs / 1000;
       const at = drag.current && engine ? drag.current.at : engine?.position() ?? 0;
       const playing = !!engine?.playing;
 
-      // the camera: follows the pointer, and sways a little by itself so the depth can be seen
-      const sway = still ? 0 : Math.sin(time / 2600) * (time - view.current.used > 3000 ? 0.07 : 0.015);
-      const down = clamp((box.getBoundingClientRect().top + H / 2) / innerHeight - 0.5, -0.6, 0.6);
-      yaw.now += (view.current.x * 0.24 + sway - yaw.now) * 0.07;
-      yaw.lift += ((still ? 0 : view.current.y * 0.05 - down * 0.14) - yaw.lift) * 0.07;
-      const span = clamp(3.55 + (W - 340) / 250, 3.55, 5);
-      const camera: Camera = { yaw: yaw.now, pitch: (W < 560 ? 0.55 : 0.44) + yaw.lift, unit: W / span, cx: W / 2, cy: H * (W < 560 ? 0.62 : 0.63) };
-
-      const key = `${size} ${camera.yaw.toFixed(3)} ${camera.pitch.toFixed(3)} ${playing}`;
+      // the viewpoint follows the pointer, and sways a little by itself so the depth can be seen
+      const sway = still ? 0 : Math.sin(time / 2400) * (time - view.current.used > 3000 ? 0.3 : 0.05);
+      eye.x += (view.current.x + sway - eye.x) * 0.07;
+      eye.y += ((still ? 0 : view.current.y) - eye.y) * 0.07;
+      const key = `${size} ${eye.x.toFixed(3)} ${eye.y.toFixed(3)}`;
       if (key !== made) {
         made = key;
-        floor.current!.innerHTML = rug(camera);
-        furniture.current!.innerHTML = table(camera);
-        things.current!.innerHTML = deck(camera, playing);
-        wall.current!.style.setProperty('--shift', (camera.yaw * camera.unit * 0.55).toFixed(1));
-        // the record lies flat: a circle squashed by the angle we look down at it
-        const c = project(camera, DECK.x, DECK.top, DECK.z), l = project(camera, DECK.x - DECK.r, DECK.top, DECK.z), r = project(camera, DECK.x + DECK.r, DECK.top, DECK.z);
-        const front = project(camera, DECK.x, DECK.top, DECK.z - DECK.r), back = project(camera, DECK.x, DECK.top, DECK.z + DECK.r);
-        const wide = Math.hypot(r.x - l.x, r.y - l.y);
+        const n = band.length;
+        const wide = W * 0.94, squash = 0.44 + eye.y * 0.035, ry = (wide * squash) / 2;
+        const width = W * (n <= 2 ? 0.34 : n <= 4 ? 0.265 : 0.2), height = width * 1.32;
+        const middle = ry + height * RIM + 22;
+        box.style.height = `${Math.round(middle + ry + 46)}px`;
         Object.assign(spot.current!.style, {
           width: `${wide}px`, height: `${wide}px`,
-          transform: `translate(${c.x - wide / 2}px, ${(front.y + back.y) / 2 - wide / 2}px) scaleY(${((front.y - back.y) / wide).toFixed(4)})`,
+          transform: `translate(${(W - wide) / 2 - eye.x * 5}px, ${middle - wide / 2}px) scaleY(${squash.toFixed(4)})`,
         });
-        const seats = SEATS[band.length] ?? SEATS[6];
         band.forEach((name, i) => {
           const el = players.current.get(name);
           if (!el) return;
-          const [angle, height, width] = seats[i % seats.length], a = (angle * Math.PI) / 180;
-          const x = CIRCLE * Math.sin(a), z = CIRCLE * Math.cos(a);
-          const p = project(camera, x, height, z), w = width * p.s * camera.unit;
-          el.style.width = `${w}px`;
-          el.style.transform = `translate(${p.x - w / 2}px, ${p.y - w * (196 / 148)}px)`;
-          // behind the table, or in front of it
-          const behind = Math.abs(angle) < 90;
-          el.style.zIndex = String((behind ? 40 : 140) - Math.round(p.d * 10));
+          // spread along the far edge of the record
+          const u = n <= 2 ? (i ? 0.36 : -0.36) : ((i / (n - 1)) * 2 - 1) * (n <= 4 ? 0.67 : 0.82);
+          const rim = middle - ry * Math.sqrt(1 - u * u) + 5;
+          Object.assign(el.style, {
+            width: `${width}px`,
+            left: `${W / 2 + (u * wide) / 2 - width / 2 + eye.x * (16 - Math.abs(u) * 8)}px`,
+            top: `${rim - height * RIM}px`,
+          });
         });
       }
       disc.current!.style.rotate = `${(at * TURN) % 360}deg`;
-      const through = clamp(at / length);
-      tone.current!.innerHTML = arm(camera, through, !playing && at === 0 && !drag.current);
-      rail.current!.style.setProperty('--at', through.toFixed(4));
+      rail.current!.style.setProperty('--at', clamp(at / length).toFixed(4));
       rail.current!.setAttribute('aria-valuenow', String(Math.round(at)));
       const label = `${fmt(at)} / ${fmt(length)}`;
       if (clock.current!.textContent !== label) clock.current!.textContent = label;
@@ -148,9 +126,9 @@ export function SpinStage({ song, art, eyebrow, onLoad, children }: Props) {
         const track = tracks.find((t) => t.name === name);
         // until the separate stems arrive there is only the whole song: everyone keeps a gentle time
         const heard = !playing ? { level: 0, bright: 0 } : track ? listen(track.buffer, at) : { level: 0.22 + 0.28 * Math.max(0, Math.sin(at * 7)), bright: 0.08 };
-        const eye = el.getBoundingClientRect();
+        const seat = el.getBoundingClientRect();
         const look = view.current.used && time - view.current.used < 2500
-          ? { x: clamp((view.current.x - ((eye.left + eye.width / 2 - box.getBoundingClientRect().left) / W * 2 - 1)) * 1.2, -1, 1), y: clamp(view.current.y * 1.5, -1, 1) }
+          ? { x: clamp((view.current.x - ((seat.left + seat.width / 2 - box.getBoundingClientRect().left) / W * 2 - 1)) * 1.2, -1, 1), y: clamp(view.current.y * 1.5, -1, 1) }
           : { x: Math.round(Math.sin(time / 1900 + name.length * 2)), y: 0 };
         player.update(heard, { time, playing, off, still, look, poked: time < (poked.current.get(name) ?? 0) });
       }
@@ -196,7 +174,7 @@ export function SpinStage({ song, art, eyebrow, onLoad, children }: Props) {
   };
   const along = (e: PointerEvent) => {
     const box = rail.current!.getBoundingClientRect();
-    return Math.min(clamp((e.clientX - box.left - 12) / (box.width - 24)) * duration(), duration() - 1);
+    return Math.min(clamp((e.clientX - box.left) / box.width) * duration(), duration() - 1);
   };
   const down = (kind: 'disc' | 'rail') => (e: PointerEvent<HTMLElement>) => {
     const engine = engineOf();
@@ -282,51 +260,36 @@ export function SpinStage({ song, art, eyebrow, onLoad, children }: Props) {
         <h2>{song.title}</h2>
         <p className="by">{[song.artist, song.album, song.year, song.note].filter(Boolean).join(' · ')}</p>
       </header>
-      <svg className="sung" viewBox="0 0 360 52" aria-hidden="true">
-        <path id="lyric-arc" d="M4 48Q180 2 356 48" fill="none" />
-        <text key={line} style={{ fontSize: line.length > 46 ? 10.5 : 13 }}><textPath href="#lyric-arc" startOffset="50%">{line}</textPath></text>
-      </svg>
-      <div className="listening">
-        <div className="room" ref={room} data-band={band.length}
-          onPointerDown={(e) => { if (e.pointerType !== 'mouse') turning.current = { x: e.clientX, from: view.current.x }; }}
-          onPointerMove={point} onPointerUp={() => { turning.current = null; }} onPointerCancel={() => { turning.current = null; }}>
-          <div className="wall" ref={wall} aria-hidden="true">
-            <div className="window"><i /><b /><b /><b /></div>
-            <div className="frame" />
-            <div className="shelf"><i /><i /><i /><i /><i /><b /></div>
-            <div className="lamp"><i /></div>
+      <p className="sung" aria-hidden="true"><span key={line}>{line}</span></p>
+      <div className="orbit" ref={room} data-band={band.length}
+        onPointerDown={(e) => { if (e.pointerType !== 'mouse') turning.current = { x: e.clientX, from: view.current.x }; }}
+        onPointerMove={point} onPointerUp={() => { turning.current = null; }} onPointerCancel={() => { turning.current = null; }}>
+        <div className="spot" ref={spot}>
+          <div className="vinyl" ref={disc} role="button" tabIndex={0} aria-label={state.playing ? 'Pause the record' : 'Play the record'}
+            onPointerDown={down('disc')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } else keys(e); }}>
+            <span className="label" />
           </div>
-          <svg className="layer floor" ref={floor} aria-hidden="true" />
-          <svg className="layer furniture" ref={furniture} aria-hidden="true" />
-          <svg className="layer things" ref={things} aria-hidden="true" />
-          <div className="spot" ref={spot}>
-            <div className="vinyl" ref={disc} role="button" tabIndex={0} aria-label={state.playing ? 'Pause the record' : 'Play the record'}
-              onPointerDown={down('disc')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } else keys(e); }}>
-              <span className="label" />
-            </div>
-          </div>
-          <svg className="layer tone" ref={tone} aria-hidden="true" />
-          {band.map((name) => {
-            const off = state.held && (soloed ? !soloed.has(name) : muted.has(name));
-            return (
-              <button key={name} className={`bandmate stem-${name}`} data-off={off || undefined} data-solo={soloed?.has(name) || undefined}
-                ref={(el) => { if (el) players.current.set(name, el); else players.current.delete(name); }}
-                aria-pressed={!off} aria-label={`${titleCase(name)} player. Tap to ${off ? 'bring back' : 'silence'}, hold for solo`}
-                onPointerDown={(e) => { e.stopPropagation(); press(name); }} onPointerUp={release} onPointerLeave={release} onPointerCancel={release}
-                onContextMenu={(e) => e.preventDefault()}
-                onClick={() => { if (hold.current?.done) hold.current = null; else flip(name, 'mute'); }}>
-                <span className="tag">{titleCase(name)}</span>
-                <span className="figure" dangerouslySetInnerHTML={drawings.get(name)} />
-              </button>
-            );
-          })}
         </div>
-        <div className="strip" ref={rail} role="slider" tabIndex={0} aria-label="Song position" aria-valuemin={0} aria-valuemax={Math.round(song.durationMs / 1000)} aria-valuenow={0}
-          onPointerDown={down('rail')} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={keys}>
-          <div className="grooves">{bars.map((h, i) => <i key={i} style={{ '--h': h.toFixed(2), '--i': i / BARS } as CSSProperties} />)}</div>
-          <b />
-        </div>
+        {band.map((name) => {
+          const off = state.held && (soloed ? !soloed.has(name) : muted.has(name));
+          return (
+            <button key={name} className={`bandmate stem-${name}`} data-off={off || undefined} data-solo={soloed?.has(name) || undefined}
+              ref={(el) => { if (el) players.current.set(name, el); else players.current.delete(name); }}
+              aria-pressed={!off} aria-label={`${titleCase(name)} player. Tap to ${off ? 'bring back' : 'silence'}, hold for solo`}
+              onPointerDown={(e) => { e.stopPropagation(); press(name); }} onPointerUp={release} onPointerLeave={release} onPointerCancel={release}
+              onContextMenu={(e) => e.preventDefault()}
+              onClick={() => { if (hold.current?.done) hold.current = null; else flip(name, 'mute'); }}>
+              <span className="tag">{titleCase(name)}</span>
+              <span className="figure" dangerouslySetInnerHTML={drawings.get(name)!.body} />
+              <span className="hands" dangerouslySetInnerHTML={drawings.get(name)!.hands} />
+            </button>
+          );
+        })}
+      </div>
+      <div className="strip" ref={rail} role="slider" tabIndex={0} aria-label="Song position" aria-valuemin={0} aria-valuemax={Math.round(song.durationMs / 1000)} aria-valuenow={0}
+        onPointerDown={down('rail')} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={keys}>
+        {bars.map((h, i) => <i key={i} style={{ '--h': h.toFixed(2), '--i': i / BARS } as CSSProperties} />)}
       </div>
       <p className="deck-note"><span ref={clock} /><span role="status">{loading ? `The band is tuning up… ${state.progress}%` : state.playing ? 'Spin the record · tap a player to silence them, hold for solo' : 'Tap the record to play'}</span></p>
       {children}
