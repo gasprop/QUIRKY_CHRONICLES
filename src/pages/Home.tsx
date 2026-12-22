@@ -28,6 +28,39 @@ const Loop = () => (
   </span>
 );
 
+/**
+ * Two printed tapes crossing the page in opposite directions: the titles (tap one to play it) over what you can do with them.
+ * They are decoration for a screen reader and the keyboard; the same songs are listed properly further down.
+ */
+function Tapes({ songs, onOpen }: { songs: { s: Song; i: number }[]; onOpen: (slug: string) => void }) {
+  const run = Array.from({ length: Math.max(1, Math.ceil(8 / songs.length)) }, () => songs).flat();
+  const words = ['Pull it apart', 'Sing along', 'Loop it', 'Slow it down', 'Take the vocals out', 'Keep the drums'];
+  return (
+    <div className="tapes" aria-hidden="true">
+      <div className="tape words">
+        <div style={{ animationDuration: '46s' }}>
+          {[0, 1].map((half) => <p key={half}>{[...words, ...words].map((w, k) => <span key={k}>{w}</span>)}</p>)}
+        </div>
+      </div>
+      <div className="tape titles">
+        <div style={{ animationDuration: `${run.length * 5}s` }}>
+          {[0, 1].map((half) => (
+            <p key={half}>
+              {run.map(({ s, i }, k) => (
+                <a key={k} href={songPath(s.slug)} tabIndex={-1} onClick={(e) => inApp(e, () => onOpen(s.slug))}>
+                  <i style={{ '--art': songArt(s.slug, i).image } as CSSProperties} />
+                  <b>{s.title}</b>
+                  <small>{s.artist}</small>
+                </a>
+              ))}
+            </p>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Home({ songs, onOpen, goLibrary }: { songs: Song[]; onOpen: (slug: string) => void; goLibrary: () => void }) {
   const [risen, setRisen] = useState(false); // animate only once the image is decoded, so it never pops in
   const latest = songs.map((s, i) => ({ s, i })).reverse();
@@ -54,16 +87,7 @@ export function Home({ songs, onOpen, goLibrary }: { songs: Song[]; onOpen: (slu
       </section>
       {top && (
         <>
-          {/* the titles going past; the same links are in the list below */}
-          <div className="ticker" aria-hidden="true">
-            <div>
-              {[0, 1].map((half) => (
-                <p key={half}>
-                  {Array.from({ length: Math.max(1, Math.ceil(8 / songs.length)) }, () => latest).flat().map(({ s }, k) => <span key={k}>{s.title}</span>)}
-                </p>
-              ))}
-            </div>
-          </div>
+          <Tapes songs={latest} onOpen={onOpen} />
 
           <section className="spotlight reveal" aria-label="Newest song" style={{ '--art': songArt(top.s.slug, top.i).image } as CSSProperties}>
             <div className="sleeve">
