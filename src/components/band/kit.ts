@@ -104,61 +104,32 @@ export const arm = (name: string, [light, colour, dark]: Tones, limb: Limb) => {
 export const reach = (set: Parts, name: string, limb: Limb) => armCurves(limb).forEach((c) => set(`${name}-${c.name}`, c.d, 'd'));
 
 /**
- * Hands with jointed fingers, drawn round the middle of the palm. Each finger is a curve from knuckle to tip.
- * grip: wrapped round a stick or a handle. fret: coming up over a neck. press: arched over keys.
- * pick: pinching a plectrum. pluck: two fingers over the strings. open: spread. point: one finger out.
+ * Mitten hands, drawn round the middle of the palm: one solid shape and a thumb, with short notches for the fingers.
+ * Separate fingers turn into a tangle at the size these are seen.
+ * grip: a fist round a stick or a handle. fret: fingers up over a neck. press: fingers down on keys.
+ * pick: pinching a plectrum. pluck: fingers over the strings. open: a raised hand. point: one finger out.
  */
-type Finger = [number, number, number, number, number, number, number?]; // knuckle, bend, tip, width
-interface Pose { palm: string; fingers: Finger[]; thumb: Finger }
+interface Pose { mitt: string; notches: string; thumb: string; flipY?: boolean }
+// four soft fingertips along the bottom edge
+const PADDLE = 'M-10.5 -8C-6 -13 6 -13 10.5 -8C13 -4 13 3 12 8C11.5 13 7 13.5 6 10C5.5 15.5 .5 15.5 0 11.5C-.5 15.5 -5.500 15.5 -6 10.5C-7 14 -12 13 -12 8C-13 2 -13 -4 -10.5 -8Z';
+const NOTCHES = 'M6 10V4M0 11.5V5M-6 10.5V4.5';
+const FIST = 'M-10 -7C-7 -12 3 -13 8 -10C12.500 -9 13 -4 10.5 -2.500C13.500 -1 13.500 4 10.5 5C12.500 7.500 10 11.500 6 11C1 13.500 -7 12 -10 7C-12.500 3 -12.500 -3 -10 -7Z';
 const HANDS: Record<'grip' | 'fret' | 'press' | 'pick' | 'pluck' | 'open' | 'point', Pose> = {
-  grip: {
-    palm: 'M-10 -8C-4 -13 4 -12 6 -8L6 9C2 13 -7 12 -10 7C-12 2 -12 -3 -10 -8Z',
-    fingers: [[1, -7.5, 11, -10, 12, -4], [2, -2.5, 14, -4, 13, 2], [2, 2.8, 13.5, 2, 12, 7.5], [1, 7.6, 10, 8, 8, 12, 5]],
-    thumb: [-7, -3, -3, -13, 7, -11.5, 6.8],
-  },
-  fret: {
-    palm: 'M-12 8C-12 3 -8 1 0 1S12 3 12 8C12 15 7 18 0 18S-12 15 -12 8Z',
-    fingers: [[-8, 7, -11, -5, -7, -9], [-2.8, 6, -4, -9, -0.5, -12], [3, 6, 3.5, -9, 6.5, -10.5], [8.4, 8, 11, -2, 12, -5, 5]],
-    thumb: [-9, 13, -17, 10, -15, 3, 6.4],
-  },
-  press: {
-    palm: 'M-11 -9C-6 -13 6 -13 11 -9C13 -4 12 2 9 4L-9 4C-12 2 -13 -4 -11 -9Z',
-    fingers: [[-6.8, 1, -11, 6, -9.6, 13], [-1.8, 2, -3.6, 10, -2.4, 17], [3.6, 2, 4.4, 10, 3.6, 16.5], [8.6, 0, 13, 5, 12, 11, 5]],
-    thumb: [-9, -3, -17, -1, -16, 7.5, 6.8],
-  },
-  pick: {
-    palm: 'M-11 -7C-6 -12 5 -12 8 -6C10 1 7 8 0 9C-8 9 -13 2 -11 -7Z',
-    fingers: [[-4, 4, -5, 11, 1, 10.5, 5.2], [1, 3, 3, 12, 8, 8, 5.4], [5, -1, 12, 6, 13, 9]],
-    thumb: [-4, -7, 8, -9, 13, 5, 6.8],
-  },
-  pluck: {
-    palm: 'M-10 -9C-5 -13 6 -12 9 -7C11 0 8 6 1 7C-7 8 -12 0 -10 -9Z',
-    fingers: [[-4.5, 3, -9, 10, -6, 16], [1.5, 3, -1, 11, 2, 17.5], [6, 1, 10, 6, 6, 9, 5.2], [8, -3, 13, 0, 10, 4, 4.8]],
-    thumb: [-8, -5, -16, -3, -15, 6, 6.8],
-  },
-  open: {
-    palm: 'M-9 -5C-3 -9 6 -8 9 -3C11 5 6 12 -1 12S-11 4 -9 -5Z',
-    fingers: [[-6, -3, -10, -10, -11.5, -17], [-1.8, -6, -3, -14, -2.8, -21.5], [3.2, -6, 4.6, -13, 6.4, -20], [7.4, -2.5, 11, -8, 14, -13, 5]],
-    thumb: [-7, 4, -13, 2, -17.5, -5, 6.6],
-  },
-  point: {
-    palm: 'M-10 -9C-4 -13 6 -12 10 -7C12 0 9 6 2 7C-7 8 -12 0 -10 -9Z',
-    fingers: [[0.5, 3, 2, 10, -1, 9, 5.4], [5, 2, 8, 8, 4.5, 8], [8, -2, 13, 3, 9.5, 5, 5], [-5, 2, -7, 10, -6, 19]],
-    thumb: [-9, -4, -14, 2, -9, 8, 6.4],
-  },
+  grip: { mitt: FIST, notches: 'M10.5 -2.500L4 -2.500M10.5 5L4 4.500', thumb: 'M-6 -3Q-4 -10 5 -8' },
+  fret: { mitt: PADDLE, notches: NOTCHES, thumb: 'M-9 -4Q-14 -2 -14 3', flipY: true },
+  press: { mitt: PADDLE, notches: NOTCHES, thumb: 'M-9 -4Q-15 -1 -14.500 5' },
+  pluck: { mitt: PADDLE, notches: NOTCHES, thumb: 'M-9 -5Q-15 -4 -15 3' },
+  pick: { mitt: FIST, notches: 'M10.5 -2.500L5 -2M10.5 5L5 4.500', thumb: 'M-4 -6Q4 -11 12 -3' },
+  open: { mitt: 'M-9.500 5C-12 -2 -11 -11 -9 -15C-7.500 -19 -3.500 -18.500 -3 -15C-2.500 -21 3 -21 3.500 -16C5 -20 9.500 -18.500 9.500 -14C12.500 -15 13.500 -11 12.500 -6C13 2 11 8 6 11C0 14 -7 11 -9.500 5Z', notches: 'M-3 -15V-8M3.500 -16V-8M9.500 -14V-8', thumb: 'M-7 3Q-14 2 -16 -6' },
+  point: { mitt: 'M-10 -7C-7 -12 6 -13 10 -7C13 -2 12 5 8 7C4 9 0 8 -2 7L-2.500 15C-3 19.500 -9.500 19.500 -9.500 15L-10 5C-12.500 1 -12.500 -3 -10 -7Z', notches: 'M3 7.500V2M8 7V2.500', thumb: 'M-7 -5Q2 -5 5 0' },
 };
 export function hand([light, colour, dark]: Tones, pose: keyof typeof HANDS, x: number, y: number, turn = 0, flip = false): string {
-  const { palm, fingers, thumb } = HANDS[pose];
-  const digit = ([x1, y1, cx, cy, x2, y2, w = 5.6]: Finger) => {
-    const d = `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`;
-    return stroke(d, dark, w + 2.2) + stroke(d, light, w) + stroke(d, `${colour}55`, w * 0.34) + dot(x2, y2, w * 0.2, '#fff6');
-  };
-  return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${flip ? -1.08 : 1.08} 1.08)">`
-    + shape(palm, light, `stroke="${dark}" stroke-width="2.2" stroke-linejoin="round"`)
-    + fingers.map(digit).join('')
-    // the back of the hand, over the roots of the fingers, shaded to one side
-    + `<g transform="scale(.8)">${shape(palm, light)}</g>` + oval(-3, 1, 5, 4, `${colour}4d`)
-    + digit(thumb) + '</g>';
+  const { mitt, notches, thumb, flipY } = HANDS[pose];
+  return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${flip ? -1.1 : 1.1} ${flipY ? -1.1 : 1.1})">`
+    + shape(mitt, light, `stroke="${dark}" stroke-width="2.200" stroke-linejoin="round"`)
+    + oval(-2, 2, 6.500, 5.500, `${colour}40`)
+    + stroke(notches, dark, 1.500)
+    + stroke(thumb, dark, 9) + stroke(thumb, light, 5) + '</g>';
 }
 
 /** The empty group the face is drawn into. */
