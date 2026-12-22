@@ -93,7 +93,7 @@ const JEWELS: typeof PALETTES = [
 const FIRST = [...ORIGINALS, ...DESIGNS];
 export const STYLES: Style[] = [...FIRST];
 /** How many there are once all have arrived. */
-export const TOTAL = 312;
+export const TOTAL = 362;
 let loading: Promise<void> | null = null;
 /** Brings in the later designs. Needed only by the Art page, and by a catalogue longer than the first set. */
 export function loadAllStyles(): Promise<void> {

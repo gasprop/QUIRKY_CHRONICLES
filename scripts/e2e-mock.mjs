@@ -390,8 +390,8 @@ const [sm, ss] = stamp.split(':').map(Number);
 check('search result plays from that line', Math.abs((await time()) - (sm * 60 + ss)) < 4, `${stamp} -> ${await time()}`);
 await main.getByRole('link', { name: 'Art' }).click();
 check('art page is only artwork', (await page.locator('.gallery a, .gallery span').count()) === 0 && (await page.locator('main p').count()) === 0);
-await page.waitForFunction(() => document.querySelectorAll('.gallery img').length === 312);
-check('312 artworks, all different', (await page.locator('.gallery img').evaluateAll((els) => new Set(els.map((e) => e.src)).size)) === 312);
+await page.waitForFunction(() => document.querySelectorAll('.gallery img').length === 362);
+check('362 artworks, all different', (await page.locator('.gallery img').evaluateAll((els) => new Set(els.map((e) => e.src)).size)) === 362);
 await shot('art');
 check('app can be installed', (await (await fetch(`${APP}/manifest.webmanifest`)).json()).icons.length === 3);
 

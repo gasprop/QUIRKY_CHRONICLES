@@ -3,7 +3,7 @@ import { songArt, STYLES, TOTAL, loadAllStyles } from '../lib/art';
 import type { Song } from '../lib/types';
 
 /** How many of the designs were there before the latest batch. */
-const EARLIER = 256;
+const EARLIER = 312;
 
 /** Just the artwork. Songs take the designs one by one; their covers lead, then the newest designs, then the rest. */
 export function ArtPage({ songs }: { songs: Song[] }) {
