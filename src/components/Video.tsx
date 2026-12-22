@@ -6,8 +6,8 @@ import { Icon } from './Icon';
 import { StemLoader } from './StemLoader';
 
 /** Muted picture that follows the mixer clock: what you hear is always the stem mix. */
-export function Video({ engine, path, version, loading, onToggle }: {
-  engine: Engine; path: string; version: string; loading: number | null; onToggle: () => void;
+export function Video({ engine, path, version, loading, ready, onToggle }: {
+  engine: Engine; path: string; version: string; loading: number; ready: boolean; onToggle: () => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
@@ -38,7 +38,7 @@ export function Video({ engine, path, version, loading, onToggle }: {
             const v = ref.current as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
             if (v.requestFullscreen) void v.requestFullscreen(); else v.webkitEnterFullscreen?.();
           }}><Icon name="expand" size={18} /></button>
-          {loading !== null && <StemLoader progress={loading} deck={engine.output === 'deck'} />}
+          <StemLoader progress={loading} ready={ready} deck={engine.output === 'deck'} />
         </>
       )}
     </section>

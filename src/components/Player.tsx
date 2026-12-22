@@ -24,6 +24,7 @@ import { Lyrics, TEXT_SIZES } from './Lyrics';
 import { Mixer } from './Mixer';
 import { QueuePanel } from './QueuePanel';
 import { Shortcuts } from './Shortcuts';
+import { Listener } from './StemLoader';
 import { Video } from './Video';
 import { Waveform } from './Waveform';
 
@@ -344,7 +345,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
       {minimized && (
         <div className="mini" style={artStyle}>
           <button className="mini-open" onClick={onExpand} aria-label={`Open ${song.title}`}>
-            <span className="cover" />
+            <span className="cover">{!engine.ready && !load.error && <Listener mini progress={load.progress} />}</span>
             <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
           </button>
           {playButton}
@@ -396,7 +397,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
 
         <aside className="aside">
           {hasVideo && <Video engine={engine} path={song.paths.video!} version={updatedAt} onToggle={toggle}
-            loading={!engine.ready && !load.error ? load.progress : null} />}
+            loading={load.progress} ready={engine.ready || !!load.error} />}
           <div className="side-tabs">{tabs.filter(([id]) => id !== 'lyrics' && id !== 'video').map((t) => tabButton(t, pane === t[0]))}</div>
           <div className="pane pane-mixer"><Mixer engine={engine} stems={song.stems} /></div>
           <div className="pane pane-practice">
@@ -476,7 +477,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
             {load.error ? (
               <>Couldn’t load the stems ({load.error}). <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Retry</button></>
             ) : !engine.ready ? (
-              <><progress value={load.progress} max={1} /> {engine.output === 'deck' ? 'Playing the full mix · loading stems' : 'Loading stems…'} {Math.round(load.progress * 100)}%</>
+              <><Listener mini progress={load.progress} /><progress value={load.progress} max={1} /> {engine.output === 'deck' ? 'Playing the full mix · loading stems' : 'Loading stems…'} {Math.round(load.progress * 100)}%</>
             ) : (
               <span>{load.fromCache === song.stems.length ? 'Loaded from your device cache' : 'Stems ready'}</span>
             )}
