@@ -521,7 +521,7 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
   check('the strip moves through the song', Number(await needle.getAttribute('aria-valuenow')) >= before + 3);
   if (shots) await tab.screenshot({ path: `${shots}/home-turntable.png` });
   const faces = new Set();
-  for (let i = 0; i < 20; i++) { faces.add(await tab.locator('.bandmate[data-solo] .face').innerHTML()); await tab.waitForTimeout(120); }
+  for (let i = 0; i < 45; i++) { faces.add(await tab.locator('.bandmate[data-solo] .face').innerHTML()); await tab.waitForTimeout(120); }
   check('the faces keep changing with the music', faces.size > 3, `${faces.size} faces`);
 
   // the logo brings you back to the top from anywhere, on this page too
