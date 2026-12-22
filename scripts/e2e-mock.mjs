@@ -497,7 +497,7 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
   await tab.close();
 }
 
-// the turntable on the home page: play, a band that mutes and solos, a needle to drag
+// the turntable on the home page: play, a band that mutes and solos, a strip to seek with
 {
   const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
   tab.on('pageerror', (e) => errors.push(e.message));
@@ -514,12 +514,40 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
   await band.first().click();
   await band.last().click({ delay: 700 });
   check('holding a player is a solo', (await tab.locator('.bandmate[data-solo]').count()) === 1 && (await tab.locator('.bandmate[data-off]').count()) === (await band.count()) - 1);
-  const needle = tab.getByRole('slider', { name: 'Needle' });
+  const needle = tab.getByRole('slider', { name: 'Song position' });
   const before = Number(await needle.getAttribute('aria-valuenow'));
   await needle.press('ArrowRight');
   await tab.waitForTimeout(300);
-  check('the needle moves through the song', Number(await needle.getAttribute('aria-valuenow')) >= before + 3);
+  check('the strip moves through the song', Number(await needle.getAttribute('aria-valuenow')) >= before + 3);
   if (shots) await tab.screenshot({ path: `${shots}/home-turntable.png` });
+  const faces = new Set();
+  for (let i = 0; i < 20; i++) { faces.add(await tab.locator('.bandmate[data-solo] .face').innerHTML()); await tab.waitForTimeout(120); }
+  check('the faces keep changing with the music', faces.size > 3, `${faces.size} faces`);
+
+  // the logo brings you back to the top from anywhere, on this page too
+  await tab.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await tab.getByRole('link', { name: 'Stem Vault home' }).click();
+  await tab.waitForFunction(() => scrollY === 0, null, { timeout: 4000 }).catch(() => {});
+  check('the logo scrolls home to the hero', (await tab.evaluate(() => scrollY)) === 0);
+
+  // paragraphs: a section of the song is set apart from the next
+  await tab.goto(`${APP}/song/mock-four-stems`);
+  await tab.locator('.lyrics p[data-stanza]').first().waitFor();
+  const gaps = await tab.locator('.lyrics p').evaluateAll((ps) => ps.slice(1).map((p, i) => ({ stanza: p.hasAttribute('data-stanza'), gap: p.getBoundingClientRect().top - ps[i].getBoundingClientRect().bottom })));
+  const least = Math.min(...gaps.filter((g) => g.stanza).map((g) => g.gap)), most = Math.max(...gaps.filter((g) => !g.stanza).map((g) => g.gap));
+  check('sections of the lyrics are set clearly apart', least > most * 2, `${most.toFixed(0)}px between lines, ${least.toFixed(0)}px between sections`);
+  check('sections are named', (await tab.locator('.lyrics .section-name').first().textContent()) === 'Verse 1');
+
+  // at the end the button offers the song again
+  await tab.getByRole('button', { name: 'Play', exact: true }).first().click();
+  const seek = tab.getByRole('slider', { name: 'Seek' }).first();
+  const bar = await seek.boundingBox();
+  await tab.mouse.click(bar.x + bar.width - 2, bar.y + bar.height / 2);
+  await tab.mouse.move(2, 2);
+  await tab.locator('.play.again').first().waitFor({ timeout: 8000 }).catch(() => {});
+  check('a finished song offers a replay', (await tab.locator('.play.again').count()) > 0);
+  await tab.waitForTimeout(900);
+  if (shots) await tab.screenshot({ path: `${shots}/replay.png` });
   await tab.close();
 }
 

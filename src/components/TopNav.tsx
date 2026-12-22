@@ -17,16 +17,22 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
     addEventListener('scroll', look, { passive: true });
     return () => removeEventListener('scroll', look);
   }, [route.page]);
+  // already home: glide back up to the hero
+  const home = () => {
+    const there = location.pathname === '/';
+    navigate('/');
+    if (there) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
   return (
     <header className="nav" data-floating={floating || undefined}>
-      <a className="brand" href="/" onClick={(e) => inApp(e, () => navigate('/'))} aria-label="Stem Vault home">
+      <a className="brand" href="/" onClick={(e) => inApp(e, home)} aria-label="Stem Vault home">
         <img src="/favicon.svg" alt="" width="28" height="28" />
         <span>Stem Vault</span>
       </a>
       <nav aria-label="Main">
         {items.map((i) => (
           <a key={i.label} href={i.path} className={`${i.on ? 'on' : ''} to-${i.label.toLowerCase()}`} aria-current={i.on ? 'page' : undefined}
-            onClick={(e) => inApp(e, () => navigate(i.path))}>
+            onClick={(e) => inApp(e, () => (i.path === '/' ? home() : navigate(i.path)))}>
             <Icon name={i.icon} size={17} />
             {i.label}
           </a>

@@ -8,7 +8,7 @@ import type { Catalog, Song } from '../lib/types';
 
 function song(slug: string, title: string, seconds: number, stems: string[]): Song {
   return {
-    slug, title, artist: 'Mock fixture', durationMs: seconds * 1000, hasVideo: false, stems,
+    slug, title, artist: 'Mock fixture', year: 2000, album: 'Single', durationMs: seconds * 1000, hasVideo: false, stems,
     paths: {
       stems: Object.fromEntries(stems.map((s) => [s, `songs/${slug}/stems/${s}.m4a`])),
       video: null,
@@ -46,7 +46,14 @@ export function mockSongData(s: Song): SongData {
   }
   // every fifth word is "held": the edit format spells it out in steps
   const held = (c: { i: number }) => c.i % 5 === 0;
-  const pure = lyrics.map((c) => ({ ...c, isHeld: held(c), holdLabel: held(c) ? '0.4s' : null }));
+  // like the real files: a number for each line (ended here by a full stop), two lines to a section
+  let line = 1;
+  const pure = lyrics.map((c) => {
+    const sectionIndex = Math.ceil(line / 2);
+    const word = { ...c, isHeld: held(c), holdLabel: held(c) ? '0.4s' : null, globalLineIndex: line, sectionIndex, section: sectionIndex % 2 ? `Verse ${(sectionIndex + 1) / 2}` : 'Chorus' };
+    if (c.text.endsWith('.')) line++;
+    return word;
+  });
   const long = lyrics.flatMap((c) => (!held(c) ? [c] : [0, 1, 2].map((k) => ({
     i: c.i, startMs: c.startMs + k * 146, endMs: c.startMs + k * 146 + 145, text: c.text + c.text.slice(-1).repeat(k),
   }))));

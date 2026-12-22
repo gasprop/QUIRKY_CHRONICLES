@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Cover } from '../components/Cover';
 import { SongCard } from '../components/SongCard';
 import { loadLyrics } from '../lib/catalog';
-import { fmt } from '../lib/format';
+import { credit, fmt } from '../lib/format';
 import { saved, useFavourites } from '../lib/prefs';
 import { plain, searchLyrics, type Hit } from '../lib/search';
 import type { Song } from '../lib/types';
@@ -91,7 +91,7 @@ export function Library({ songs, updatedAt, onOpen, onOpenAt }: Props) {
   const shown = songs
     .map((song, index) => ({ song, index }))
     .filter(({ song }) => view.filter === 'all' || (view.filter === 'fav' ? favourites.has(song.slug) : view.filter === 'saved' ? !!downloaded[song.slug] : (view.filter === 'video') === song.hasVideo))
-    .filter(({ song }) => words.every((w) => `${song.title} ${song.artist}`.toLowerCase().includes(w)))
+    .filter(({ song }) => words.every((w) => `${song.title} ${credit(song)}`.toLowerCase().includes(w)))
     .sort((a, b) =>
       view.sort === 'az' ? a.song.title.localeCompare(b.song.title)
         : view.sort === 'artist' ? a.song.artist.localeCompare(b.song.artist)

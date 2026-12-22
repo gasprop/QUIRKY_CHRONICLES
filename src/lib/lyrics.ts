@@ -24,14 +24,32 @@ export function cuesFor(
   return !path || own || failed.includes(path.split('/').pop()!) ? data.lyrics : [];
 }
 
-/** Groups word cues into display lines: new line on a pause, sentence punctuation, 9 words, or a multi-word cue. */
+/**
+ * The stretched format carries no line or section numbers: each of its cues takes those of the clean word
+ * that was being sung at that moment.
+ */
+export function withSections(cues: LyricCue[], clean?: LyricCue[]): LyricCue[] {
+  if (!clean?.length || clean[0].globalLineIndex == null || cues[0]?.globalLineIndex != null) return cues;
+  let k = 0;
+  return cues.map((cue) => {
+    while (k + 1 < clean.length && clean[k + 1].startMs <= cue.startMs + 5) k++;
+    const { section, sectionIndex, globalLineIndex } = clean[k];
+    return { ...cue, section, sectionIndex, globalLineIndex };
+  });
+}
+
+/**
+ * Groups word cues into display lines. The lines written into the song's files are used when they are there;
+ * otherwise a new line starts on a pause, sentence punctuation, 9 words, or a multi-word cue.
+ */
 export function groupLines(cues: LyricCue[]): LyricCue[][] {
   const lines: LyricCue[][] = [];
   let line: LyricCue[] = [];
   for (const cue of cues) {
     const prev = line[line.length - 1];
-    const phrase = cue.text.trim().includes(' ');
-    if (prev && (phrase || prev.text.trim().includes(' ') || cue.startMs - prev.endMs > 700 || line.length >= 9 || /[.!?।]$/.test(prev.text.trim()))) {
+    if (prev && (cue.globalLineIndex != null && prev.globalLineIndex != null
+      ? cue.globalLineIndex !== prev.globalLineIndex
+      : cue.text.trim().includes(' ') || prev.text.trim().includes(' ') || cue.startMs - prev.endMs > 700 || line.length >= 9 || /[.!?।]$/.test(prev.text.trim()))) {
       lines.push(line);
       line = [];
     }
@@ -39,6 +57,13 @@ export function groupLines(cues: LyricCue[]): LyricCue[][] {
   }
   if (line.length) lines.push(line);
   return lines;
+}
+
+/** True when line `i` opens a new paragraph: another section of the song or, without sections, a long pause. */
+export function startsStanza(lines: LyricCue[][], i: number): boolean {
+  if (i <= 0) return false;
+  const first = lines[i][0], last = lines[i - 1][lines[i - 1].length - 1];
+  return first.sectionIndex != null && last.sectionIndex != null ? first.sectionIndex !== last.sectionIndex : first.startMs - last.endMs > 4000;
 }
 
 /** Index of the last cue that has started (-1 before the first). */

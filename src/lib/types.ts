@@ -16,6 +16,9 @@ export interface Song {
   slug: string;
   title: string;
   artist: string;
+  year?: number;
+  album?: string;
+  note?: string;
   durationMs: number;
   hasVideo: boolean;
   stems: string[];
@@ -29,6 +32,8 @@ export interface Catalog {
 export interface LyricCue {
   i: number; startMs: number; endMs: number; text: string;
   isHeld?: boolean; holdLabel?: string | null; timestamp?: string;
+  /** which stanza and which line of the song this word belongs to (pure and practice files) */
+  section?: string; sectionIndex?: number; globalLineIndex?: number;
 }
 export interface Peaks { bars: number; durationMs: number; peaks: number[] }
 export interface Checkpoint { label: string; timeMs: number }

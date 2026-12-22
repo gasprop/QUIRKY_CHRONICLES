@@ -6,8 +6,8 @@ import { renderMix } from '../audio/mixdown';
 import { USE_MOCK } from '../config';
 import { songArt } from '../lib/art';
 import { freshUrl, loadSongData, type SongData } from '../lib/catalog';
-import { fmt } from '../lib/format';
-import { activeLine, cuesFor, groupLines, lineLoop, LYRIC_MODES, type LyricMode } from '../lib/lyrics';
+import { fmt, credit } from '../lib/format';
+import { activeLine, cuesFor, groupLines, lineLoop, LYRIC_MODES, withSections, type LyricMode } from '../lib/lyrics';
 import { useMediaSession } from '../lib/media';
 import { nowPlaying } from '../lib/nowPlaying';
 import { savedAudio } from '../lib/offline';
@@ -100,7 +100,9 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   const duration = engine.duration || song.durationMs / 1000;
   const looping = !!engine.loop;
   const [mode, setMode] = useState<LyricMode>(() => { const m = readPref<LyricMode>('mode', 'pure'); return m in LYRIC_MODES ? m : 'pure'; });
-  const cues = cuesFor(mode, data, song.paths, dataErrors);
+  const raw = cuesFor(mode, data, song.paths, dataErrors);
+  const clean = data.pure?.length ? data.pure : data.practice;
+  const cues = useMemo(() => withSections(raw, clean), [raw, clean]);
   const lines = useMemo(() => groupLines(cues), [cues]);
   // lyric cards are always made from the clean words
   const cardLines = useMemo(() => groupLines(cuesFor('pure', data, song.paths, dataErrors)), [data, song.paths, dataErrors]);
@@ -360,7 +362,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
     </button>
   );
   const playButton = (
-    <button className="play" onClick={toggle} aria-label={engine.playing ? 'Pause' : atEnd ? 'Replay' : 'Play'}>
+    <button className={`play ${atEnd && !engine.playing ? 'again' : ''}`} onClick={toggle} aria-label={engine.playing ? 'Pause' : atEnd ? 'Replay' : 'Play'}>
       <Icon name={engine.playing ? 'pause' : atEnd ? 'replay' : 'play'} />
     </button>
   );
@@ -408,7 +410,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
 
         <header className="np-top">
           <button className="icon back" onClick={onBack} aria-label="Back"><Icon name="down" /></button>
-          <div className="who"><h1 className={song.title.length > 22 ? 'long' : ''} title={song.title}>{song.title}</h1><small>{song.artist}</small></div>
+          <div className="who"><h1 className={song.title.length > 22 ? 'long' : ''} title={song.title}>{song.title}</h1><small>{credit(song)}</small></div>
           <div className="np-actions">
             {iconButton('Favourite', liked ? 'heartFull' : 'heart', () => toggleFavourite(song.slug), liked)}
             {iconButton('Living artwork', 'live', toggleLiving, living)}

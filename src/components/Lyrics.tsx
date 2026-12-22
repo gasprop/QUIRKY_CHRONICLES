@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Engine } from '../audio/engine';
-import { activeCue, gapCountdown, groupLines, stamp } from '../lib/lyrics';
+import { activeCue, gapCountdown, groupLines, stamp, startsStanza } from '../lib/lyrics';
 import type { LyricCue } from '../lib/types';
 import { useFrame } from './hooks';
 
@@ -88,8 +88,10 @@ export function Lyrics({ engine, cues, practice, size, children }: { engine: Eng
         onKeyDown={(e) => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) browse(); }}
       >
         {!cues.length && <p className="none">No synced lyrics for this song.</p>}
-        {lines.map((line) => (
-          <p key={line[0].startMs + '-' + line[0].i} className={active >= n && active < n + line.length ? 'live' : ''}>
+        {lines.map((line, at) => (
+          <p key={line[0].startMs + '-' + line[0].i} data-stanza={startsStanza(lines, at) || undefined}
+            className={active >= n && active < n + line.length ? 'live' : ''}>
+            {(at === 0 || startsStanza(lines, at)) && line[0].section && <span className="section-name">{line[0].section}</span>}
             {line.map((cue) => {
               const i = n++;
               const current = i === active;

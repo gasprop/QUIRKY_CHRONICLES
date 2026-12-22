@@ -48,6 +48,7 @@ export function SeekBar({ engine, duration }: { engine: Engine; duration: number
         onPointerCancel={() => { setDrag(null); setHover(null); }}
         onKeyDown={(e) => {
           const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+          if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); engine.seek(e.key === 'Home' ? 0 : duration); return; }
           if (!by) return;
           e.preventDefault();
           e.stopPropagation();
