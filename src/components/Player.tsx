@@ -9,6 +9,7 @@ import { freshUrl, loadSongData, type SongData } from '../lib/catalog';
 import { fmt } from '../lib/format';
 import { activeLine, cuesFor, groupLines, lineLoop, LYRIC_MODES, type LyricMode } from '../lib/lyrics';
 import { useMediaSession } from '../lib/media';
+import { nowPlaying } from '../lib/nowPlaying';
 import { savedAudio } from '../lib/offline';
 import { autoNext, readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong } from '../lib/prefs';
 import { cycleRepeat, getQueue, nextSlug, prevSlug, toggleShuffle, useQueue } from '../lib/queue';
@@ -18,7 +19,7 @@ import { openMenu } from '../lib/ui';
 import { Downloads } from './Downloads';
 import { EndCard } from './EndCard';
 import { Icon, type IconName } from './Icon';
-import { useEngine, useFrame } from './hooks';
+import { useEngine, useFrame, useIdle } from './hooks';
 import { LivingArt } from './LivingArt';
 import { LyricCard } from './LyricCard';
 import { Lyrics, TEXT_SIZES } from './Lyrics';
@@ -104,6 +105,11 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   const liked = useFavourites().has(song.slug);
   const help = useRef<HTMLDialogElement>(null);
   const [ended, setEnded] = useState(false);
+  const idle = useIdle(engine.playing);
+  useEffect(() => {
+    nowPlaying.current = { engine, peaks: data.peaks?.peaks ?? null };
+    return () => { nowPlaying.current = null; };
+  }, [engine, data.peaks]);
   const queue = useQueue();
   const [panel, setPanel] = useState<'queue' | 'card' | null>(null);
   const [living, setLiving] = useState(() => readPref('living', false));
@@ -354,7 +360,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   return (
     <>
       {minimized && (
-        <div className="mini" style={artStyle}>
+        <div className="mini" style={artStyle} data-idle={idle || undefined}>
           <div className="mini-row">
           <button className="mini-open" onClick={onExpand} aria-label={`Open ${song.title}`}>
             <span className="cover">{!engine.ready && !load.error && <Listener mini progress={load.progress} />}</span>
@@ -456,7 +462,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
           <div className="pane pane-files"><Downloads song={song} version={updatedAt} /></div>
         </aside>
 
-        <footer className="bar">
+        <footer className="bar" data-idle={idle || undefined}>
           <div className="bar-song">
             <span className="cover" />
             <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>

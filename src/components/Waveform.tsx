@@ -90,6 +90,8 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
     <canvas
       ref={canvas} className="waveform" tabIndex={0} role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(duration)}
       onPointerDown={(e) => {
+        e.preventDefault(); // no text selection or browser drag-and-drop while scrubbing
+        e.currentTarget.focus({ preventScroll: true });
         const t = timeAt(e);
         const r = canvas.current!.getBoundingClientRect();
         const near = (m: number | null) => m != null && Math.abs(((m - t) / duration) * r.width) < 9;

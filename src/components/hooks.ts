@@ -24,3 +24,22 @@ export function useFrame(fn: () => void) {
     return () => cancelAnimationFrame(id);
   }, []);
 }
+
+/** True after `ms` without a touch, a mouse move or a key, while `active`. */
+export function useIdle(active: boolean, ms = 10000): boolean {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    setIdle(false);
+    if (!active) return;
+    let timer = setTimeout(() => setIdle(true), ms);
+    const wake = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setIdle(true), ms);
+      setIdle(false);
+    };
+    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
+    events.forEach((e) => addEventListener(e, wake, { passive: true }));
+    return () => { clearTimeout(timer); events.forEach((e) => removeEventListener(e, wake)); };
+  }, [active, ms]);
+  return idle;
+}

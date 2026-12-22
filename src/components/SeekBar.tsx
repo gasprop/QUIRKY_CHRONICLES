@@ -41,7 +41,7 @@ export function SeekBar({ engine, duration }: { engine: Engine; duration: number
       <span className="seek-time" ref={time}>0:00</span>
       <div
         ref={bar} className={`seek-track ${drag != null ? 'dragging' : ''}`} role="slider" tabIndex={0} aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(duration)}
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setDrag(fraction(e)); }}
+        onPointerDown={(e) => { e.preventDefault(); e.currentTarget.focus({ preventScroll: true }); e.currentTarget.setPointerCapture(e.pointerId); setDrag(fraction(e)); }}
         onPointerMove={(e) => { const at = fraction(e); if (e.pointerType === 'mouse') setHover(at); if (drag != null) setDrag(at); }}
         onPointerUp={(e) => { if (drag == null) return; engine.seek(fraction(e) * duration); setDrag(null); }}
         onPointerLeave={() => setHover(null)}
