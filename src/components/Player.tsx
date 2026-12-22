@@ -499,8 +499,8 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
             </button>
           </div>
           <div className="tools">
-            <label className="speed" title="Speed changes pitch too">
-              <span className="sr">Speed (changes pitch too)</span>
+            <label className="speed" title="Speed (pitch locked)">
+              <span className="sr">Speed (pitch locked)</span>
               <select value={engine.rate} onChange={(e) => engine.setRate(Number(e.target.value))}>
                 {RATES.map((r) => <option key={r} value={r}>{r}×</option>)}
               </select>

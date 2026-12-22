@@ -1,4 +1,5 @@
 import { positionAt, stemGain, type Loop } from './math';
+import { correction, loadStretch, type Shifter } from './stretch';
 
 const RAMP = 0.01; // 10 ms mute / solo / volume ramps
 const FADE = 0.006; // start / stop declick
@@ -11,7 +12,8 @@ export type Deck = HTMLAudioElement & { preservesPitch?: boolean; webkitPreserve
 
 /**
  * Sample-locked multi-stem transport: one context, one AudioBufferSourceNode per stem,
- * all started with the same (when, offset, rate, loop). Speed uses playbackRate (pitch follows speed).
+ * all started with the same (when, offset, rate, loop). Speed uses playbackRate on every
+ * source, and the mixed bus is shifted back to the original pitch (audio/stretch.ts).
  *
  * While the mix is untouched (all stems at 100%, nothing looped) the finished MP3 plays on the "deck" instead,
  * so a song starts before its stems have arrived. In the background a custom mix moves to the deck too, as a
@@ -21,6 +23,11 @@ export class Engine {
   private stems = new Map<string, { buffer: AudioBuffer; gain: GainNode }>();
   private voices: Voice[] = [];
   private master: GainNode;
+  private dry: GainNode; // the untouched path, used at 1×
+  private wet: GainNode; // through the pitch corrector, used at every other speed
+  private shifter: Shifter | null = null;
+  private shifting = false;
+  private disposed = false;
   private anchorPos = 0;
   private anchorTime = 0;
   private listeners = new Set<() => void>();
@@ -48,7 +55,11 @@ export class Engine {
     limiter.ratio.value = 20;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.12;
-    this.master.connect(limiter).connect(ctx.destination);
+    this.dry = ctx.createGain();
+    this.wet = ctx.createGain();
+    this.wet.gain.value = 0;
+    this.master.connect(this.dry).connect(limiter).connect(ctx.destination);
+    this.wet.connect(limiter);
   }
 
   subscribe(fn: () => void): () => void {
@@ -117,7 +128,9 @@ export class Engine {
       return t;
     }
     if (!this.voices.length) return this.anchorPos;
-    return positionAt(this.anchorPos, this.ctx.currentTime - this.anchorTime, this.rate, this.duration || Infinity, this.loop);
+    // the pitch corrector holds the sound back a moment: report what is being heard, not what was just scheduled
+    const lag = this.shifting ? this.shifter!.latency : 0;
+    return positionAt(this.anchorPos, this.ctx.currentTime - this.anchorTime - lag, this.rate, this.duration || Infinity, this.loop);
   }
 
   /** May be called before anything has loaded: playback then begins as soon as it can. */
@@ -134,6 +147,7 @@ export class Engine {
     this.playing = false;
     this.stopVoices();
     this.stopDeck();
+    this.fade(this.wet, 0); // cut what the corrector still holds
     this.emit();
   }
 
@@ -162,10 +176,56 @@ export class Engine {
       const t = Math.max(this.anchorTime, this.ctx.currentTime + LEAD);
       this.anchorPos = positionAt(this.anchorPos, t - this.anchorTime, this.rate, this.duration, this.loop);
       this.anchorTime = t;
-      this.voices.forEach((v) => v.source.playbackRate.setValueAtTime(r, t));
+      this.voices.forEach((v) => {
+        v.source.playbackRate.cancelScheduledValues(t);
+        v.source.playbackRate.setValueAtTime(r, t);
+      });
     }
     this.rate = r;
+    if (this.playing && !this.onDeck) void this.correctPitch();
     this.emit();
+  }
+
+  private fade(gain: GainNode, to: number) {
+    const now = this.ctx.currentTime, p = gain.gain;
+    p.cancelScheduledValues(now);
+    p.setValueAtTime(p.value, now);
+    p.linearRampToValueAtTime(to, now + RAMP);
+  }
+
+  /** Puts the corrector in the path, tuned to the present speed, or takes it out again at 1×. */
+  private async correctPitch() {
+    if (this.rate === 1) return this.bypass();
+    if (!this.shifter) {
+      const shifter = await loadStretch(this.ctx);
+      if (!shifter || this.disposed || this.rate === 1 || !this.playing || this.onDeck) return;
+      this.shifter = shifter;
+    }
+    const { node } = this.shifter;
+    void node.schedule({ output: this.ctx.currentTime + LEAD, active: true, semitones: correction(this.rate), tonalityHz: 8000, formantCompensation: true });
+    if (!this.shifting) {
+      this.shifting = true;
+      this.master.connect(node);
+      node.connect(this.wet);
+      this.fade(this.dry, 0);
+    }
+    this.fade(this.wet, 1);
+    this.emit();
+  }
+
+  private bypass() {
+    if (!this.shifting) return;
+    this.shifting = false;
+    this.fade(this.dry, 1);
+    this.fade(this.wet, 0);
+    setTimeout(() => { if (!this.shifting) this.unplug(); }, 60);
+  }
+
+  private unplug() {
+    const node = this.shifter?.node;
+    if (!node) return;
+    // the node is shared between songs: take out only this engine's own connections
+    try { this.master.disconnect(node); node.disconnect(this.wet); } catch { /* already out */ }
   }
 
   setMix(volume: Record<string, number>, mute: ReadonlySet<string>, solo: ReadonlySet<string>) {
@@ -194,6 +254,10 @@ export class Engine {
     }
     this.playing = false;
     this.onEnded = null;
+    this.disposed = true;
+    this.unplug();
+    this.shifting = false;
+    this.wet.disconnect();
     this.master.disconnect();
     this.stems.clear();
     this.listeners.clear();
@@ -213,6 +277,7 @@ export class Engine {
     this.anchorPos = at;
     if (this.wantDeck()) {
       this.stopVoices();
+      this.bypass(); // the MP3 element keeps its own pitch
       this.startDeck(at);
     } else {
       this.stopDeck();
@@ -244,7 +309,7 @@ export class Engine {
       this.emit();
     };
     deck.ontimeupdate = () => { if (this.loop) this.position(); };
-    deck.preservesPitch = deck.webkitPreservesPitch = false; // same sound as the stems at every speed
+    deck.preservesPitch = deck.webkitPreservesPitch = true; // pitch stays put at every speed, like the stems
     deck.currentTime = at;
     deck.playbackRate = this.rate;
     deck.play()?.catch((e: DOMException) => {
@@ -303,6 +368,8 @@ export class Engine {
         this.finish();
       };
     }
+    if (this.shifting) this.fade(this.wet, 1);
+    void this.correctPitch();
     this.emit();
   }
 

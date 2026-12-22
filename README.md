@@ -31,7 +31,7 @@ next deploy (their pages work immediately).
 
 ## Behaviour to know
 
-- **Speed (0.5×–1.5×) uses standard `playbackRate`: pitch changes with speed.** Pitch preservation is not implemented.
+- **Speed (0.5×–1.5×) keeps the original pitch.** Stems are resampled together and the mixed bus is shifted back by one [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) node (AudioWorklet + WASM), which is bypassed at 1×. Where that cannot load, speed still works but pitch follows it.
 - **Sync:** all stems are `AudioBufferSourceNode`s on one `AudioContext`, started with the same time, offset,
   rate and native loop points. Mute / solo / volume use 10 ms linear ramps.
 - **Video** is muted and follows the mixer clock; you always hear the stem mix.
