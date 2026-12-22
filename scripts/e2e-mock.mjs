@@ -524,6 +524,27 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
   for (let i = 0; i < 45; i++) { faces.add(await tab.locator('.bandmate[data-solo] .face').innerHTML()); await tab.waitForTimeout(120); }
   check('the faces keep changing with the music', faces.size > 3, `${faces.size} faces`);
 
+  // the singer's mouth opens for words and for nothing else (the six-stem fixture has a break from 6 s to 14 s)
+  const singer = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await singer.goto(`${APP}/song/mock-six-stems`);
+  await singer.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await singer.getByRole('link', { name: 'Stem Vault home' }).click();
+  const scene = singer.locator('.scene');
+  await scene.scrollIntoViewIfNeeded();
+  const mouth = () => scene.locator('.stem-vocals .face').getAttribute('data-mouth');
+  const seen = new Set();
+  for (let i = 0; i < 20; i++) { seen.add(await mouth()); await singer.waitForTimeout(90); }
+  check('the singer mouths the words', seen.has('open'));
+  check('the word being sung is lit', await singer.locator('.sung .now').waitFor({ timeout: 3000 }).then(() => true, () => false));
+  // jump to 7 s of the 32: inside the break
+  const strip = await singer.getByRole('slider', { name: 'Song position' }).boundingBox();
+  await singer.mouse.click(strip.x + strip.width * (7 / 32), strip.y + strip.height / 2);
+  await singer.waitForTimeout(200);
+  const quiet = new Set();
+  for (let i = 0; i < 15; i++) { await singer.waitForTimeout(90); quiet.add(await mouth()); }
+  check('and stays shut when nobody is singing', quiet.size === 1 && quiet.has('closed'), [...quiet].join());
+  await singer.close();
+
   // the logo brings you back to the top from anywhere, on this page too
   await tab.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await tab.getByRole('link', { name: 'Stem Vault home' }).click();

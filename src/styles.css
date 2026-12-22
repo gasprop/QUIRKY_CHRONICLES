@@ -54,35 +54,33 @@ h2 { font-size: .8rem; color: var(--ink); text-transform: uppercase; letter-spac
 .spotlight .about h2 { font-size: clamp(1.7rem, 4vw, 2.8rem); text-wrap: balance; }
 .when-playing, :root[data-playing] .when-still { display: none; }
 :root[data-playing] .when-playing { display: inline; }
-/* the lyric line being sung */
-.sung { min-height: 2.8em; max-width: 34ch; margin: 0; display: grid; place-content: center; text-align: center; text-wrap: balance; font-weight: 700; font-size: 1.02rem; line-height: 1.35; }
-.sung span { animation: fade .35s both; }
-/* the stage: a floating record with the band behind it */
-.orbit { position: relative; width: 100%; max-width: 660px; height: 340px; isolation: isolate; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.spot { position: absolute; z-index: 2; left: 0; top: 0; border-radius: 50%; pointer-events: none;
-  /* the thickness of the record, then the shadow it casts */
-  box-shadow: 0 14px 0 #2b3d3a, 0 27px 0 #0d1514, 0 90px 70px -6px #1c2b2955; }
+/* the line being sung, lit word by word */
+.sung { --fill: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px 1px; min-height: 3.6em; max-width: 560px; margin: 0; font-weight: 800; font-size: clamp(1.15rem, 4.8vw, 1.45rem); line-height: 1.3; }
+.sung span { padding: 1px 4px; border-radius: 7px; color: #1c2b2959; transition: color .15s; }
+.sung span.done { color: var(--ink); }
+.sung span.now { color: var(--ink); background: linear-gradient(90deg, #f2bd45 calc(var(--fill) * 100%), #f2bd4555 0); box-shadow: 0 2px 0 #a43d30; }
+/* the scene: players behind the deck, the deck and record, players in front */
+.scene { position: relative; width: 100%; max-width: 600px; isolation: isolate; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.plinth { position: absolute; z-index: 2; left: 0; top: 0; width: 100%; pointer-events: none; }
+.plinth svg { display: block; width: 100%; height: 100%; }
+.spot { position: absolute; z-index: 3; aspect-ratio: 1; border-radius: 50%; pointer-events: none; box-shadow: 0 9px 0 #0d1514; }
 .vinyl { position: absolute; inset: 0; border-radius: 50%; cursor: grab; pointer-events: auto; touch-action: none; -webkit-touch-callout: none;
-  background: radial-gradient(circle, #0000 68%, #f3efe40d 68.4% 69%, #0000 69.4% 84%, #f3efe40d 84.4% 85%, #0000 85.4%), repeating-radial-gradient(circle, #16201f 0 2px, #212e2c 3px 4px); }
+  background: radial-gradient(circle, #0000 58%, #f3efe414 58.4% 59%, #0000 59.4% 74%, #f3efe414 74.4% 75%, #0000 75.4% 88%, #f3efe414 88.4% 89%, #0000 89.4%), repeating-radial-gradient(circle, #16201f 0 2px, #243230 3px 4px); }
 .vinyl:active { cursor: grabbing; }
-.vinyl::before { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px #f3efe41f; background: conic-gradient(from 40deg, #0000, #f3efe429 30deg, #0000 75deg 180deg, #f3efe41c 215deg, #0000 260deg); }
+.vinyl::before { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 3px #f3efe433; background: conic-gradient(from 40deg, #0000, #f3efe433 30deg, #0000 75deg 180deg, #f3efe422 215deg, #0000 260deg); }
 .vinyl .label { position: absolute; inset: 29%; border-radius: 50%; background: var(--art) center / cover; box-shadow: 0 0 0 4px #0007; }
-.vinyl .label::after { content: ''; position: absolute; inset: 45%; border-radius: 50%; background: var(--bg); box-shadow: inset 0 2px 4px #0009; }
-/* the band. No z-index or transform on the player itself: its body goes behind the record, its hands on top. */
-.bandmate { position: absolute; display: block; padding: 0; border: 0; background: none; cursor: pointer; --l: 0; --b: 0; --s: 0; --hl: 0; --hr: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-.bandmate .figure { position: relative; z-index: 1; display: block; }
-.bandmate .hands { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; pointer-events: none; }
-.bandmate svg { display: block; width: 100%; height: auto; overflow: visible; transition: filter .3s; }
-.bandmate .hands circle { pointer-events: auto; }
-.bandmate:not([data-off]):hover .figure svg { filter: brightness(1.08); }
-.bandmate .tag { position: absolute; left: 50%; bottom: 100%; translate: -50% -2px; font-size: clamp(.55rem, 2.3vw, .68rem); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--c); white-space: nowrap; }
-.bandmate .torso { transform-origin: 50px 120px; rotate: calc(var(--s) * 7deg); scale: calc(1 + var(--b) * .05 - var(--l) * .02) calc(1 - var(--b) * .07 + var(--l) * .06); }
-.bandmate .head { translate: calc(var(--s) * 3px) calc(var(--b) * 5px); }
-.bandmate .handL { translate: 0 calc(var(--hl) * -11px); } .bandmate .handR { translate: 0 calc(var(--hr) * -11px); }
-.bandmate .mic { transform-origin: 82px 104px; rotate: calc(var(--l) * -10deg); }
-.bandmate.stem-vocals .handR { translate: calc(var(--l) * -5px) calc(var(--l) * -12px); }
-/* silenced: drained to the colour of the paper and sat back */
-.bandmate[data-off] svg { filter: grayscale(1) sepia(.3) brightness(1.5) contrast(.6); }
+.vinyl .label::after { content: ''; position: absolute; inset: 45%; border-radius: 50%; background: #c9cbc3; box-shadow: inset 0 2px 4px #0009; }
+.arm { position: absolute; z-index: 4; left: 0; top: 0; width: 100%; overflow: visible; pointer-events: none; }
+/* the band; what each one does with face and hands lives in components/band */
+.bandmate { position: absolute; z-index: 5; display: block; padding: 0; border: 0; background: none; cursor: pointer; --nod: 0; --sway: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.bandmate[data-behind] { z-index: 1; }
+.bandmate .figure { display: block; transform-origin: 50% 100%; rotate: calc(var(--sway) * 1.6deg); translate: 0 calc(var(--nod) * 3px); }
+.bandmate svg { display: block; width: 100%; height: auto; transition: filter .3s; }
+.bandmate:not([data-off]):hover svg { filter: brightness(1.07); }
+.bandmate .tag { position: absolute; left: 50%; top: 100%; translate: -50% 0; font-size: clamp(.6rem, 2.4vw, .72rem); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--c); white-space: nowrap; }
+.bandmate[data-behind] .tag { top: auto; bottom: 96%; }
+.bandmate:not([data-behind])::before { content: ""; position: absolute; z-index: -1; left: 6%; right: 6%; bottom: -1%; height: 8%; border-radius: 50%; background: radial-gradient(closest-side, #1c2b2959, #1c2b2900); }
+.bandmate[data-off] svg { filter: grayscale(1) sepia(.3) brightness(1.45) contrast(.65); }
 .bandmate[data-off] .tag { color: var(--muted); text-decoration: line-through; }
 .bandmate[data-solo] .tag { color: var(--cream); background: var(--c); border-radius: 99px; padding: 2px 8px; }
 /* the song as a row of bars; what has played is red */
