@@ -82,6 +82,14 @@ if (!songs.length) {
       await loops.first().click();
       check(`${song.slug}: checkpoint loop arms`, (await page.getByRole('button', { name: 'Loop A–B' }).getAttribute('aria-pressed')) === 'true');
     }
+    const link = page.locator('.downloads a').first();
+    if (await link.count()) {
+      const before = page.url();
+      const popup = page.context().waitForEvent('page', { timeout: 15000 }).then(() => true, () => false);
+      await link.click();
+      check(`${song.slug}: download opens a new tab, site stays put`, (await popup) && page.url() === before);
+      for (const extra of page.context().pages()) if (extra !== page) await extra.close().catch(() => {});
+    }
     const href = await page.getByRole('link', { name: /Full MP3/ }).getAttribute('href').catch(() => null);
     if (href) {
       const d = await fetch(href, { method: 'HEAD', redirect: 'follow' });

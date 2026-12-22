@@ -25,7 +25,7 @@ Upload songs and update `catalog.json`; no commit or redeploy is needed.
 - **Video** is muted and follows the mixer clock; you always hear the stem mix.
 - **Memory:** stems are fully decoded (about 21 MB per stereo stem per minute). Very long songs with six stems
   may be too much for older phones.
-- Downloads are plain links with `?download=true`; nothing is fetched until clicked.
+- Downloads are plain links with `?download=true` that open in a new tab; nothing is fetched until clicked.
 
 Keys: `Space` play/pause · `←` `→` 5 s · `A` / `B` loop points · `L` loop on/off.
 

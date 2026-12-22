@@ -71,6 +71,8 @@ await page.getByRole('button', { name: 'Pause' }).click();
 const p0 = await time(); await wait(500);
 check('pause holds position', Math.abs((await time()) - p0) < 0.05);
 await shot('player-desktop');
+const targets = await page.locator('.downloads a').evaluateAll((links) => links.map((l) => l.target));
+check('every download link opens a new tab', targets.length >= 7 && targets.every((t) => t === '_blank'), `${targets.length} links`);
 
 // Null test on the real engine: identical stems, one inverted. Any offset between
 // sources (even one sample) through start, loop wraps or rate changes leaves a residue.
