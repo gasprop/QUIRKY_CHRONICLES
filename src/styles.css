@@ -137,7 +137,7 @@ progress { accent-color: var(--red); width: 110px; }
 .stage { grid-area: stage; position: relative; min-height: 0; margin: 0 10px; border-radius: 20px; overflow: hidden; color: #f6edd7;
   background: radial-gradient(130% 90% at 15% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%), linear-gradient(160deg, var(--deep), color-mix(in srgb, var(--deep) 62%, #000)); }
 /* the song's artwork behind the words */
-.stage::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#0003, #0003), var(--art) center / cover; opacity: .7; }
+.stage::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#0003, #0003), var(--art) center / cover; opacity: .4; }
 .stage.is-living::before { display: none; }
 .lyrics { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 68px clamp(10px, 4vw, 48px) 45%; font-size: calc(clamp(1.5rem, 2.8vw, 2.3rem) * var(--scale, 1)); line-height: 1.36; letter-spacing: -.015em;
   -webkit-mask-image: linear-gradient(transparent 36px, #000 68px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(transparent 36px, #000 68px, #000 calc(100% - 48px), transparent); }
@@ -162,7 +162,7 @@ progress { accent-color: var(--red); width: 110px; }
 .modes { position: absolute; z-index: 3; top: 10px; left: 0; right: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 16px); display: flex; padding: 3px; border: 1px solid #f6edd73d; border-radius: 99px; background: #10140fcc; }
 .modes button { min-height: 30px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: #f6edd7cc; font-size: .76rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .modes button.on { background: var(--cream); color: var(--ink); }
-.living { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .7; }
+.living { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .3; }
 .sync { position: absolute; z-index: 3; left: 0; right: 0; margin-inline: auto; bottom: 60px; width: max-content; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--cream); color: var(--ink); font-size: .84rem; font-weight: 800; box-shadow: 0 8px 24px #0007; cursor: pointer; animation: rise .25s both; }
 .chips { position: absolute; z-index: 2; left: 10px; bottom: 10px; max-width: calc(100% - 20px); display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 38px; border: 1px solid #f6edd740; border-radius: 99px; background: #10140fd9; color: #f6edd7; font-size: .8rem; font-weight: 700; }
