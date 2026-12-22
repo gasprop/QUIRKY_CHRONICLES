@@ -226,9 +226,15 @@ check('share copies a link to the moment', /\/song\/mock-four-stems\?t=2\d$/.tes
 await page.reload();
 await page.getByText(/Stems ready|device cache/).waitFor();
 check('mix and speed are remembered', (await page.locator('.speed select').inputValue()) === '0.8' && (await page.getByRole('button', { name: 'Mute drums' }).getAttribute('aria-pressed')) === 'true');
+check('a reload carries on from the same place', (await time()) > 20, `t=${await time()}`);
+// having listened to something else since, coming back offers the place instead of jumping to it
+await page.evaluate(() => localStorage.removeItem('sv:now'));
+await page.reload();
+await page.getByText(/Stems ready|device cache/).waitFor();
 await page.getByRole('button', { name: /Resume from/ }).click();
 await wait(400);
 check('resume goes back to the place', (await time()) > 20, `t=${await time()}`);
+await page.getByRole('button', { name: 'Pause', exact: true }).click().catch(() => {});
 await page.goto(link);
 await page.getByText(/Stems ready|device cache/).waitFor();
 check('shared link opens at that time', (await time()) >= 20 && new URL(page.url()).search === '', `t=${await time()}`);
@@ -384,7 +390,7 @@ const [sm, ss] = stamp.split(':').map(Number);
 check('search result plays from that line', Math.abs((await time()) - (sm * 60 + ss)) < 4, `${stamp} -> ${await time()}`);
 await main.getByRole('link', { name: 'Art' }).click();
 check('art page is only artwork', (await page.locator('.gallery a, .gallery span').count()) === 0 && (await page.locator('main p').count()) === 0);
-check('112 artworks, all different', (await page.locator('.gallery img').evaluateAll((els) => new Set(els.map((e) => e.src)).size)) === 112);
+check('256 artworks, all different', (await page.locator('.gallery img').evaluateAll((els) => new Set(els.map((e) => e.src)).size)) === 256);
 await shot('art');
 check('app can be installed', (await (await fetch(`${APP}/manifest.webmanifest`)).json()).icons.length === 3);
 

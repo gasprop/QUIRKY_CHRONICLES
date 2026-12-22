@@ -1,13 +1,19 @@
 import { songArt, STYLES } from '../lib/art';
 import type { Song } from '../lib/types';
 
-/** Just the artwork. Songs take the designs one by one, so the first ones are the covers in the library. */
+/** How many of the designs were there before the latest batch. */
+const EARLIER = 112;
+
+/** Just the artwork. Songs take the designs one by one; their covers lead, then the newest designs, then the rest. */
 export function ArtPage({ songs }: { songs: Song[] }) {
+  const order = STYLES.map((_, i) => i);
+  const rank = (i: number) => (i < songs.length ? 0 : i >= EARLIER ? 1 : 2);
+  order.sort((a, b) => rank(a) - rank(b) || a - b);
   return (
     <main className="page">
-      <div className="page-head"><h1>Artwork</h1></div>
+      <div className="page-head"><h1>Artwork</h1><small>{STYLES.length} designs</small></div>
       <ul className="gallery">
-        {STYLES.map((_, i) => (
+        {order.map((i) => (
           <li key={i}><img src={songArt(songs[i]?.slug ?? `art-${i}`, i).url} alt={`Artwork ${i + 1}`} loading="lazy" decoding="async" /></li>
         ))}
       </ul>

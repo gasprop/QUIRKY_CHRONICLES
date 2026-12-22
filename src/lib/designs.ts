@@ -3,22 +3,22 @@ export interface Palette { deep: string; mid: string; accent: string; light: str
 export type Rand = (min: number, max: number) => number;
 export type Style = (p: Palette, n: Rand) => string;
 
-const many = (count: number, f: (i: number) => string) => Array.from({ length: count }, (_, i) => f(i)).join('');
-const C = (x: number, y: number, r: number, f: string, o = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" opacity="${o}"/>`;
-const O = (x: number, y: number, r: number, s: string, w: number, o = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${s}" stroke-width="${w}" opacity="${o}"/>`;
-const E = (x: number, y: number, rx: number, ry: number, f: string, rot = 0, o = 1) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" opacity="${o}" transform="rotate(${rot} ${x} ${y})"/>`;
-const R = (x: number, y: number, w: number, h: number, f: string, rx = 0, o = 1) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" opacity="${o}"/>`;
-const P = (d: string, f: string, o = 1) => `<path d="${d}" fill="${f}" opacity="${o}"/>`;
-const S = (d: string, s: string, w: number, o = 1) => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`;
-const G = (t: string, inner: string) => `<g transform="${t}">${inner}</g>`;
-const at = (a: number, r: number, cx = 400, cy = 400) => `${Math.round(cx + r * Math.cos(a))} ${Math.round(cy + r * Math.sin(a))}`;
-const turn = Math.PI * 2;
-const stars = (p: Palette, n: Rand, count = 60, h = 800) => many(count, () => C(n(0, 800), n(0, h), n(1, 4), p.light, 0.8));
-const poly = (cx: number, cy: number, r: number, sides: number, rot = -Math.PI / 2) => `M${many(sides, (i) => `${at(rot + (i / sides) * turn, r, cx, cy)} L`).slice(0, -2)}Z`;
-const star = (cx: number, cy: number, r: number, points = 5, inner = 0.45) => `M${many(points * 2, (i) => `${at(-Math.PI / 2 + (i / points) * Math.PI, i % 2 ? r * inner : r, cx, cy)} L`).slice(0, -2)}Z`;
-const heart = (cx: number, cy: number, s: number) => `M${cx} ${cy + s}C${cx - s * 1.6} ${cy} ${cx - s} ${cy - s * 1.1} ${cx} ${cy - s * 0.35}C${cx + s} ${cy - s * 1.1} ${cx + s * 1.6} ${cy} ${cx} ${cy + s}Z`;
-const note = (x: number, y: number, f: string, s = 1) => G(`translate(${x} ${y}) scale(${s})`, E(0, 0, 34, 26, f, -20) + R(24, -130, 12, 132, f) + P('M36 -130q60 20 52 80q-12 -40 -52 -44Z', f));
-const wave = (y: number, amp: number, len: number, phase = 0) => `M${many(41, (i) => `${i * 20} ${Math.round(y + amp * Math.sin((i * 20) / len + phase))} L`).slice(0, -2)}`;
+export const many = (count: number, f: (i: number) => string) => Array.from({ length: count }, (_, i) => f(i)).join('');
+export const C = (x: number, y: number, r: number, f: string, o = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" opacity="${o}"/>`;
+export const O = (x: number, y: number, r: number, s: string, w: number, o = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${s}" stroke-width="${w}" opacity="${o}"/>`;
+export const E = (x: number, y: number, rx: number, ry: number, f: string, rot = 0, o = 1) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" opacity="${o}" transform="rotate(${rot} ${x} ${y})"/>`;
+export const R = (x: number, y: number, w: number, h: number, f: string, rx = 0, o = 1) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" opacity="${o}"/>`;
+export const P = (d: string, f: string, o = 1) => `<path d="${d}" fill="${f}" opacity="${o}"/>`;
+export const S = (d: string, s: string, w: number, o = 1) => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`;
+export const G = (t: string, inner: string) => `<g transform="${t}">${inner}</g>`;
+export const at = (a: number, r: number, cx = 400, cy = 400) => `${Math.round(cx + r * Math.cos(a))} ${Math.round(cy + r * Math.sin(a))}`;
+export const turn = Math.PI * 2;
+export const stars = (p: Palette, n: Rand, count = 60, h = 800) => many(count, () => C(n(0, 800), n(0, h), n(1, 4), p.light, 0.8));
+export const poly = (cx: number, cy: number, r: number, sides: number, rot = -Math.PI / 2) => `M${many(sides, (i) => `${at(rot + (i / sides) * turn, r, cx, cy)} L`).slice(0, -2)}Z`;
+export const star = (cx: number, cy: number, r: number, points = 5, inner = 0.45) => `M${many(points * 2, (i) => `${at(-Math.PI / 2 + (i / points) * Math.PI, i % 2 ? r * inner : r, cx, cy)} L`).slice(0, -2)}Z`;
+export const heart = (cx: number, cy: number, s: number) => `M${cx} ${cy + s}C${cx - s * 1.6} ${cy} ${cx - s} ${cy - s * 1.1} ${cx} ${cy - s * 0.35}C${cx + s} ${cy - s * 1.1} ${cx + s * 1.6} ${cy} ${cx} ${cy + s}Z`;
+export const note = (x: number, y: number, f: string, s = 1) => G(`translate(${x} ${y}) scale(${s})`, E(0, 0, 34, 26, f, -20) + R(24, -130, 12, 132, f) + P('M36 -130q60 20 52 80q-12 -40 -52 -44Z', f));
+export const wave = (y: number, amp: number, len: number, phase = 0) => `M${many(41, (i) => `${i * 20} ${Math.round(y + amp * Math.sin((i * 20) / len + phase))} L`).slice(0, -2)}`;
 
 export const DESIGNS: Style[] = [
   // moon over the sea

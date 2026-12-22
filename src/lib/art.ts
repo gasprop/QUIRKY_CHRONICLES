@@ -1,5 +1,9 @@
-/** Code-drawn artwork: every song in the catalog gets its own design (no repeats for the first 112 songs). */
+/** Code-drawn artwork: every song in the catalog gets its own design (no repeats for the first 256 songs). */
 import { DESIGNS, type Rand, type Style } from './designs';
+import { FORM } from './designs-more/form';
+import { PLACES } from './designs-more/places';
+import { SOUND } from './designs-more/sound';
+import { WILD } from './designs-more/wild';
 
 const PALETTES = [
   { deep: '#21382c', mid: '#3f6b4c', accent: '#d9a23c', light: '#efe6cf' }, // forest
@@ -77,9 +81,29 @@ const ORIGINALS: Style[] = [
   }) + ring(n(150, 650), n(150, 650), n(70, 130), p.light, 10),
 ];
 
-export const STYLES: Style[] = [...ORIGINALS, ...DESIGNS];
+/** Deeper jewel tones for the later designs. */
+const JEWELS: typeof PALETTES = [
+  { deep: '#101a33', mid: '#2c3f6e', accent: '#d8ab4e', light: '#f3ead3' }, // midnight and gold
+  { deep: '#3a0f1c', mid: '#7a2338', accent: '#e59a8b', light: '#f8e6da' }, // oxblood and rose
+  { deep: '#0b2b24', mid: '#1f5a49', accent: '#cdb06a', light: '#f1ead2' }, // emerald and champagne
+  { deep: '#17181d', mid: '#373a47', accent: '#ee6f57', light: '#f2eadd' }, // ink and coral
+  { deep: '#2a1430', mid: '#553066', accent: '#f0a878', light: '#f8e7dd' }, // aubergine and peach
+  { deep: '#06303a', mid: '#0f5f68', accent: '#8fd0b4', light: '#eef3e4' }, // petrol and mint
+  { deep: '#232a2e', mid: '#4a575f', accent: '#f0b44a', light: '#f0ebdd' }, // slate and amber
+  { deep: '#121110', mid: '#3b352e', accent: '#c9984a', light: '#f4ecd8' }, // black and ivory
+];
+
+/** Designs are numbered for good: new ones go on the end, so no song's cover ever changes. */
+const FIRST = [...ORIGINALS, ...DESIGNS];
+// one from each family in turn, so neighbours never look alike
+const LATER = Array.from({ length: 36 }, (_, i) => [SOUND[i], FORM[i], WILD[i], PLACES[i]]).flat();
+export const STYLES: Style[] = [...FIRST, ...LATER];
 /** The first eight keep the colours they have always had; later ones step through the palettes differently. */
-export const paletteFor = (index: number) => PALETTES[index < 8 ? index : (index * 3 + Math.floor(index / 8)) % PALETTES.length];
+export const paletteFor = (index: number) => {
+  if (index < FIRST.length) return PALETTES[index < 8 ? index : (index * 3 + Math.floor(index / 8)) % PALETTES.length];
+  const i = index - FIRST.length;
+  return i % 3 === 2 ? PALETTES[(i * 3 + Math.floor(i / 8)) % PALETTES.length] : JEWELS[(i * 3 + Math.floor(i / 8)) % JEWELS.length];
+};
 
 export interface Art { deep: string; accent: string; light: string; image: string; url: string }
 
