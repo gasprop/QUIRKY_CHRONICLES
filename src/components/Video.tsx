@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import type { Engine } from '../audio/engine';
-import { mediaUrl } from '../lib/catalog';
+import { freshUrl } from '../lib/catalog';
 import { useFrame } from './hooks';
 import { Icon } from './Icon';
 
 /** Muted picture that follows the mixer clock: what you hear is always the stem mix. */
-export function Video({ engine, path, onToggle }: { engine: Engine; path: string; onToggle: () => void }) {
+export function Video({ engine, path, version, onToggle }: { engine: Engine; path: string; version: string; onToggle: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
   const pending = useRef(false);
@@ -30,7 +30,7 @@ export function Video({ engine, path, onToggle }: { engine: Engine; path: string
         <p className="muted">The video preview couldn’t be loaded. Audio and lyrics still work.</p>
       ) : (
         <>
-          <video ref={ref} src={mediaUrl(path)} preload="metadata" muted playsInline onClick={onToggle} onError={() => setFailed(true)} />
+          <video ref={ref} src={freshUrl(path, version)} preload="metadata" muted playsInline onClick={onToggle} onError={() => setFailed(true)} />
           <button className="icon fullscreen" aria-label="Fullscreen video" onClick={() => {
             const v = ref.current as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
             if (v.requestFullscreen) void v.requestFullscreen(); else v.webkitEnterFullscreen?.();

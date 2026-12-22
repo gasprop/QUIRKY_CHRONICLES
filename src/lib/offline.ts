@@ -13,7 +13,7 @@ export const versionFor = (slug: string, updatedAt: string) => (!navigator.onLin
 export async function saveOffline(song: Song, updatedAt: string, onProgress: (done: number) => void): Promise<void> {
   const files: [string, string][] = [
     ...song.stems.map((n): [string, string] => [stemKey(song.slug, updatedAt, n), song.paths.stems[n]]),
-    ...[song.paths.mp3, song.paths.lyrics, song.paths.peaks, song.paths.checkpoints]
+    ...[song.paths.mp3, song.paths.lyrics, song.paths.lyricsPure, song.paths.lyricsPractice, song.paths.peaks, song.paths.checkpoints]
       .filter((p): p is string => !!p)
       .map((p): [string, string] => [fileKey(song.slug, updatedAt, p), p]),
   ];

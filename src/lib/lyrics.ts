@@ -1,5 +1,29 @@
 import type { LyricCue } from './types';
 
+export const LYRIC_MODES = { pure: 'Pure', practice: 'Practice', edit: 'Edit (Stretched)' } as const;
+export type LyricMode = keyof typeof LYRIC_MODES;
+
+/** mm:ss.cc, as in the practice files. */
+export const stamp = (ms: number) => {
+  const cs = Math.round(ms / 10);
+  return `${String(Math.floor(cs / 6000)).padStart(2, '0')}:${((cs % 6000) / 100).toFixed(2).padStart(5, '0')}`;
+};
+
+/**
+ * The cues to show for a mode. A song without the newer files (or one whose file failed to load) shows `lyrics`;
+ * while its file is still on the way the result is empty rather than the wrong format.
+ */
+export function cuesFor(
+  mode: LyricMode, data: { lyrics: LyricCue[]; pure?: LyricCue[]; practice?: LyricCue[] },
+  paths: { lyricsPure?: string | null; lyricsPractice?: string | null }, failed: string[],
+): LyricCue[] {
+  if (mode === 'edit') return data.lyrics;
+  const path = mode === 'pure' ? paths.lyricsPure : paths.lyricsPractice;
+  const own = data[mode];
+  if (own?.length) return own;
+  return !path || own || failed.includes(path.split('/').pop()!) ? data.lyrics : [];
+}
+
 /** Groups word cues into display lines: new line on a pause, sentence punctuation, 9 words, or a multi-word cue. */
 export function groupLines(cues: LyricCue[]): LyricCue[][] {
   const lines: LyricCue[][] = [];

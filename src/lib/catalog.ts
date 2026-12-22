@@ -9,8 +9,13 @@ export function mediaUrl(path: string): string {
 }
 
 /** Hugging Face answers ?download=true with Content-Disposition: attachment (the <a download> attribute is ignored cross-origin). */
-export function downloadUrl(path: string): string {
-  return `${mediaUrl(path)}?download=true`;
+export function downloadUrl(path: string, version = ''): string {
+  return `${mediaUrl(path)}?download=true${version ? `&v=${encodeURIComponent(version)}` : ''}`;
+}
+
+/** For addresses the browser caches by itself (video, MP3): a new catalog date means a fresh copy. */
+export function freshUrl(path: string, version: string): string {
+  return version ? `${mediaUrl(path)}?v=${encodeURIComponent(version)}` : mediaUrl(path);
 }
 
 /** Keeps well-formed songs only, so one half-uploaded entry cannot break the whole list. */
@@ -53,7 +58,7 @@ async function getJson<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export interface SongData { peaks: Peaks | null; lyrics: LyricCue[]; checkpoints: Checkpoint[] }
+export interface SongData { peaks: Peaks | null; lyrics: LyricCue[]; pure?: LyricCue[]; practice?: LyricCue[]; checkpoints: Checkpoint[] }
 
 export async function loadSongData(song: Song, onPart: (part: Partial<SongData>) => void, updatedAt = ''): Promise<string[]> {
   if (import.meta.env.VITE_USE_MOCK === '1') {
@@ -74,9 +79,12 @@ export async function loadSongData(song: Song, onPart: (part: Partial<SongData>)
       onPart(apply(value));
     } catch { failures.push(path.split('/').pop()!); }
   };
+  const cues = (l: LyricCue[]) => (Array.isArray(l) ? [...l].sort((a, b) => a.startMs - b.startMs) : []);
   await Promise.all([
     part<Peaks>(song.paths.peaks, (peaks) => ({ peaks: Array.isArray(peaks?.peaks) ? peaks : null })),
-    part<LyricCue[]>(song.paths.lyrics, (l) => ({ lyrics: Array.isArray(l) ? [...l].sort((a, b) => a.startMs - b.startMs) : [] })),
+    part<LyricCue[]>(song.paths.lyrics, (l) => ({ lyrics: cues(l) })),
+    part<LyricCue[]>(song.paths.lyricsPure, (l) => ({ pure: cues(l) })),
+    part<LyricCue[]>(song.paths.lyricsPractice, (l) => ({ practice: cues(l) })),
     part<Checkpoint[]>(song.paths.checkpoints, (c) => ({ checkpoints: Array.isArray(c) ? [...c].sort((a, b) => a.timeMs - b.timeMs) : [] })),
   ]);
   return failures;
@@ -89,10 +97,13 @@ export function loadLyrics(song: Song, updatedAt: string): Promise<LyricCue[]> {
   let hit = lyricCache.get(key);
   if (!hit) {
     hit = (async () => {
-      let found: LyricCue[] = [];
-      await loadSongData({ ...song, paths: { ...song.paths, peaks: null, checkpoints: null } }, (part) => { if (part.lyrics) found = part.lyrics; }, updatedAt)
-        .then((failed) => { if (failed.length) lyricCache.delete(key); });
-      return found;
+      let pure: LyricCue[] | undefined, long: LyricCue[] = [];
+      // search the clean words; the stretched format only when there is nothing else
+      await loadSongData({ ...song, paths: { ...song.paths, peaks: null, checkpoints: null, lyricsPractice: null } }, (part) => {
+        if (part.pure) pure = part.pure;
+        if (part.lyrics) long = part.lyrics;
+      }, updatedAt).then((failed) => { if (failed.length) lyricCache.delete(key); });
+      return pure?.length ? pure : long;
     })();
     lyricCache.set(key, hit);
   }

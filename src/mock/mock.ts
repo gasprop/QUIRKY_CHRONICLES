@@ -15,6 +15,12 @@ function song(slug: string, title: string, seconds: number, stems: string[]): So
       mp3: `songs/${slug}/media/full.mp3`,
       wav: `songs/${slug}/media/full.wav`,
       srt: `songs/${slug}/media/lyrics.srt`,
+      // the long-title song stands for a song without the newer lyric files
+      ...(slug === 'mock-long-title' ? {} : {
+        lyricsPure: `songs/${slug}/data/lyrics_pure.json`,
+        lyricsPractice: `songs/${slug}/data/lyrics_practice.json`,
+        srtPure: `songs/${slug}/media/lyrics_pure.srt`,
+      }),
     },
   };
 }
@@ -38,8 +44,15 @@ export function mockSongData(s: Song): SongData {
     if (s.slug === 'mock-six-stems' && t >= 6000 && t < 14000) continue; // an instrumental break
     lyrics.push({ i: i + 1, startMs: t, endMs: t + 440, text: WORDS[i % WORDS.length] });
   }
+  // every fifth word is "held": the edit format spells it out in steps
+  const held = (c: { i: number }) => c.i % 5 === 0;
+  const pure = lyrics.map((c) => ({ ...c, isHeld: held(c), holdLabel: held(c) ? '0.4s' : null }));
+  const long = lyrics.flatMap((c) => (!held(c) ? [c] : [0, 1, 2].map((k) => ({
+    i: c.i, startMs: c.startMs + k * 146, endMs: c.startMs + k * 146 + 145, text: c.text + c.text.slice(-1).repeat(k),
+  }))));
   return {
-    lyrics,
+    lyrics: long,
+    ...(s.paths.lyricsPure ? { pure, practice: pure } : {}),
     peaks: { bars: 600, durationMs: dur, peaks: Array.from({ length: 600 }, (_, i) => 0.25 + 0.6 * Math.abs(Math.sin(i / 7) * Math.cos(i / 31))) },
     checkpoints: ['Intro', 'Verse 1', 'Chorus', 'Outro'].map((label, i) => ({ label, timeMs: Math.round((dur * i) / 4) })),
   };

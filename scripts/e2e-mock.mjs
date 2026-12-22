@@ -73,6 +73,7 @@ await page.locator('.speed select').selectOption('1');
 
 await page.locator('.word').nth(20).click();
 await wait(150);
+await wait(150);
 const t3 = await time();
 check('click word seeks', t3 >= 11 && t3 < 11.6, `t=${t3}`);
 check('a word is highlighted', (await page.locator('.word.now, .word.past').count()) > 0);
@@ -83,8 +84,10 @@ await wait(150);
 const t4 = await time();
 check('waveform scrub', Math.abs(t4 - 36) < 1.5, `t=${t4}`);
 await page.getByRole('button', { name: 'Pause' }).click();
+await wait(150);
 const p0 = await time(); await wait(500);
-check('pause holds position', Math.abs((await time()) - p0) < 0.05);
+const p1 = await time();
+check('pause holds position', Math.abs(p1 - p0) < 0.05, `${p0} -> ${p1}`);
 await shot('player-desktop');
 await view('Downloads');
 const targets = await page.locator('.downloads a').evaluateAll((links) => links.map((l) => l.target));
@@ -241,8 +244,10 @@ check('plays the next song at the end', true);
 await page.goto(`${APP}/song/mock-four-stems`);
 await page.getByText(/Stems ready|device cache/).waitFor();
 await page.locator('.word').nth(20).click();
+await wait(150);
 const at20 = await time();
 await page.locator('.word').nth(6).click();
+await wait(150);
 check('tapping a word jumps to it', (await time()) < at20, `${at20} -> ${await time()}`);
 await page.getByRole('button', { name: 'Play', exact: true }).click();
 const fill = () => page.locator('.word.now').evaluate((e) => parseFloat(e.style.getPropertyValue('--fill'))).catch(() => -1);
@@ -250,6 +255,55 @@ const fills = [];
 for (let i = 0; i < 6; i++) { fills.push(await fill()); await wait(70); }
 check('karaoke fill moves through the word', new Set(fills).size > 2, fills.join(' '));
 await shot('karaoke');
+// no jump from one word to the next: the word just sung keeps the sung colour while it settles
+const smooth = await page.evaluate(() => new Promise((done) => {
+  const steps = []; let last = null;
+  const tick = () => {
+    const w = document.querySelector('.word.now');
+    if (w) { const f = Number(w.style.getPropertyValue('--fill')); if (last && last.w === w) steps.push(f - last.f); last = { w, f }; }
+    if (steps.length < 60) requestAnimationFrame(tick); else done(Math.max(...steps));
+  };
+  tick();
+}));
+check('fill advances in small steps', smooth < 0.2, `largest step ${smooth.toFixed(3)}`);
+
+// three lyric formats
+await page.getByRole('button', { name: 'Pause', exact: true }).click();
+const modeButton = (name) => page.getByRole('group', { name: 'Lyrics mode' }).getByRole('button', { name, exact: true });
+const words = () => page.locator('.lyrics .word').allTextContents();
+const pureWords = await words();
+check('pure has no badges or stretched words', (await page.locator('.hold').count()) === 0 && !pureWords.some((w) => /(\w)\1\1/.test(w)));
+await modeButton('Practice').click();
+await page.locator('.hold').first().waitFor();
+check('practice marks held words with length and start', /^\[0\.4s\] \d\d:\d\d\.\d\d$/.test((await page.locator('.hold').first().textContent()).trim()), await page.locator('.hold').first().textContent());
+await page.locator('.hold').nth(3).click();
+await wait(150);
+const stampText = (await page.locator('.hold').nth(3).textContent()).trim().split(' ')[1];
+check('a timestamp jumps to that note', Math.abs((await time()) - Number(stampText.split(':')[1])) < 0.2, `${stampText} -> ${await time()}`);
+await shot('practice');
+await modeButton('Edit (Stretched)').click();
+await wait(200);
+const editWords = await words();
+check('edit shows the stretched steps', editWords.length > pureWords.length && editWords.join(' ').includes('jumpppp') === false && editWords.length - pureWords.length === 2 * Math.floor(pureWords.length / 5), `${pureWords.length} -> ${editWords.length}`);
+await page.locator('.word').nth(12).click();
+await wait(150);
+const t12 = await time();
+await page.locator('.word').nth(2).click();
+await wait(150);
+check('click-to-seek works in edit', (await time()) < t12, `${t12} -> ${await time()}`);
+await shot('edit');
+await page.reload();
+await page.getByText(/Stems ready|device cache/).waitFor();
+check('mode is remembered', (await modeButton('Edit (Stretched)').getAttribute('aria-pressed')) === 'true');
+await modeButton('Pure').click();
+await page.locator('.word').nth(12).click();
+await wait(150);
+check('click-to-seek works in pure', (await time()) > 5);
+await view('Downloads');
+const links = await page.locator('.downloads a').allTextContents();
+check('both SRT files are offered', links.includes('↓ Pure SRT') && links.includes('↓ Stretched / Edit SRT'), links.join(' | '));
+await view('Mixer');
+await page.getByRole('button', { name: 'Play', exact: true }).click();
 
 // queue, shuffle, repeat
 await page.getByRole('button', { name: 'Queue' }).click();
@@ -275,6 +329,7 @@ await wait(1500);
 const picture = () => page.locator('canvas.living').evaluate((c) => c.toDataURL());
 const frame = await picture(); await wait(400);
 check('living artwork moves with the music', frame !== (await picture()));
+check('lyrics stay on top of the living artwork', await page.locator('.word.now').isVisible());
 await shot('living');
 await page.getByRole('button', { name: 'Living artwork' }).click();
 await page.getByRole('button', { name: 'Full screen' }).click();
@@ -301,6 +356,14 @@ await page.getByRole('button', { name: 'Downloaded' }).click();
 check('downloaded filter', (await page.locator('.song').count()) === 1);
 await page.getByRole('button', { name: 'All', exact: true }).click();
 
+// a song without the newer files still shows its words
+await page.goto(`${APP}/song/mock-long-title`);
+await page.getByText(/Stems ready|device cache/).waitFor();
+await page.getByRole('group', { name: 'Lyrics mode' }).getByRole('button', { name: 'Practice' }).click();
+check('old songs fall back to their lyrics', (await page.locator('.lyrics .word').count()) > 10);
+await page.getByRole('group', { name: 'Lyrics mode' }).getByRole('button', { name: 'Pure' }).click();
+await main.getByRole('link', { name: 'Library' }).click();
+
 // search by the words of a song
 await page.getByRole('button', { name: 'Lyrics', exact: true }).click();
 await page.getByRole('searchbox', { name: 'Search lyrics' }).fill('every word lights');
@@ -313,6 +376,7 @@ await wait(600);
 const [sm, ss] = stamp.split(':').map(Number);
 check('search result plays from that line', Math.abs((await time()) - (sm * 60 + ss)) < 4, `${stamp} -> ${await time()}`);
 await main.getByRole('link', { name: 'Art' }).click();
+check('art page is only artwork', (await page.locator('.gallery a, .gallery span').count()) === 0 && (await page.locator('main p').count()) === 0);
 check('112 artworks, all different', (await page.locator('.gallery img').evaluateAll((els) => new Set(els.map((e) => e.src)).size)) === 112);
 await shot('art');
 check('app can be installed', (await (await fetch(`${APP}/manifest.webmanifest`)).json()).icons.length === 3);

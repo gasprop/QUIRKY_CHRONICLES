@@ -145,7 +145,7 @@ if (songs.length) {
   await tab.unroute(/\/stems\//);
 
   // search by a few words of a real song
-  const cues = await (await fetch(BASE + first.paths.lyrics)).json().catch(() => []);
+  const cues = await (await fetch(BASE + (first.paths.lyricsPure ?? first.paths.lyrics))).json().catch(() => []);
   if (cues.length > 8) {
     await tab.goto(`${APP}/library`);
     await tab.getByRole('button', { name: 'Lyrics', exact: true }).click();
@@ -171,6 +171,50 @@ if (songs.length) {
       await tab.waitForTimeout(3000);
       check('saved song plays without a connection', (await clock()) > 1.5 && (await tab.locator('.word').count()) > 0, `t=${await clock()}`);
     }
+  }
+  await fresh.close();
+}
+// every song: inline video, the three lyric formats, both SRT files
+for (const song of songs) {
+  const fresh = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const tab = await fresh.newPage();
+  tab.on('console', (m) => { if (m.type() === 'error') errors.push(`${song.slug}: ${m.text()} ${m.location().url}`); });
+  tab.on('pageerror', (e) => errors.push(e.message));
+  const json = async (path) => (path ? (await fetch(BASE + path)).json() : null);
+  const [long, pure, practice] = await Promise.all([song.paths.lyrics, song.paths.lyricsPure, song.paths.lyricsPractice].map(json));
+  await tab.goto(`${APP}/song/${encodeURIComponent(song.slug)}`);
+  await tab.getByText(/Stems ready|device cache/).waitFor({ state: 'attached', timeout: 120000 });
+  const clock = async () => {
+    const [m, s] = (await tab.locator('.time > span').first().textContent()).split(':');
+    return Number(m) * 60 + Number(s);
+  };
+  if (song.hasVideo) {
+    await tab.getByRole('button', { name: 'Play', exact: true }).click();
+    await tab.waitForTimeout(5000);
+    const v = await tab.evaluate(() => { const v = document.querySelector('video'); return v && { t: v.currentTime, ready: v.readyState, error: v.error?.code ?? 0, width: v.videoWidth }; });
+    check(`${song.slug}: MP4 plays inline`, !!v && !v.error && v.width > 0 && v.t > 2, JSON.stringify(v));
+    await tab.getByRole('button', { name: 'Pause', exact: true }).click();
+  }
+  const held = (practice ?? []).filter((c) => c.isHeld).length;
+  for (const [mode, list] of [['Pure', pure], ['Practice', practice], ['Edit (Stretched)', long]]) {
+    if (!list) continue;
+    await tab.getByRole('group', { name: 'Lyrics mode' }).getByRole('button', { name: mode, exact: true }).click();
+    await tab.waitForTimeout(300);
+    const shown = await tab.locator('.lyrics .word').count();
+    const at = Math.min(list.length - 1, Math.floor(list.length / 2));
+    await tab.locator('.lyrics .word').nth(at).click();
+    await tab.waitForTimeout(300);
+    const want = [...list].sort((a, b) => a.startMs - b.startMs)[at].startMs / 1000;
+    check(`${song.slug}: ${mode} shows its own words and seeks`, shown === list.length && Math.abs((await clock()) - want) < 0.35, `${shown}/${list.length} words, at ${await clock()} want ${want.toFixed(2)}`);
+    if (mode === 'Practice') check(`${song.slug}: held words carry a badge`, (await tab.locator('.hold').count()) === held, `${held} held`);
+  }
+  await tab.locator('.side-tabs').getByRole('button', { name: 'Downloads' }).click();
+  for (const [label, file] of [['Pure SRT', song.paths.srtPure], ['Stretched / Edit SRT', song.paths.srt]]) {
+    if (!file) continue;
+    const href = await tab.locator('.downloads a', { hasText: label }).getAttribute('href').catch(() => null);
+    const d = href ? await fetch(href, { redirect: 'follow' }) : null;
+    const text = d ? await d.text() : '';
+    check(`${song.slug}: ${label} downloads`, !!d && d.ok && /attachment/i.test(d.headers.get('content-disposition') ?? '') && text.includes('-->'), `status=${d?.status}`);
   }
   await fresh.close();
 }

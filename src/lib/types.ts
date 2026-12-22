@@ -7,6 +7,10 @@ export interface SongPaths {
   lyrics?: string | null;
   peaks?: string | null;
   checkpoints?: string | null;
+  /** clean words, and clean words with hold information; `lyrics` stays the stretched edit format */
+  lyricsPure?: string | null;
+  lyricsPractice?: string | null;
+  srtPure?: string | null;
 }
 export interface Song {
   slug: string;
@@ -22,6 +26,9 @@ export interface Catalog {
   updatedAt: string;
   songs: Song[];
 }
-export interface LyricCue { i: number; startMs: number; endMs: number; text: string }
+export interface LyricCue {
+  i: number; startMs: number; endMs: number; text: string;
+  isHeld?: boolean; holdLabel?: string | null; timestamp?: string;
+}
 export interface Peaks { bars: number; durationMs: number; peaks: number[] }
 export interface Checkpoint { label: string; timeMs: number }

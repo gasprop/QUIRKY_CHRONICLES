@@ -5,9 +5,9 @@ import { loadStems } from '../audio/load';
 import { renderMix } from '../audio/mixdown';
 import { USE_MOCK } from '../config';
 import { songArt } from '../lib/art';
-import { loadSongData, mediaUrl, type SongData } from '../lib/catalog';
+import { freshUrl, loadSongData, type SongData } from '../lib/catalog';
 import { fmt } from '../lib/format';
-import { activeLine, groupLines, lineLoop } from '../lib/lyrics';
+import { activeLine, cuesFor, groupLines, lineLoop, LYRIC_MODES, type LyricMode } from '../lib/lyrics';
 import { useMediaSession } from '../lib/media';
 import { savedAudio } from '../lib/offline';
 import { readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong } from '../lib/prefs';
@@ -46,7 +46,7 @@ export interface PlayerProps {
 }
 
 export function Player(props: PlayerProps) {
-  const { song, autoplay } = props;
+  const { song, autoplay, updatedAt } = props;
   const [engine, setEngine] = useState<Engine | null>(null);
   useEffect(() => {
     const e = new Engine(audioContext(), audioDeck());
@@ -66,13 +66,13 @@ export function Player(props: PlayerProps) {
     const local = (url: string) => { urls.push(url); if (!gone) e.setOriginal(url); };
     if (USE_MOCK) void import('../mock/mock').then((m) => local(URL.createObjectURL(m.mockMix(e.ctx, song))));
     else if (saved.get()[song.slug]) void savedAudio(song, readSong(song.slug).version ?? saved.get()[song.slug]).then((url) => {
-      if (url) local(url); else if (!gone && song.paths.mp3) e.setOriginal(mediaUrl(song.paths.mp3));
+      if (url) local(url); else if (!gone && song.paths.mp3) e.setOriginal(freshUrl(song.paths.mp3, updatedAt));
     });
-    else if (song.paths.mp3) e.setOriginal(mediaUrl(song.paths.mp3));
+    else if (song.paths.mp3) e.setOriginal(freshUrl(song.paths.mp3, updatedAt));
     if (autoplay.current) e.play();
     setEngine(e);
     return () => { gone = true; e.dispose(); urls.forEach((u) => URL.revokeObjectURL(u)); };
-  }, [song, autoplay]);
+  }, [song, autoplay]); // updatedAt is pinned together with the song
   return engine ? <PlayerView engine={engine} {...props} /> : null;
 }
 
@@ -92,7 +92,12 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   const timeRef = useRef<HTMLSpanElement>(null);
   const duration = engine.duration || song.durationMs / 1000;
   const looping = !!engine.loop;
-  const lines = useMemo(() => groupLines(data.lyrics), [data.lyrics]);
+  const [mode, setMode] = useState<LyricMode>(() => { const m = readPref<LyricMode>('mode', 'pure'); return m in LYRIC_MODES ? m : 'pure'; });
+  const cues = cuesFor(mode, data, song.paths, dataErrors);
+  const lines = useMemo(() => groupLines(cues), [cues]);
+  // lyric cards are always made from the clean words
+  const cardLines = useMemo(() => groupLines(cuesFor('pure', data, song.paths, dataErrors)), [data, song.paths, dataErrors]);
+  const pickMode = (next: LyricMode) => { writePref('mode', next); setMode(next); setLineMark(null); };
   const liked = useFavourites().has(song.slug);
   const help = useRef<HTMLDialogElement>(null);
   const queue = useQueue();
@@ -249,10 +254,10 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   const toggleLiving = () => { writePref('living', !living); setLiving(!living); setTab('lyrics'); };
   const resizeText = () => { const next = (textSize + 1) % TEXT_SIZES.length; setTextSize(next); writePref('text', next); };
   const more = () => openMenu(song.slug, [
-    { label: living ? 'Show lyrics' : 'Living artwork', icon: 'sparkle', run: toggleLiving },
+    { label: living ? 'Turn off living artwork' : 'Living artwork', icon: 'live', run: toggleLiving },
     { label: full ? 'Leave full screen' : 'Full screen', icon: full ? 'shrink' : 'expand', run: () => { setFull(!full); setTab('lyrics'); } },
     { label: `Lyrics text size (${textSize + 1} of ${TEXT_SIZES.length})`, icon: 'mic', run: resizeText },
-    ...(lines.length ? [{ label: 'Lyric card', icon: 'files' as IconName, run: () => setPanel('card') }] : []),
+    ...(cardLines.length ? [{ label: 'Lyric card', icon: 'files' as IconName, run: () => setPanel('card') }] : []),
     ...(touch() ? [] : [{ label: 'Keyboard shortcuts', icon: 'mixer' as IconName, run: () => help.current?.showModal() }]),
   ], () => engine.position());
 
@@ -366,7 +371,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
           <div className="who"><h1 className={song.title.length > 22 ? 'long' : ''} title={song.title}>{song.title}</h1><small>{song.artist}</small></div>
           <div className="np-actions">
             {iconButton('Favourite', liked ? 'heartFull' : 'heart', () => toggleFavourite(song.slug), liked)}
-            {iconButton('Living artwork', 'sparkle', toggleLiving, living)}
+            {iconButton('Living artwork', 'live', toggleLiving, living)}
             {iconButton('Full screen', full ? 'shrink' : 'expand', () => { setFull(!full); setTab('lyrics'); }, full, 'wide')}
             {iconButton('More', 'more', more)}
           </div>
@@ -374,7 +379,12 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
 
         <section className={`stage ${living ? 'is-living' : ''}`} aria-label="Lyrics">
           {living && <LivingArt engine={engine} art={art} peaks={data.peaks?.peaks ?? null} />}
-          <Lyrics engine={engine} cues={data.lyrics} size={textSize}>
+          <div className="modes" role="group" aria-label="Lyrics mode">
+            {(Object.keys(LYRIC_MODES) as LyricMode[]).map((m) => (
+              <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => pickMode(m)}>{LYRIC_MODES[m]}</button>
+            ))}
+          </div>
+          <Lyrics key={mode} engine={engine} cues={cues} practice={mode === 'practice'} size={textSize}>
             {resume != null && (
               <span className="chip">
                 <button onClick={() => { unlockAudio(); engine.seek(resume); engine.play(); setResume(null); }}>Resume from {fmt(resume)}</button>
@@ -385,7 +395,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
         </section>
 
         <aside className="aside">
-          {hasVideo && <Video engine={engine} path={song.paths.video!} onToggle={toggle} />}
+          {hasVideo && <Video engine={engine} path={song.paths.video!} version={updatedAt} onToggle={toggle} />}
           <div className="side-tabs">{tabs.filter(([id]) => id !== 'lyrics' && id !== 'video').map((t) => tabButton(t, pane === t[0]))}</div>
           <div className="pane pane-mixer"><Mixer engine={engine} stems={song.stems} /></div>
           <div className="pane pane-practice">
@@ -397,8 +407,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
                 <button className={`btn ${looping ? 'on' : ''}`} aria-pressed={looping} disabled={mark.a == null || mark.b == null} onClick={toggleLoop}>Loop A–B</button>
                 <button className="btn" disabled={mark.a == null && mark.b == null} onClick={() => applyMarks(null, null)}>Clear</button>
               </div>
-              <p className="muted hint">Drag the A and B handles on the waveform, or shift-drag to select a range.</p>
-            </section>
+                          </section>
             {lines.length > 0 && (
               <section aria-label="Lyric lines">
                 <h2>Line by line</h2>
@@ -422,7 +431,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
               </div>
             </section>
           </div>
-          <div className="pane pane-files"><Downloads song={song} /></div>
+          <div className="pane pane-files"><Downloads song={song} version={updatedAt} /></div>
         </aside>
 
         <footer className="bar">
@@ -479,7 +488,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
         <nav className="tabs" aria-label="Views">{tabs.map((t) => tabButton(t, tab === t[0]))}</nav>
       </div>
       {panel === 'queue' && <QueuePanel songs={songs} current={song} onPlay={(slug) => { setPanel(null); go(slug, true); }} onClose={() => setPanel(null)} />}
-      {panel === 'card' && <LyricCard song={song} index={index} lines={lines} start={lineNow()} onClose={() => setPanel(null)} />}
+      {panel === 'card' && <LyricCard song={song} index={index} lines={cardLines} start={activeLine(cardLines, engine.position() * 1000 + 1)} onClose={() => setPanel(null)} />}
     </>
   );
 }

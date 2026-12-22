@@ -48,7 +48,6 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
           );
         })}
       </ul>
-      <p className="muted small">Playlists are kept on this device. Add songs with the ⋯ button on any song.</p>
     </main>
   );
 }

@@ -13,7 +13,7 @@ The site reads `catalog.json` from the dataset **at runtime** (`cache: 'no-store
 Upload songs and update `catalog.json`; no commit or redeploy is needed.
 
 - A page load or returning to the tab re-reads the catalog; an empty vault is re-checked every 30 s.
-- **Bump `updatedAt` on every change.** It is the cache key for stems in IndexedDB
+- **Bump `updatedAt` on every change**, including a replaced video or MP3 (it is part of their address). It is also the cache key for stems in IndexedDB
   (`<slug>:<updatedAt>:<stem>`), so a bump also means stems are downloaded again on the next visit.
 - Upload the media first and `catalog.json` last, so listed songs are always complete.
 
@@ -41,9 +41,12 @@ next deploy (their pages work immediately).
 
 ## Listening and practice
 
+- **Three lyric modes** (remembered): **Pure** clean words (`paths.lyricsPure`), **Practice** with hold length and start time on
+  sustained words (`paths.lyricsPractice`), **Edit (Stretched)** (`paths.lyrics`). Songs without the newer files show `paths.lyrics`.
+  Search and lyric cards use the clean words. Downloads offer the Pure and the Stretched SRT.
 - **Words:** tap any word to jump to it; the word being sung fills up in time. Scrolling away shows a **Sync** button.
 - **Line by line:** previous / next line, repeat one line, A–B loop, sections. A countdown during instrumental breaks.
-- **Living artwork** moves with the stems. **Lyric cards** turn a line into a shareable image. Full screen, four text sizes.
+- The song's artwork sits behind the words; **Living artwork** makes it move with the stems. **Lyric cards** turn a line into a shareable image. Full screen, four text sizes.
 - **Queue, shuffle, repeat, playlists, favourites.** Mix, speed and place are remembered per song.
 - **Instant play:** while the mix is untouched the finished MP3 plays, so a song starts before its stems have arrived.
 - **Locked screen:** phones silence Web Audio in the background, so playback moves to an `<audio>` element

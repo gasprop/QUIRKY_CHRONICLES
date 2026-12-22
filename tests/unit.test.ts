@@ -1,3 +1,4 @@
+import { cuesFor, stamp } from '../src/lib/lyrics';
 import { activeLine, gapCountdown, lineLoop } from '../src/lib/lyrics';
 import { describe, expect, it } from 'vitest';
 import { positionAt, stemGain } from '../src/audio/math';
@@ -68,5 +69,24 @@ describe('lyric helpers', () => {
     expect(gapCountdown(cues, 1450)).toBeNull();
     expect(gapCountdown(cues, 4500)).toBe(6);
     expect(gapCountdown(cues, 10100)).toBeNull();
+  });
+});
+
+describe('lyric modes', () => {
+  const cue = (text: string) => ({ i: 1, startMs: 0, endMs: 1, text });
+  const paths = { lyricsPure: 'songs/x/data/lyrics_pure.json', lyricsPractice: 'songs/x/data/lyrics_practice.json' };
+  const lyrics = [cue('pilaaa')], pure = [cue('pila')];
+  it('picks the file for the mode', () => {
+    expect(cuesFor('edit', { lyrics, pure }, paths, [])).toBe(lyrics);
+    expect(cuesFor('pure', { lyrics, pure }, paths, [])).toBe(pure);
+  });
+  it('waits for a file that is on the way, falls back when there is none or it failed', () => {
+    expect(cuesFor('pure', { lyrics }, paths, [])).toEqual([]);
+    expect(cuesFor('pure', { lyrics }, {}, [])).toBe(lyrics);
+    expect(cuesFor('practice', { lyrics }, paths, ['lyrics_practice.json'])).toBe(lyrics);
+  });
+  it('formats timestamps like the practice files', () => {
+    expect(stamp(48680)).toBe('00:48.68');
+    expect(stamp(119999)).toBe('02:00.00');
   });
 });

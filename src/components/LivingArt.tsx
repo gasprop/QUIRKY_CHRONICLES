@@ -87,7 +87,7 @@ export function LivingArt({ engine, art, peaks }: { engine: Engine; art: Art; pe
         if (i) g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); else g.moveTo(cx + r, cy);
       }
       g.closePath();
-      g.globalAlpha = Math.min(1, 0.55 + st.vocals * 3);
+      g.globalAlpha = Math.min(0.8, 0.4 + st.vocals * 3);
       g.lineJoin = 'round';
       g.strokeStyle = '#1008';
       g.lineWidth = 16;

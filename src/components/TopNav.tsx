@@ -6,7 +6,7 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
     { label: 'Home', icon: 'home', path: '/', on: route.page === 'home' },
     { label: 'Library', icon: 'library', path: '/library', on: route.page === 'library' },
     { label: 'Playlists', icon: 'playlist', path: '/playlists', on: route.page === 'playlists' || route.page === 'playlist' },
-    { label: 'Art', icon: 'sparkle', path: '/art', on: route.page === 'art' },
+    { label: 'Art', icon: 'art', path: '/art', on: route.page === 'art' },
     ...(nowSlug ? [{ label: 'Listening', icon: 'listen' as const, path: songPath(nowSlug), on: route.page === 'song' }] : []),
   ];
   return (

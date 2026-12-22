@@ -136,7 +136,7 @@ export function App() {
   } else if (route.page === 'playlist') {
     page = listed(<PlaylistPage id={route.id} songs={songs} onPlay={open} navigate={navigate} />);
   } else if (route.page === 'art') {
-    page = listed(<ArtPage songs={songs} onOpen={open} />);
+    page = listed(<ArtPage songs={songs} />);
   } else if (route.page === 'song') {
     // while the catalog loads show the player's outline, never the home page
     page = gate ? <main className="page">{gate}</main>
