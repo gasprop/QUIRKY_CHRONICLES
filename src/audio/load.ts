@@ -27,6 +27,12 @@ export async function loadStems(
   ctx: BaseAudioContext, song: Song, updatedAt: string, signal: AbortSignal, onProgress: (frac: number) => void,
 ): Promise<LoadResult> {
   if (import.meta.env.VITE_USE_MOCK === '1') {
+    const slow = (window as { __stemMs?: number }).__stemMs ?? 0;
+    for (let i = 0; slow && i < 100 && !signal.aborted; i++) {
+      onProgress(i / 100);
+      await new Promise((done) => setTimeout(done, slow / 100));
+    }
+    signal.throwIfAborted();
     return { buffers: (await import('../mock/mock')).mockBuffers(ctx, song), fromCache: 0 };
   }
   updatedAt = versionFor(song.slug, updatedAt);

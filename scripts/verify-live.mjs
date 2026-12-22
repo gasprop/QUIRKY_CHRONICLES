@@ -183,7 +183,9 @@ for (const song of songs) {
   const json = async (path) => (path ? (await fetch(BASE + path)).json() : null);
   const [long, pure, practice] = await Promise.all([song.paths.lyrics, song.paths.lyricsPure, song.paths.lyricsPractice].map(json));
   await tab.goto(`${APP}/song/${encodeURIComponent(song.slug)}`);
+  const loader = song.hasVideo && (await tab.locator('.stem-loader').waitFor({ state: 'attached', timeout: 20000 }).then(() => true, () => false));
   await tab.getByText(/Stems ready|device cache/).waitFor({ state: 'attached', timeout: 120000 });
+  if (song.hasVideo) check(`${song.slug}: stem loader covers the video, then leaves`, loader && (await tab.locator('.stem-loader').count()) === 0);
   const clock = async () => {
     const [m, s] = (await tab.locator('.time > span').first().textContent()).split(':');
     return Number(m) * 60 + Number(s);
