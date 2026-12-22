@@ -94,10 +94,10 @@ h2 { font-size: .8rem; color: var(--ink); text-transform: uppercase; letter-spac
 }
 
 /* left alone for a while during a song, the player keeps only play, next and the line */
-.bar .bar-song, .bar .tools, .bar .time, .bar .controls > button, .mini .who, .mini .cover, .mini .seek-time { transition: opacity .6s; }
+.bar .bar-song, .bar .tools, .bar .time, .bar .controls > button, .mini .who, .mini .cover, .mini .seek-time, .mini .mini-close { transition: opacity .6s; }
 .bar[data-idle] .bar-song, .bar[data-idle] .tools, .bar[data-idle] .time,
 .bar[data-idle] .controls > button:not(.play):not([aria-label="Next song"]),
-.mini[data-idle] .who, .mini[data-idle] .cover, .mini[data-idle] .seek-time { opacity: 0; pointer-events: none; }
+.mini[data-idle] .who, .mini[data-idle] .cover, .mini[data-idle] .seek-time, .mini[data-idle] .mini-close { opacity: 0; pointer-events: none; }
 .bar[data-idle] :focus-visible, .bar[data-idle] .tools:focus-within, .mini[data-idle] :focus-visible * { opacity: 1; }
 /* dragging along a timeline must not select text or start the browser's drag-and-drop */
 .bar, .mini, .tabs, .nav { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -193,6 +193,7 @@ progress { accent-color: var(--red); width: 110px; }
 .mini-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; cursor: pointer; }
 .mini .cover { width: 46px; height: 46px; }
 .mini-row { display: flex; align-items: center; gap: 8px; }
+.mini .mini-close { opacity: .7; width: 34px; min-width: 34px; margin-left: -4px; }
 /* timelines: read the moment before going there */
 .seek { display: flex; align-items: center; gap: 10px; padding: 0 2px; }
 .seek-time { min-width: 2.6em; text-align: center; font-size: .7rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }

@@ -28,6 +28,7 @@ const PATHS = {
   shrink: <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />,
   playlist: <path d="M4 6h11M4 11h11M4 16h6M19 8v9M19 8l2 1.5M19 17a2.3 2.3 0 11-4.6 0 2.3 2.3 0 014.6 0z" />,
   line: <path d="M4 8h16M4 13h7M16 14l3 3-3 3M19 17h-4a2 2 0 010-4" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
   expand: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
 };
 

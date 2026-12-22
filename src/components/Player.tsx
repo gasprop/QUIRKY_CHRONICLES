@@ -11,7 +11,7 @@ import { activeLine, cuesFor, groupLines, lineLoop, LYRIC_MODES, type LyricMode 
 import { useMediaSession } from '../lib/media';
 import { nowPlaying } from '../lib/nowPlaying';
 import { savedAudio } from '../lib/offline';
-import { autoNext, readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong } from '../lib/prefs';
+import { autoNext, readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong, session } from '../lib/prefs';
 import { cycleRepeat, getQueue, nextSlug, prevSlug, toggleShuffle, useQueue } from '../lib/queue';
 import { songPath } from '../lib/router';
 import type { Song } from '../lib/types';
@@ -46,6 +46,7 @@ export interface PlayerProps {
   onJumped: () => void;
   onSelect: (slug: string, play: boolean) => void;
   onBack: () => void;
+  onClose: () => void;
   onExpand: () => void;
 }
 
@@ -63,7 +64,9 @@ export function Player(props: PlayerProps) {
     if (RATES.includes(kept.rate ?? 0)) e.rate = kept.rate!;
     // a shared link can point at a moment: /song/name?t=83
     const at = Number(new URLSearchParams(location.search).get('t'));
+    const left = session.get();
     if (at > 0 && location.pathname === songPath(song.slug)) e.seek(at);
+    else if (!autoplay.current && left?.slug === song.slug) e.seek(left.pos); // carry on where the reload interrupted
     // the finished MP3 starts at once, while the stems are still on their way
     let gone = false;
     const urls: string[] = [];
@@ -83,7 +86,7 @@ export function Player(props: PlayerProps) {
 type Tab = 'lyrics' | 'video' | 'mixer' | 'practice' | 'files';
 let lastTab: Tab = 'lyrics'; // the open tab stays put when the song changes
 
-function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped, onSelect, onBack, onExpand }: PlayerProps & { engine: Engine }) {
+function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped, onSelect, onBack, onExpand, onClose }: PlayerProps & { engine: Engine }) {
   const [tab, setTab] = useState<Tab>(() => (lastTab === 'video' && !(song.hasVideo && song.paths.video) ? 'lyrics' : lastTab));
   useEffect(() => { lastTab = tab; }, [tab]);
   const [find, setFind] = useState('');
@@ -129,6 +132,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
     const keepMix = () => writeSong(song.slug, { volume: engine.volume, mute: [...engine.mute], solo: [...engine.solo], rate: engine.rate });
     const keepPlace = () => {
       const pos = engine.position();
+      if (session.get()?.slug === song.slug) session.set({ slug: song.slug, pos });
       if (pos > 10) writeSong(song.slug, { pos: pos < engine.duration - 10 ? Math.floor(pos) : 0 });
     };
     const off = engine.subscribe(() => { keepMix(); keepPlace(); });
@@ -368,6 +372,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
           </button>
           {playButton}
           <button className="icon" onClick={skip} aria-label="Next song"><Icon name="next" /></button>
+          <button className="icon mini-close" onClick={onClose} aria-label="Close player" title="Close player"><Icon name="close" size={18} /></button>
           </div>
           <SeekBar engine={engine} duration={duration} />
         </div>

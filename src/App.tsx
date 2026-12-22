@@ -5,6 +5,7 @@ import { TopNav } from './components/TopNav';
 import { unlockAudio } from './audio/context';
 import { USE_MOCK } from './config';
 import { fetchCatalog } from './lib/catalog';
+import { session } from './lib/prefs';
 import { arrived, setContext } from './lib/queue';
 import { songPath, useRoute } from './lib/router';
 import { toastText } from './lib/ui';
@@ -24,7 +25,7 @@ export function App() {
   const [state, setState] = useState<State>({ status: 'loading' });
   const { route, navigate, back } = useRoute();
   const slug = route.page === 'song' ? route.slug : null;
-  const [lastSlug, setLastSlug] = useState(slug); // keeps playing while you browse other pages
+  const [lastSlug, setLastSlug] = useState(() => slug ?? session.get()?.slug ?? null); // keeps playing while you browse other pages, and comes back after a reload
   if (slug && slug !== lastSlug) setLastSlug(slug);
   const autoplay = useRef(false);
   const [jump, setJump] = useState<{ slug: string; at: number } | null>(null);
@@ -76,7 +77,18 @@ export function App() {
   const playing = now ? pinned.current : null;
 
   const playingSlug = playing?.song.slug;
-  useEffect(() => { if (playingSlug) arrived(playingSlug); }, [playingSlug]);
+  useEffect(() => {
+    if (!playingSlug) return;
+    arrived(playingSlug);
+    if (session.get()?.slug !== playingSlug) session.set({ slug: playingSlug, pos: 0 });
+  }, [playingSlug]);
+
+  /** Put the player away. */
+  const close = () => {
+    session.set(null);
+    setLastSlug(null);
+    if (navigator.mediaSession) navigator.mediaSession.metadata = null;
+  };
 
   const PAGES: Partial<Record<typeof route.page, string>> = { library: 'Library', playlists: 'Playlists', playlist: 'Playlist', art: 'Artwork' };
   const title = onSong ? `${now.title} — ${now.artist}` : PAGES[route.page] ?? null;
@@ -155,7 +167,7 @@ export function App() {
         <Player
           key={playing.key} song={playing.song} songs={songs} updatedAt={playing.updatedAt}
           minimized={!onSong} autoplay={autoplay} jump={jump} onJumped={onJumped}
-          onSelect={select} onBack={back} onExpand={() => navigate(songPath(playing.song.slug))}
+          onSelect={select} onClose={close} onBack={back} onExpand={() => navigate(songPath(playing.song.slug))}
         />
       )}
       {page}
