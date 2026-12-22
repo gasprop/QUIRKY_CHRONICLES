@@ -1,0 +1,27 @@
+export interface SongPaths {
+  stems: Record<string, string>;
+  video: string | null;
+  mp3?: string | null;
+  wav?: string | null;
+  srt?: string | null;
+  lyrics?: string | null;
+  peaks?: string | null;
+  checkpoints?: string | null;
+}
+export interface Song {
+  slug: string;
+  title: string;
+  artist: string;
+  durationMs: number;
+  hasVideo: boolean;
+  stems: string[];
+  paths: SongPaths;
+}
+export interface Catalog {
+  version: number;
+  updatedAt: string;
+  songs: Song[];
+}
+export interface LyricCue { i: number; startMs: number; endMs: number; text: string }
+export interface Peaks { bars: number; durationMs: number; peaks: number[] }
+export interface Checkpoint { label: string; timeMs: number }

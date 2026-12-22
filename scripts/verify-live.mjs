@@ -1,0 +1,96 @@
+// Live checks: Hugging Face CORS / Range, then the deployed site in real Chrome (which decodes AAC + H.264).
+//   APP_URL=https://<site> node scripts/verify-live.mjs
+import { chromium } from 'playwright-core';
+
+const BASE = 'https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault/resolve/main/';
+const APP = process.env.APP_URL;
+if (!APP) throw new Error('Set APP_URL');
+const origin = new URL(APP).origin;
+let failed = 0;
+const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`); };
+const note = (m) => console.log(`NOTE  ${m}`);
+
+async function ranged(path) {
+  const res = await fetch(BASE + path, { headers: { Origin: origin, Range: 'bytes=0-99' } });
+  const bytes = (await res.arrayBuffer()).byteLength;
+  const acao = res.headers.get('access-control-allow-origin');
+  check(`Range 206 + CORS: ${path}`, res.status === 206 && (acao === '*' || acao === origin), `status=${res.status} bytes=${bytes} acao=${acao}`);
+}
+
+const catRes = await fetch(`${BASE}catalog.json?t=${Date.now()}`, { headers: { Origin: origin } });
+let songs = [];
+if (catRes.status === 404) {
+  note('catalog.json is not uploaded yet; checking Range/CORS on .gitattributes and the empty state only');
+  await ranged('.gitattributes');
+} else {
+  const acao = catRes.headers.get('access-control-allow-origin');
+  check('catalog.json 200 + CORS', catRes.ok && (acao === '*' || acao === origin), `status=${catRes.status} acao=${acao}`);
+  songs = (await catRes.json()).songs ?? [];
+  note(`${songs.length} song(s) in catalog`);
+  for (const s of songs) {
+    for (const stem of s.stems) await ranged(s.paths.stems[stem]);
+    if (s.hasVideo && s.paths.video) await ranged(s.paths.video);
+    for (const key of ['mp3', 'wav', 'srt', 'lyrics', 'peaks', 'checkpoints']) {
+      if (!s.paths[key]) continue;
+      const r = await fetch(BASE + s.paths[key], { method: 'HEAD', headers: { Origin: origin } });
+      check(`exists: ${s.paths[key]}`, r.ok, `status=${r.status}`);
+    }
+  }
+}
+
+const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage();
+const errors = [];
+page.on('console', (m) => {
+  if (m.type() !== 'error') return;
+  // Chrome itself logs the 404 while the dataset has no catalog.json
+  if (!songs.length && m.location().url.includes('catalog.json')) return;
+  errors.push(`${m.text()} ${m.location().url}`);
+});
+page.on('pageerror', (e) => errors.push(e.message));
+const res = await page.goto(APP, { waitUntil: 'networkidle' });
+check('site responds publicly', res.ok() && (await page.title()).includes('Stem Vault'), `status=${res.status()}`);
+check('no mock data in production', (await page.getByText('MOCK DATA').count()) === 0);
+
+if (!songs.length) {
+  await page.getByText('No songs yet').waitFor({ timeout: 20000 });
+  check('empty-vault state renders', true);
+} else {
+  const seconds = async () => {
+    const [m, s] = (await page.locator('.time > span').first().textContent()).split(':');
+    return Number(m) * 60 + Number(s);
+  };
+  for (const song of songs.slice(0, 3)) {
+    await page.goto(`${APP}/?song=${encodeURIComponent(song.slug)}`);
+    await page.getByText(/Stems ready|device cache/).waitFor({ timeout: 120000 });
+    check(`${song.slug}: stems decode`, true);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForTimeout(3000);
+    const t = await seconds();
+    check(`${song.slug}: plays`, t > 2 && t < 4.5, `t=${t}`);
+    if (song.hasVideo) {
+      const drift = await page.evaluate(() => {
+        const v = document.querySelector('video');
+        const [m, s] = document.querySelector('.time > span').textContent.split(':');
+        return v ? Math.abs(v.currentTime - (Number(m) * 60 + Number(s))) : null;
+      });
+      check(`${song.slug}: video follows`, drift !== null && drift < 0.5, `offset=${drift}`);
+    }
+    const loops = page.getByRole('button', { name: /^Loop / }).filter({ hasText: '⟲' });
+    if (await loops.count()) {
+      await loops.first().click();
+      check(`${song.slug}: checkpoint loop arms`, (await page.getByRole('button', { name: 'Loop A–B' }).getAttribute('aria-pressed')) === 'true');
+    }
+    const href = await page.getByRole('link', { name: /Full MP3/ }).getAttribute('href').catch(() => null);
+    if (href) {
+      const d = await fetch(href, { method: 'HEAD', redirect: 'follow' });
+      check(`${song.slug}: MP3 downloads as attachment`, /attachment/i.test(d.headers.get('content-disposition') ?? ''), `status=${d.status}`);
+    }
+    await page.reload();
+    await page.getByText('Loaded from your device cache').waitFor({ timeout: 60000 });
+    check(`${song.slug}: repeat visit uses IndexedDB`, true);
+  }
+}
+check('no console errors', errors.length === 0, errors.join(' | '));
+await browser.close();
+process.exit(failed ? 1 : 0);
