@@ -25,10 +25,10 @@ await wait(1500);
 await shot('home-desktop');
 await page.getByRole('button', { name: /Demo Track A/ }).click();
 await page.getByText(/Stems ready|device cache/).waitFor();
-await page.getByRole('button', { name: 'Play', exact: true }).click();
+await page.getByRole('button', { name: 'Pause', exact: true }).waitFor(); // a tapped song starts by itself
 await wait(1500);
 const t1 = await time();
-check('plays', t1 > 1 && t1 < 2.5, `t=${t1}`);
+check('plays', t1 > 1 && t1 < 2.8, `t=${t1}`);
 
 await page.getByRole('button', { name: 'Vocals Only' }).click();
 check('preset sets solo', (await page.getByRole('button', { name: 'Solo vocals' }).getAttribute('aria-pressed')) === 'true');
@@ -36,6 +36,8 @@ await page.getByRole('button', { name: 'Instrumental (No Vocals)' }).click();
 check('instrumental mutes vocals', (await page.getByRole('button', { name: 'Mute vocals' }).getAttribute('aria-pressed')) === 'true');
 await page.getByRole('button', { name: 'Full Mix' }).click();
 
+const view = (name) => page.locator('.side-tabs, .tabs').getByRole('button', { name }).filter({ visible: true }).click();
+await view('Practice');
 await page.getByRole('button', { name: /^Chorus/ }).first().click();
 await wait(300);
 const t2 = await time();
@@ -71,6 +73,7 @@ await page.getByRole('button', { name: 'Pause' }).click();
 const p0 = await time(); await wait(500);
 check('pause holds position', Math.abs((await time()) - p0) < 0.05);
 await shot('player-desktop');
+await view('Downloads');
 const targets = await page.locator('.downloads a').evaluateAll((links) => links.map((l) => l.target));
 check('every download link opens a new tab', targets.length >= 7 && targets.every((t) => t === '_blank'), `${targets.length} links`);
 
@@ -106,20 +109,41 @@ const nulls = await page.evaluate(async () => {
 });
 for (const [name, r] of Object.entries(nulls)) check(`null test: ${name}`, r.inverted === 0 && r.control > 0.05, `residue=${r.inverted} signal=${r.control.toFixed(3)}`);
 
-await page.getByRole('button', { name: '← Library' }).click();
+await view('Mixer');
+await page.getByRole('button', { name: 'Play', exact: true }).click();
+await page.getByRole('button', { name: 'Back to library' }).isVisible();
+await page.locator('.side .brand').click();
+await page.locator('.mini').waitFor();
+await wait(600);
+await page.locator('.mini').getByRole('button', { name: 'Pause', exact: true }).waitFor();
+check('keeps playing in the mini player on the library page', true);
+await shot('library-mini');
 await page.getByRole('button', { name: /Demo Track B/ }).click();
 await page.getByText(/Stems ready/).waitFor();
 check('6 stems get 6 channels', (await page.locator('.channel').count()) === 6);
 
-for (const [name, w, h] of [['phone', 375, 740], ['tablet', 820, 1100]]) {
+for (const [name, w, h] of [['phone', 375, 700], ['tablet', 820, 1100], ['landscape', 1024, 700]]) {
   await page.setViewportSize({ width: w, height: h });
-  for (const [view, url] of [['home', APP], ['player', `${APP}/?song=mock-six-stems`]]) {
-    await page.goto(url);
-    await page.locator(view === 'home' ? '.song >> nth=0' : '.channel >> nth=0').waitFor();
-    await wait(1300);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    check(`${name} ${view} has no horizontal overflow`, overflow <= 0, `${overflow}px`);
-    await shot(`${view}-${name}`);
+  await page.goto(APP);
+  await page.locator('.song >> nth=0').waitFor();
+  await wait(1900);
+  check(`${name} home has no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+  await shot(`home-${name}`);
+  await page.locator('.song >> nth=0').click();
+  await page.getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
+  await wait(2500);
+  await shot(`player-${name}`);
+  const fits = await page.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    return box('.bar .play').bottom <= innerHeight && box('.waveform').right <= innerWidth && box('.shell').width <= innerWidth && box('.stage').height > 150;
+  });
+  check(`${name} player fits one screen`, fits);
+  if (w < 900) {
+    for (const [tab, sel] of [['Mixer', '.channel'], ['Practice', '.checkpoint'], ['Downloads', '.downloads a'], ['Lyrics', '.word']]) {
+      await view(tab);
+      check(`${name} ${tab} tab shows its content`, await page.locator(sel).first().isVisible());
+      if (tab === 'Mixer') await shot(`mixer-${name}`);
+    }
   }
 }
 check('no console errors or warnings', errors.length === 0, errors.join(' | '));

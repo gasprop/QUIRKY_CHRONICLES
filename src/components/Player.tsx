@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
 import { audioContext, unlockAudio } from '../audio/context';
 import { Engine } from '../audio/engine';
 import { loadStems } from '../audio/load';
 import { loadSongData, type SongData } from '../lib/catalog';
+import { songArt } from '../lib/art';
 import { fmt } from '../lib/format';
 import type { Song } from '../lib/types';
 import { Downloads } from './Downloads';
+import { Icon } from './Icon';
 import { useEngine, useFrame } from './hooks';
 import { Lyrics } from './Lyrics';
 import { Mixer } from './Mixer';
@@ -14,18 +16,35 @@ import { Waveform } from './Waveform';
 
 const RATES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 
-export function Player({ song, updatedAt }: { song: Song; updatedAt: string }) {
+export interface PlayerProps {
+  song: Song;
+  songs: Song[];
+  updatedAt: string;
+  minimized: boolean;
+  /** true when the listener picked this song by tapping it, so it should start by itself */
+  autoplay: MutableRefObject<boolean>;
+  onSelect: (slug: string, play: boolean) => void;
+  onHome: () => void;
+  onExpand: () => void;
+}
+
+export function Player(props: PlayerProps) {
+  const { song, autoplay } = props;
   const [engine, setEngine] = useState<Engine | null>(null);
   useEffect(() => {
     const e = new Engine(audioContext());
     e.duration = song.durationMs / 1000;
+    if (autoplay.current) e.play(); // begins as soon as the stems are decoded
     setEngine(e);
     return () => e.dispose();
-  }, [song]);
-  return engine ? <PlayerView key={song.slug} engine={engine} song={song} updatedAt={updatedAt} /> : null;
+  }, [song, autoplay]);
+  return engine ? <PlayerView engine={engine} {...props} /> : null;
 }
 
-function PlayerView({ engine, song, updatedAt }: { engine: Engine; song: Song; updatedAt: string }) {
+type Tab = 'lyrics' | 'video' | 'mixer' | 'practice' | 'files';
+
+function PlayerView({ engine, song, songs, updatedAt, minimized, onSelect, onHome, onExpand }: PlayerProps & { engine: Engine }) {
+  const [tab, setTab] = useState<Tab>('lyrics');
   useEngine(engine);
   const [data, setData] = useState<SongData>({ peaks: null, lyrics: [], checkpoints: [] });
   const [dataErrors, setDataErrors] = useState<string[]>([]);
@@ -87,6 +106,7 @@ function PlayerView({ engine, song, updatedAt }: { engine: Engine; song: Song; u
   keys.current = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target as HTMLElement;
+    if (minimized) return;
     if (t.closest('input, select, textarea, video, a')) return;
     const k = e.key.toLowerCase();
     if (k === ' ' && !t.closest('button')) toggle();
@@ -117,76 +137,144 @@ function PlayerView({ engine, song, updatedAt }: { engine: Engine; song: Song; u
   };
 
   const hasVideo = song.hasVideo && !!song.paths.video;
+  const index = Math.max(0, songs.findIndex((s) => s.slug === song.slug));
+  const art = songArt(song.slug, index);
+  const artStyle = { '--art': art.image, '--deep': art.deep, '--accent': art.accent } as CSSProperties;
+  const skip = (by: number) => onSelect(songs[(index + by + songs.length) % songs.length].slug, engine.playing);
+  const pane = tab === 'practice' || tab === 'files' ? tab : 'mixer';
+  const tabs: [Tab, string, Parameters<typeof Icon>[0]['name']][] = [
+    ['lyrics', 'Lyrics', 'mic'],
+    ...(hasVideo ? [['video', 'Video', 'video'] as [Tab, string, 'video']] : []),
+    ['mixer', 'Mixer', 'mixer'],
+    ['practice', 'Practice', 'loop'],
+    ['files', 'Downloads', 'files'],
+  ];
+  const tabButton = ([id, label, icon]: (typeof tabs)[number], active: boolean) => (
+    <button key={id} className={active ? 'on' : ''} aria-current={active || undefined} onClick={() => setTab(id)}>
+      <Icon name={icon} size={20} />
+      <span>{label}</span>
+    </button>
+  );
+  const playButton = (
+    <button className="play" onClick={toggle} aria-label={engine.playing ? 'Pause' : 'Play'}>
+      <Icon name={engine.playing ? 'pause' : 'play'} />
+    </button>
+  );
 
   return (
-    <main className="player">
-      <div className="title">
-        <h1>{song.title}</h1>
-        <p className="muted">{song.artist}</p>
-      </div>
-
-      <section className="panel transport" aria-label="Transport">
-        <Waveform
-          engine={engine} peaks={data.peaks?.peaks ?? null} duration={duration}
-          checkpoints={data.checkpoints} mark={mark} onMarks={applyMarks}
-        />
-        <div className="row">
-          <button className="play" onClick={toggle} aria-label={engine.playing ? 'Pause' : 'Play'}>
-            {engine.playing ? '❚❚' : '▶'}
+    <>
+      {minimized && (
+        <div className="mini" style={artStyle}>
+          <button className="mini-open" onClick={onExpand} aria-label={`Open ${song.title}`}>
+            <span className="cover" />
+            <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
           </button>
-          <span className="time"><span ref={timeRef}>0:00.0</span> <span className="muted">/ {fmt(duration)}</span></span>
-          <button className="btn" onClick={() => engine.seek(engine.position() - 5)} aria-label="Back 5 seconds">−5s</button>
-          <button className="btn" onClick={() => engine.seek(engine.position() + 5)} aria-label="Forward 5 seconds">+5s</button>
-          <label className="speed">
-            Speed
-            <select value={engine.rate} onChange={(e) => engine.setRate(Number(e.target.value))}>
-              {RATES.map((r) => <option key={r} value={r}>{r}×</option>)}
-            </select>
-          </label>
-          <span className="muted hint">Speed changes pitch too</span>
+          {playButton}
+          <button className="icon" onClick={() => skip(1)} aria-label="Next song"><Icon name="next" /></button>
         </div>
-        <div className="row loopbar" role="group" aria-label="A-B loop">
-          <button className="btn" onClick={setA}>Set A {mark.a != null && <b>{fmt(mark.a, true)}</b>}</button>
-          <button className="btn" onClick={setB}>Set B {mark.b != null && <b>{fmt(mark.b, true)}</b>}</button>
-          <button className={`btn ${looping ? 'on' : ''}`} aria-pressed={looping} disabled={mark.a == null || mark.b == null} onClick={toggleLoop}>Loop A–B</button>
-          <button className="btn" disabled={mark.a == null && mark.b == null} onClick={() => applyMarks(null, null)}>Clear</button>
-          <span className="muted hint">Shift-drag the waveform to select a range</span>
-        </div>
-        {data.checkpoints.length > 0 && (
-          <div className="checkpoints" aria-label="Sections">
-            {data.checkpoints.map((c, i) => (
-              <span className="checkpoint" key={`${c.label}-${c.timeMs}`}>
-                <button onClick={() => engine.seek(c.timeMs / 1000)}>{c.label} <small>{fmt(c.timeMs / 1000)}</small></button>
-                <button title={`Loop ${c.label}`} aria-label={`Loop ${c.label}`} onClick={() => sectionLoop(i)}>⟲</button>
-              </span>
+      )}
+      <div className="shell" data-tab={tab} data-pane={pane} hidden={minimized} style={artStyle}>
+        <nav className="side" aria-label="Songs">
+          <button className="brand" onClick={onHome}>
+            <img src="/favicon.svg" alt="" width="30" height="30" />
+            <span>Stem Vault<small>Quirky Chronicles</small></span>
+          </button>
+          <ul>
+            {songs.map((s, i) => (
+              <li key={s.slug}>
+                <button className={s.slug === song.slug ? 'on' : ''} onClick={() => { if (s.slug !== song.slug) onSelect(s.slug, true); }}>
+                  <span className="cover" style={{ '--art': songArt(s.slug, i).image } as CSSProperties} />
+                  <span className="who"><strong>{s.title}</strong><small>{s.artist}</small></span>
+                </button>
+              </li>
             ))}
-          </div>
-        )}
-        <div className="status" role="status">
-          {load.error ? (
-            <>Couldn’t load the audio ({load.error}). <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Retry</button></>
-          ) : !engine.ready ? (
-            <>
-              <progress value={load.progress} max={1} /> Loading stems… {Math.round(load.progress * 100)}%
-              {engine.playing && ' — will play when ready'}
-            </>
-          ) : (
-            <span className="muted">{load.fromCache === song.stems.length ? 'Loaded from your device cache' : 'Stems ready'}</span>
-          )}
-          {dataErrors.length > 0 && <span className="muted"> · Not available: {dataErrors.join(', ')}</span>}
-        </div>
-      </section>
+          </ul>
+        </nav>
 
-      <div className={`columns ${hasVideo ? '' : 'no-video'}`}>
-        <div className="col">
-          <Mixer engine={engine} stems={song.stems} />
-          <Downloads song={song} />
-        </div>
-        <div className="col">
-          {hasVideo && <Video engine={engine} path={song.paths.video!} onToggle={toggle} />}
+        <header className="np-top">
+          <button className="icon" onClick={onHome} aria-label="Back to library"><Icon name="down" /></button>
+          <div className="who"><h1>{song.title}</h1><small>{song.artist}</small></div>
+          <span className="cover" />
+        </header>
+
+        <section className="stage" aria-label="Lyrics">
           <Lyrics engine={engine} cues={data.lyrics} />
-        </div>
+        </section>
+
+        <aside className="aside">
+          {hasVideo && <Video engine={engine} path={song.paths.video!} onToggle={toggle} />}
+          <div className="side-tabs">{tabs.filter(([id]) => id !== 'lyrics' && id !== 'video').map((t) => tabButton(t, pane === t[0]))}</div>
+          <div className="pane pane-mixer"><Mixer engine={engine} stems={song.stems} /></div>
+          <div className="pane pane-practice">
+            <section aria-label="A-B loop">
+              <h2>A–B loop</h2>
+              <div className="row loopbar" role="group" aria-label="A-B loop">
+                <button className="btn" onClick={setA}>Set A {mark.a != null && <b>{fmt(mark.a, true)}</b>}</button>
+                <button className="btn" onClick={setB}>Set B {mark.b != null && <b>{fmt(mark.b, true)}</b>}</button>
+                <button className={`btn ${looping ? 'on' : ''}`} aria-pressed={looping} disabled={mark.a == null || mark.b == null} onClick={toggleLoop}>Loop A–B</button>
+                <button className="btn" disabled={mark.a == null && mark.b == null} onClick={() => applyMarks(null, null)}>Clear</button>
+              </div>
+              <p className="muted hint">Drag the A and B handles on the waveform, or shift-drag to select a range.</p>
+            </section>
+            <section aria-label="Sections">
+              <h2>Sections</h2>
+              {!data.checkpoints.length && <p className="muted">No sections marked for this song.</p>}
+              <div className="checkpoints">
+                {data.checkpoints.map((c, i) => (
+                  <span className="checkpoint" key={`${c.label}-${c.timeMs}`}>
+                    <button onClick={() => engine.seek(c.timeMs / 1000)}>{c.label} <small>{fmt(c.timeMs / 1000)}</small></button>
+                    <button title={`Loop ${c.label}`} aria-label={`Loop ${c.label}`} onClick={() => sectionLoop(i)}>⟲</button>
+                  </span>
+                ))}
+              </div>
+            </section>
+          </div>
+          <div className="pane pane-files"><Downloads song={song} /></div>
+        </aside>
+
+        <footer className="bar">
+          <div className="bar-song">
+            <span className="cover" />
+            <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
+          </div>
+          <div className="bar-wave">
+            <Waveform
+              engine={engine} peaks={data.peaks?.peaks ?? null} duration={duration}
+              checkpoints={data.checkpoints} mark={mark} onMarks={applyMarks}
+            />
+            <span className="time"><span ref={timeRef}>0:00.0</span><span>{fmt(duration)}</span></span>
+          </div>
+          <div className="controls">
+            <label className="speed" title="Speed changes pitch too">
+              <span className="sr">Speed (changes pitch too)</span>
+              <select value={engine.rate} onChange={(e) => engine.setRate(Number(e.target.value))}>
+                {RATES.map((r) => <option key={r} value={r}>{r}×</option>)}
+              </select>
+            </label>
+            <button className="icon" onClick={() => skip(-1)} aria-label="Previous song"><Icon name="prev" /></button>
+            <button className="icon" onClick={() => engine.seek(engine.position() - 5)} aria-label="Back 5 seconds"><Icon name="back" /></button>
+            {playButton}
+            <button className="icon" onClick={() => engine.seek(engine.position() + 5)} aria-label="Forward 5 seconds"><Icon name="forward" /></button>
+            <button className="icon" onClick={() => skip(1)} aria-label="Next song"><Icon name="next" /></button>
+            <button className={`icon ${looping ? 'on' : ''}`} aria-label="Loop" aria-pressed={looping}
+              onClick={() => { if (mark.a != null && mark.b != null) toggleLoop(); else setTab('practice'); }}>
+              <Icon name="loop" />
+            </button>
+          </div>
+          <div className="status" role="status">
+            {load.error ? (
+              <>Couldn’t load the audio ({load.error}). <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Retry</button></>
+            ) : !engine.ready ? (
+              <><progress value={load.progress} max={1} /> Loading stems… {Math.round(load.progress * 100)}%</>
+            ) : (
+              <span>{load.fromCache === song.stems.length ? 'Loaded from your device cache' : 'Stems ready'}</span>
+            )}
+            {dataErrors.length > 0 && <span> · Not available: {dataErrors.join(', ')}</span>}
+          </div>
+        </footer>
+
+        <nav className="tabs" aria-label="Views">{tabs.map((t) => tabButton(t, tab === t[0]))}</nav>
       </div>
-    </main>
+    </>
   );
 }

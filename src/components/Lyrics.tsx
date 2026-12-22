@@ -31,12 +31,10 @@ export function Lyrics({ engine, cues }: { engine: Engine; cues: LyricCue[] }) {
   let n = 0;
   const touched = () => { userScrolledAt.current = Date.now(); };
   return (
-    <section className="panel" aria-label="Lyrics">
-      <h2>Lyrics</h2>
-      <div className="lyrics" ref={box} onWheel={touched} onTouchMove={touched}>
-        {!cues.length && <p className="muted">No synced lyrics for this song.</p>}
+    <div className="lyrics" ref={box} onWheel={touched} onTouchMove={touched}>
+        {!cues.length && <p className="none">No synced lyrics for this song.</p>}
         {lines.map((line) => (
-          <p key={line[0].startMs + '-' + line[0].i}>
+          <p key={line[0].startMs + '-' + line[0].i} className={active.index >= n && active.index < n + line.length ? 'live' : ''}>
             {line.map((cue) => {
               const i = n++;
               const current = i === active.index;
@@ -50,7 +48,6 @@ export function Lyrics({ engine, cues }: { engine: Engine; cues: LyricCue[] }) {
             })}
           </p>
         ))}
-      </div>
-    </section>
+    </div>
   );
 }

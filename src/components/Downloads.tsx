@@ -13,7 +13,7 @@ export function Downloads({ song }: { song: Song }) {
     ...song.stems.map((n): [string, string] => [`${titleCase(n)} stem`, song.paths.stems[n]]),
   ];
   return (
-    <section className="panel" aria-label="Downloads">
+    <section aria-label="Downloads">
       <h2>Downloads</h2>
       <div className="downloads">
         {files.filter(([, p]) => p).map(([label, p]) => (

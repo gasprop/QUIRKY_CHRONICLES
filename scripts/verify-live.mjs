@@ -77,11 +77,14 @@ if (!songs.length) {
       });
       check(`${song.slug}: video follows`, drift !== null && drift < 0.5, `offset=${drift}`);
     }
+    const view = (name) => page.locator('.side-tabs').getByRole('button', { name }).click();
+    await view('Practice');
     const loops = page.getByRole('button', { name: /^Loop / }).filter({ hasText: '⟲' });
     if (await loops.count()) {
       await loops.first().click();
       check(`${song.slug}: checkpoint loop arms`, (await page.getByRole('button', { name: 'Loop A–B' }).getAttribute('aria-pressed')) === 'true');
     }
+    await view('Downloads');
     const link = page.locator('.downloads a').first();
     if (await link.count()) {
       const before = page.url();
@@ -90,7 +93,7 @@ if (!songs.length) {
       check(`${song.slug}: download opens a new tab, site stays put`, (await popup) && page.url() === before);
       for (const extra of page.context().pages()) if (extra !== page) await extra.close().catch(() => {});
     }
-    const href = await page.getByRole('link', { name: /Full MP3/ }).getAttribute('href').catch(() => null);
+    const href = await page.getByRole('link', { name: /Full MP3/, includeHidden: true }).getAttribute('href').catch(() => null);
     if (href) {
       const d = await fetch(href, { method: 'HEAD', redirect: 'follow' });
       check(`${song.slug}: MP3 downloads as attachment`, /attachment/i.test(d.headers.get('content-disposition') ?? ''), `status=${d.status}`);
@@ -99,6 +102,23 @@ if (!songs.length) {
     await page.getByText('Loaded from your device cache').waitFor({ timeout: 60000 });
     check(`${song.slug}: repeat visit uses IndexedDB`, true);
   }
+}
+const clip = songs.find((s) => s.hasVideo && s.paths.video);
+if (clip) {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto(`${APP}/?song=${encodeURIComponent(clip.slug)}`);
+  await page.getByText(/Stems ready|device cache/).waitFor({ state: 'attached', timeout: 120000 });
+  await page.locator('.tabs').getByRole('button', { name: 'Video' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.waitForTimeout(4000);
+  const m = await page.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    const v = document.querySelector('video');
+    const [min, sec] = document.querySelector('.time > span').textContent.split(':');
+    return { video: box('video').height, lyrics: box('.stage').height, bottom: box('.tabs').bottom, drift: Math.abs(v.currentTime - (Number(min) * 60 + Number(sec))) };
+  });
+  check(`phone ${clip.slug}: video above lyrics on one screen`, m.video > 100 && m.lyrics > 120 && m.bottom <= 761, JSON.stringify(m));
+  check(`phone ${clip.slug}: video in step`, m.drift < 0.5, `offset=${m.drift.toFixed(2)}`);
 }
 check('no console errors', errors.length === 0, errors.join(' | '));
 await browser.close();

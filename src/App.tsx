@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CHARACTER_IMAGE, USE_MOCK } from './config';
 import { fetchCatalog } from './lib/catalog';
 import type { Catalog } from './lib/types';
-import { fmt, titleCase } from './lib/format';
+import { fmt } from './lib/format';
 import { Player } from './components/Player';
+import { Icon } from './components/Icon';
+import { songArt } from './lib/art';
 
 type State =
   | { status: 'loading' }
@@ -17,6 +19,10 @@ export function App() {
   const [state, setState] = useState<State>({ status: 'loading' });
   const [slug, setSlug] = useState(slugFromUrl);
   const [query, setQuery] = useState('');
+  const [nowSlug, setNowSlug] = useState(slugFromUrl); // last opened song: keeps playing on the library page
+  const [risen, setRisen] = useState(false); // the character only animates once the image is decoded
+  const autoplay = useRef(false);
+  useEffect(() => { if (slug) setNowSlug(slug); }, [slug]);
 
   const refresh = useCallback(async () => {
     try {
@@ -52,34 +58,34 @@ export function App() {
     return () => clearInterval(id);
   }, [empty, refresh]);
 
-  const open = (next: string | null) => {
+  const open = (next: string | null, play = false) => {
+    if (next && next !== nowSlug) autoplay.current = play;
     const url = new URL(location.href);
     if (next) url.searchParams.set('song', next); else url.searchParams.delete('song');
     history.pushState(null, '', url);
     setSlug(next);
+    if (!next) setRisen(false);
     scrollTo(0, 0);
   };
 
   const song = songs.find((s) => s.slug === slug);
+  const now = songs.find((s) => s.slug === (slug ?? nowSlug));
   const q = query.trim().toLowerCase();
   const shown = songs.filter((s) => `${s.title} ${s.artist}`.toLowerCase().includes(q));
 
   return (
-    <div className="app">
-      {song ? (
-        <header className="topbar">
-          <button className="brand" onClick={() => open(null)}>
-            <img src="/favicon.svg" alt="" width="30" height="30" />
-            <span>Stem Vault<small>Quirky Chronicles</small></span>
-          </button>
-          {USE_MOCK && <span className="badge warn">MOCK DATA</span>}
-          <button className="btn" onClick={() => open(null)}>← Library</button>
-        </header>
-      ) : USE_MOCK && <span className="badge warn floating">MOCK DATA</span>}
+    <div className={`app ${!song && now ? 'has-mini' : ''}`}>
+      {USE_MOCK && <span className="badge warn floating">MOCK DATA</span>}
+      {now && state.status === 'ok' && (
+        <Player
+          key={`${now.slug}:${state.catalog.updatedAt}`} song={now} songs={songs} updatedAt={state.catalog.updatedAt}
+          minimized={!song} autoplay={autoplay}
+          onSelect={(next, play) => { autoplay.current = play; if (song) open(next, play); else { setNowSlug(next); } }}
+          onHome={() => open(null)} onExpand={() => open(now.slug)}
+        />
+      )}
 
-      {song && state.status === 'ok' ? (
-        <Player key={`${song.slug}:${state.catalog.updatedAt}`} song={song} updatedAt={state.catalog.updatedAt} />
-      ) : (
+      {!song && (
         <main className="home">
           <section className="hero">
             <img className="emblem" src="/emblem.svg" alt="" />
@@ -88,7 +94,7 @@ export function App() {
               <p>Pull any song apart and sing along.</p>
             </div>
             <h1 aria-label="Stem Vault"><span>STEM</span><span>VAULT</span></h1>
-            <img className="character" src={CHARACTER_IMAGE} alt="Woman in red headphones holding a vinyl record" />
+            <img className={`character ${risen ? 'in' : ''}`} ref={(el) => { if (el && !risen) el.decode().catch(() => {}).then(() => requestAnimationFrame(() => setRisen(true))); }} src={CHARACTER_IMAGE} alt="Woman in red headphones holding a vinyl record" />
             <button className="cta" onClick={() => document.getElementById('library')?.scrollIntoView({ behavior: 'smooth' })}>
               Open library <span aria-hidden="true">↗</span>
             </button>
@@ -119,17 +125,13 @@ export function App() {
               <ul className="songs">
                 {shown.map((s) => (
                   <li key={s.slug}>
-                    <button className="song" onClick={() => open(s.slug)}>
-                      <span className="disc" aria-hidden="true">▶</span>
-                      <span className="meta">
-                        <strong>{s.title}</strong>
-                        <span className="muted">{s.artist}</span>
-                        <span className="chips">
-                          {s.stems.map((n) => <span key={n} className={`chip stem-${n}`}>{titleCase(n)}</span>)}
-                          {s.hasVideo && <span className="chip">Video</span>}
-                        </span>
+                    <button className="song" onClick={() => open(s.slug, true)}>
+                      <span className="cover" style={{ '--art': songArt(s.slug, songs.indexOf(s)).image } as CSSProperties}>
+                        <span className="disc"><Icon name="play" size={20} /></span>
                       </span>
-                      <span className="muted">{fmt(s.durationMs / 1000)}</span>
+                      <strong>{s.title}</strong>
+                      <span className="muted">{s.artist}</span>
+                      <span className="muted small">{fmt(s.durationMs / 1000)} · {s.stems.length} stems{s.hasVideo ? ' · Video' : ''}</span>
                     </button>
                   </li>
                 ))}

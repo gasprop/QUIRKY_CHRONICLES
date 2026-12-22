@@ -17,6 +17,12 @@ Upload songs and update `catalog.json`; no commit or redeploy is needed.
   (`<slug>:<updatedAt>:<stem>`), so a bump also means stems are downloaded again on the next visit.
 - Upload the media first and `catalog.json` last, so listed songs are always complete.
 
+## Layout
+
+- **Phone:** now-playing screen with bottom tabs (Lyrics, Video, Mixer, Practice, Downloads); a mini player on the library page.
+- **900 px and up:** lyrics in the middle, video and mixer on the right, player bar with waveform at the bottom; from 1200 px a song list on the left.
+- Each song's cover and lyrics backdrop are drawn in code (`src/lib/art.ts`).
+
 ## Behaviour to know
 
 - **Speed (0.5×–1.5×) uses standard `playbackRate`: pitch changes with speed.** Pitch preservation is not implemented.

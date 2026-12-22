@@ -22,8 +22,8 @@ export function Mixer({ engine, stems }: { engine: Engine; stems: string[] }) {
   ];
 
   return (
-    <section className="panel mixer" aria-label="Mixer">
-      <h2>Mixer</h2>
+    <section className="mixer" aria-label="Mixer">
+      <h2>Stems</h2>
       <div className="presets">
         {presets.map((p) => {
           const on = same(mute, p.mute) && same(solo, p.solo);
