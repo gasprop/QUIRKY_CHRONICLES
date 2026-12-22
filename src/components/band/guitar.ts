@@ -1,8 +1,8 @@
 /** The guitarist: watches the fretboard, strums down and up, and lifts to smile between phrases. */
 import { body, box, CREAM, dot, faceSlot, arm, hand, limb, reach, SKIN, INK, type Member, part, shape, STEEL, stroke, WOOD } from './kit';
 
-const FRET = (x: number) => limb(148, 116, 156 + x, 146 - x * 0.4, 24);
-const STRUM = (x: number, y: number) => limb(48, 130, 68 + x, 178 + y, -30);
+const FRET = (x: number) => limb(148, 122, 162 + x, 170 - x * 0.4, 36);
+const STRUM = (x: number, y: number) => limb(50, 128, 65 + x, 172 + y, -30);
 
 export const guitar: Member = {
   layout: { x: 100, y: 82, gap: 21, r: 12, mouth: 114 },
@@ -20,8 +20,8 @@ export const guitar: Member = {
     + box(38, 168, 9, 22, 2, '#3b2008')
     + [173, 176.5, 180, 183.5].map((y) => stroke(`M42 ${y}H196`, '#f8f3e6', 0.8)).join('')
     + `</g>`
-    + arm('armFret', SKIN.guitar, FRET(0)) + part('fret', hand(SKIN.guitar, 'press', 154, 150, -22))
-    + arm('armStrum', SKIN.guitar, STRUM(0, 0)) + part('strum', shape('M80 190l8 3l-7 7Z', CREAM, `stroke="${INK}" stroke-width="1.5"`) + hand(SKIN.guitar, 'grip', 72, 180, 34)),
+    + arm('armFret', SKIN.guitar, FRET(0)) + part('fret', hand(SKIN.guitar, 'fret', 156, 156, -22))
+    + arm('armStrum', SKIN.guitar, STRUM(0, 0)) + part('strum', hand(SKIN.guitar, 'pick', 72, 178, 14) + shape('M83 180l9 3l-8 8Z', CREAM, `stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"`)),
   face: (m) => {
     if (!m.playing) return { lid: 0.1, smile: 0.65, brow: 0, open: 0, gazeY: 0 };
     const up = m.now % 7000 > 5200;

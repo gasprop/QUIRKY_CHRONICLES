@@ -604,13 +604,15 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
   }
   check('the pitch holds at every speed', heard.every((hz) => Math.abs(hz - 440) < 6), heard.join());
 
-  // the band stands at the sides of the deck on a wide screen
+  // a full band on a wide screen: two at each side of the deck, singer and drummer behind it, mirrored
   await tab.getByRole('link', { name: 'Stem Vault home' }).click();
   await tab.locator('.scene[data-layout="flanked"]').waitFor();
   await tab.locator('.scene').scrollIntoViewIfNeeded();
   const deck = await tab.locator('.plinth').boundingBox();
-  const middles = await tab.locator('.bandmate').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => r.x + r.width / 2));
-  check('the players flank the turntable', middles.length === 6 && middles.every((x) => x < deck.x + deck.width * 0.15 || x > deck.x + deck.width * 0.85));
+  const spots = await tab.locator('.bandmate').evaluateAll((els) => els.map((el) => ({ behind: el.hasAttribute('data-behind'), x: el.getBoundingClientRect().x + el.getBoundingClientRect().width / 2 })));
+  const middle = deck.x + deck.width / 2, off = spots.map((s) => Math.round(s.x - middle)).sort((a, b) => a - b);
+  check('the line-up is symmetrical', off.length === 6 && off.every((x, i) => Math.abs(x + off[5 - i]) < 3), off.join());
+  check('four players flank the turntable and two stand behind it', spots.filter((s) => s.behind).length === 2 && spots.every((s) => s.behind === Math.abs(s.x - middle) < deck.width * 0.35));
   await tab.close();
 }
 

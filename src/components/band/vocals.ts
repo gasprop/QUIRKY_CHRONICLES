@@ -39,8 +39,8 @@ export function soundAt(word: LyricCue, at: number): Sound {
   return (list.find((s) => (left -= s[1]) < 0) ?? list[list.length - 1])[0];
 }
 
-const HOLD = (dy: number) => limb(166, 144, 142, 176 + dy, 18);
-const FREE = (dx: number, dy: number) => limb(36, 144, 46 + dx, 180 + dy, -20);
+const HOLD = (dy: number) => limb(154, 138, 146, 176 + dy, 22);
+const FREE = (dx: number, dy: number) => limb(48, 140, 45 + dx, 181 + dy, -22);
 
 export const vocals: Member = {
   layout: { x: 100, y: 86, gap: 23, r: 13, mouth: 117, big: 1.35 },
@@ -51,7 +51,7 @@ export const vocals: Member = {
     + part('mic', stroke('M168 232V178L128 160', INK, 7) + stroke('M168 232V178L128 160', STEEL, 2.5)
       + `<g transform="rotate(-58 116 154)">${box(108, 154, 16, 30, 5, INK)}${box(106, 134, 20, 24, 10, STEEL)}${stroke('M108 141h16M108 147h16M108 153h16M113 135v22M119 135v22', '#6d736c', 1)}${box(106, 154, 20, 5, 2, '#e0a93c')}</g>`)
     + stroke('M132 162C190 190 150 240 184 236', INK, 3)
-    + arm('armHold', SKIN.vocals, HOLD(0)) + part('hold', hand(SKIN.vocals, 'grip', 136, 169, 32, true))
+    + arm('armHold', SKIN.vocals, HOLD(0)) + part('hold', hand(SKIN.vocals, 'grip', 137, 170, -58, true))
     + arm('armFree', SKIN.vocals, FREE(0, 0)) + part('free', hand(SKIN.vocals, 'open', 46, 178, -24))
     + dot(100, 196, 4, '#f3efe4') + shape('M80 156Q100 170 120 156L114 172H86Z', '#f3efe433'),
   face: (m) => {

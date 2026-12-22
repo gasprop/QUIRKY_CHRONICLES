@@ -1,8 +1,8 @@
 /** The bassist: cool and unhurried, eyes mostly shut in the groove, looking up now and then. */
 import { body, box, CREAM, dot, faceSlot, arm, hand, limb, reach, SKIN, INK, type Member, part, shape, STEEL, stroke } from './kit';
 
-const FRET = (x: number) => limb(152, 118, 156 + x, 146 - x * 0.32, 24);
-const PLUCK = (y: number) => limb(50, 126, 64, 167 + y, -28);
+const FRET = (x: number) => limb(150, 124, 162 + x, 168 - x * 0.32, 34);
+const PLUCK = (y: number) => limb(52, 126, 61, 164 + y, -28);
 
 export const bass: Member = {
   layout: { x: 100, y: 76, gap: 21, r: 12, mouth: 108 },
@@ -21,8 +21,8 @@ export const bass: Member = {
     + box(58, 168, 14, 18, 2, INK) + box(82, 168, 8, 18, 2, INK) + box(34, 169, 10, 16, 2, STEEL) + dot(70, 196, 4.500, INK) + dot(86, 195, 4.500, INK)
     + [172, 175.5, 179].map((y) => stroke(`M38 ${y}H214`, CREAM, 0.9)).join('')
     + `</g>`
-    + arm('armFret', SKIN.bass, FRET(0)) + part('fret', hand(SKIN.bass, 'press', 154, 150, -18))
-    + arm('armPluck', SKIN.bass, PLUCK(0)) + part('pluck', hand(SKIN.bass, 'press', 68, 170, -34)),
+    + arm('armFret', SKIN.bass, FRET(0)) + part('fret', hand(SKIN.bass, 'fret', 156, 154, -18))
+    + arm('armPluck', SKIN.bass, PLUCK(0)) + part('pluck', hand(SKIN.bass, 'pluck', 66, 172, -26)),
   face: (m) => {
     if (!m.playing) return { lid: 0.25, smile: 0.6, brow: 0, open: 0, gazeY: 0 };
     const looking = m.now % 9000 > 7200;

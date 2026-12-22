@@ -44,7 +44,8 @@ interface Props { song: Song; art: CSSProperties; eyebrow: ReactNode; onLoad: (s
 // who stands behind the deck; everyone else is in front of it
 const BACK = ['piano', 'vocals', 'drums'];
 const FRONT = ['bass', 'guitar', 'other'];
-// on a wide screen they flank it: left and right in turn, the first of each side nearest the deck
+// on a wide screen the line-up is always symmetrical: pairs at the sides of the deck, and the singer (with the
+// drummer when there are six) centre stage behind it
 const FLANKS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'];
 const WIDE = '(min-width: 760px)';
 
@@ -52,21 +53,28 @@ interface Spot { name: string; x: number; top: number; size: number; behind: boo
 /** The scene in its own units: its size, where the 600 × 540 deck drawing sits, and each player (size 1 = 200 wide). */
 interface Scene { width: number; tall: number; deckX: number; deckY: number; players: Spot[] }
 
-/** Short and wide: the deck in the middle, the band shared between the two empty sides. */
+/** Short and wide: who stands where for one to six players. */
 function flanked(stems: string[]): Scene {
   const order = FLANKS.filter((n) => stems.includes(n));
-  const sides = [order.filter((_, i) => i % 2 === 0), order.filter((_, i) => i % 2 === 1)];
-  const most = Math.max(sides[0].length, sides[1].length);
-  const { width, tall, size, floor } = most <= 1 ? { width: 1000, tall: 322, size: 1.2, floor: 292 }
-    : most === 2 ? { width: 1270, tall: 300, size: 1, floor: 270 } : { width: 1270, tall: 505, size: 0.98, floor: 475 };
-  // distance of each place from its own edge: nearest the deck, outermost, and (three a side) raised between them
-  const from = most <= 1 ? [130] : [298, 94, 196];
-  const players = sides.flatMap((names, side) => names.map((name, i) => {
-    const inset = names.length === 1 && most > 1 ? 196 : from[i];
-    const behind = i === 2;
-    return { name, x: side ? width - inset : inset, top: behind ? 24 : floor - 240 * size, size: behind ? 0.95 : size, behind };
-  }));
-  return { width, tall, deckX: (width - 600) / 2, deckY: floor - 505, players };
+  // how many stand behind: the odd one out, or two of a full band
+  const rear = order.length === 6 ? 2 : order.length % 2;
+  const back = order.slice(0, rear), sides = order.slice(rear);
+  const pairs = sides.length / 2;
+  const width = pairs > 1 ? 1270 : 1000, size = pairs > 1 ? 1 : 1.16;
+  // the deck moves down to make room for a back row, whose instruments rest on its far edge
+  const floor = rear ? 478 : 296, tall = floor + 30;
+  // left to right: the outer places first, so the rhythm players are nearest the deck
+  const left = sides.filter((_, i) => i % 2 === 0), right = sides.filter((_, i) => i % 2 === 1);
+  const row = [...[...left].reverse(), ...right];
+  const xs = pairs > 1 ? [98, 290, width - 290, width - 98] : pairs ? [135, width - 135] : [];
+  const behind = back.length === 2 ? { xs: [width / 2 - 128, width / 2 + 128], size: 1.04 } : { xs: [width / 2], size: 1.14 };
+  return {
+    width, tall, deckX: (width - 600) / 2, deckY: floor - 505,
+    players: [
+      ...back.map((name, i) => ({ name, x: behind.xs[i], top: 30, size: behind.size, behind: true })),
+      ...row.map((name, i) => ({ name, x: xs[i], top: floor - 240 * size, size, behind: false })),
+    ],
+  };
 }
 
 /** Tall and narrow (phones): one row behind the deck and one in front of it. */
