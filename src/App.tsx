@@ -4,7 +4,7 @@ import { TopNav } from './components/TopNav';
 import { USE_MOCK } from './config';
 import { fetchCatalog } from './lib/catalog';
 import { songPath, useRoute } from './lib/router';
-import type { Catalog } from './lib/types';
+import type { Catalog, Song } from './lib/types';
 import { Home } from './pages/Home';
 import { Library } from './pages/Library';
 
@@ -56,6 +56,15 @@ export function App() {
 
   const now = songs.find((s) => s.slug === (slug ?? lastSlug));
   const onSong = route.page === 'song' && !!now;
+
+  // A new upload changes the catalog's date. The song being listened to must not restart because of that:
+  // it keeps the version it was opened with unless its own entry changed.
+  const pinned = useRef<{ key: string; song: Song; updatedAt: string } | null>(null);
+  if (now && state.status === 'ok') {
+    const key = JSON.stringify(now);
+    if (pinned.current?.key !== key) pinned.current = { key, song: now, updatedAt: state.catalog.updatedAt };
+  }
+  const playing = now ? pinned.current : null;
 
   const title = onSong ? `${now.title} — ${now.artist}` : route.page === 'library' ? 'Library' : null;
   useEffect(() => { document.title = title ? `${title} · Stem Vault` : 'Stem Vault — Quirky Chronicles'; }, [title]);
@@ -118,11 +127,11 @@ export function App() {
     <div className={`app ${!onSong && now ? 'has-mini' : ''}`}>
       {USE_MOCK && <span className="badge warn floating">MOCK DATA</span>}
       <TopNav route={route} nowSlug={now?.slug ?? null} navigate={navigate} />
-      {now && state.status === 'ok' && (
+      {playing && state.status === 'ok' && (
         <Player
-          key={`${now.slug}:${state.catalog.updatedAt}`} song={now} songs={songs} updatedAt={state.catalog.updatedAt}
+          key={playing.key} song={playing.song} songs={songs} updatedAt={playing.updatedAt}
           minimized={!onSong} autoplay={autoplay}
-          onSelect={select} onBack={back} onExpand={() => navigate(songPath(now.slug))}
+          onSelect={select} onBack={back} onExpand={() => navigate(songPath(playing.song.slug))}
         />
       )}
       {page}

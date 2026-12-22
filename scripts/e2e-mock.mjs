@@ -66,10 +66,10 @@ for (let i = 0; i < 16; i++) { await wait(200); const t = await time(); max = Ma
 check('A-B loop stays inside the range', min >= sec(aText) - 0.15 && max <= sec(bText) + 0.15 && max - min > 0.5, `A=${aText} B=${bText} seen ${min}..${max}`);
 await page.getByRole('button', { name: 'Clear' }).click();
 
-await page.locator('select').selectOption('1.5');
+await page.locator('.speed select').selectOption('1.5');
 const r0 = await time(); await wait(2000); const r1 = await time();
 check('1.5x speed', Math.abs((r1 - r0) / 2 - 1.5) < 0.2, `rate=${((r1 - r0) / 2).toFixed(2)}`);
-await page.locator('select').selectOption('1');
+await page.locator('.speed select').selectOption('1');
 
 await page.locator('.word').nth(20).click();
 await wait(150);
@@ -167,6 +167,94 @@ for (const [name, w, h] of [['phone', 375, 700], ['tablet', 820, 1100], ['landsc
     }
   }
 }
+// lyric tools, favourites, memory and sharing
+await page.setViewportSize({ width: 1280, height: 860 });
+await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+await page.goto(`${APP}/song/mock-four-stems`);
+await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.word').nth(10).click();
+await page.getByRole('button', { name: 'Play', exact: true }).click();
+const sync = page.getByRole('button', { name: /Sync lyrics/ });
+check('no sync button while following', (await sync.count()) === 0);
+await page.locator('.lyrics').hover();
+await page.mouse.wheel(0, 5000);
+await sync.waitFor();
+const scrolled = await page.locator('.lyrics').evaluate((e) => e.scrollTop);
+await wait(1500);
+check('scrolling away is not undone', (await page.locator('.lyrics').evaluate((e) => e.scrollTop)) === scrolled);
+check('sync button says what is being sung', /Now: .*\w/.test(await sync.textContent()), await sync.textContent());
+await shot('sync-desktop');
+await sync.click();
+await wait(900);
+const inView = () => page.evaluate(() => { const b = document.querySelector('.lyrics').getBoundingClientRect(); const w = document.querySelector('[data-current]').getBoundingClientRect(); return w.top >= b.top && w.bottom <= b.bottom; });
+check('sync returns to the sung word', (await inView()) && (await sync.count()) === 0);
+await page.getByRole('button', { name: 'Repeat this line' }).click();
+const seen = [];
+for (let i = 0; i < 20; i++) { await wait(250); seen.push(await time()); }
+check('repeat line loops one line', seen.some((t, i) => i && t < seen[i - 1]) && Math.max(...seen) - Math.min(...seen) < 8, `${Math.min(...seen)}..${Math.max(...seen)}`);
+await page.getByRole('button', { name: 'Repeat this line' }).click();
+check('repeat line turns off', (await page.getByRole('button', { name: 'Loop', exact: true }).getAttribute('aria-pressed')) === 'false');
+await page.keyboard.press('Escape');
+await page.locator('body').click({ position: { x: 700, y: 75 } });
+const l0 = await time(); await page.keyboard.press('.'); await wait(100); const l1 = await time();
+check('next line key', l1 > l0, `${l0} -> ${l1}`);
+await page.keyboard.press('?');
+check('shortcut list opens', await page.getByRole('dialog').isVisible());
+await page.keyboard.press('Escape');
+const fontSize = () => page.locator('.lyrics').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+const f0 = await fontSize(); await page.getByRole('button', { name: 'Lyrics text size' }).click();
+check('text size grows', (await fontSize()) > f0);
+await page.getByRole('button', { name: 'Favourite', exact: true }).click();
+await page.locator('.speed select').selectOption('0.8');
+await page.getByRole('button', { name: 'Mute drums' }).click();
+await page.locator('canvas').click({ position: { x: (await page.locator('canvas').boundingBox()).width * 0.5, y: 10 } });
+await page.getByRole('button', { name: 'Pause', exact: true }).click();
+await page.getByRole('button', { name: 'Share' }).click();
+const link = await page.evaluate(() => navigator.clipboard.readText());
+check('share copies a link to the moment', /\/song\/mock-four-stems\?t=2\d$/.test(link), link);
+await page.reload();
+await page.getByText(/Stems ready|device cache/).waitFor();
+check('mix and speed are remembered', (await page.locator('.speed select').inputValue()) === '0.8' && (await page.getByRole('button', { name: 'Mute drums' }).getAttribute('aria-pressed')) === 'true');
+await page.getByRole('button', { name: /Resume from/ }).click();
+await wait(400);
+check('resume goes back to the place', (await time()) > 20, `t=${await time()}`);
+await page.goto(link);
+await page.getByText(/Stems ready|device cache/).waitFor();
+check('shared link opens at that time', (await time()) >= 20 && new URL(page.url()).search === '', `t=${await time()}`);
+await page.goto(`${APP}/library`);
+await page.getByRole('button', { name: 'Favourites' }).click();
+check('favourites filter', (await page.locator('.song').count()) === 1);
+await shot('library-favourites');
+await page.getByRole('button', { name: 'All', exact: true }).click();
+await page.goto(`${APP}/song/mock-six-stems`);
+await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('canvas').click({ position: { x: (await page.locator('canvas').boundingBox()).width * 0.25, y: 10 } });
+await page.getByText(/words in \d+s/).waitFor();
+check('instrumental countdown', true);
+await view('Practice');
+await page.getByRole('combobox', { name: 'When the song ends' }).selectOption('next');
+await page.locator('canvas').click({ position: { x: (await page.locator('canvas').boundingBox()).width * 0.96, y: 10 } });
+await page.getByRole('button', { name: 'Play', exact: true }).click();
+await page.waitForURL('**/song/mock-long-title', { timeout: 8000 });
+check('plays the next song at the end', true);
+await page.getByRole('combobox', { name: 'When the song ends' }).selectOption('stop');
+for (const [w, h] of [[375, 640], [320, 568]]) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.goto(`${APP}/song/mock-long-title`);
+  await page.getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
+  await page.locator('.word').nth(3).click();
+  await page.locator('.lyrics').hover();
+  await page.mouse.wheel(0, 4000);
+  await sync.waitFor();
+  await wait(400);
+  await shot(`sync-${w}`);
+  const boxes = await page.evaluate(() => ['.sync', '.stage-tools', '.np-actions', '.stage', '.bar .play'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()));
+  const [pill, tools, actions, stage, play] = boxes;
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.nav a, .controls > *, .waveform, .np-top button, .tabs button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 0.5 || r.left < -0.5); }).length);
+  check(`${w}px nothing is cut off`, cut === 0, `${cut} outside the screen`);
+  check(`${w}px lyric controls fit`, pill.left >= stage.left && pill.right <= stage.right && pill.bottom <= tools.top && actions.right <= w && play.bottom <= h, JSON.stringify(boxes.map((b) => [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)])));
+}
+
 // refreshing a song page must never flash the home page
 const fresh = await browser.newPage();
 fresh.on('pageerror', (e) => errors.push(e.message));

@@ -14,6 +14,9 @@ const PATHS = {
   loop: <path d="M17 3l3 3-3 3M20 6H8a4 4 0 00-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 004-4v-1" />,
   files: <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />,
   down: <path d="M6 9l6 6 6-6" />,
+  heart: <path d="M12 20s-8-4.9-8-11a4.4 4.4 0 018-2.5A4.4 4.4 0 0120 9c0 6.1-8 11-8 11z" />,
+  heartFull: <path d="M12 20s-8-4.9-8-11a4.4 4.4 0 018-2.5A4.4 4.4 0 0120 9c0 6.1-8 11-8 11z" fill="currentColor" />,
+  share: <path d="M12 15V4M7 8l5-5 5 5M6 12H5v9h14v-9h-1" />,
   expand: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
 };
 

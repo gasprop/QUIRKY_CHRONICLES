@@ -18,6 +18,8 @@ export class Engine {
   private anchorTime = 0;
   private listeners = new Set<() => void>();
 
+  /** called when a song plays through to its end */
+  onEnded: (() => void) | null = null;
   playing = false;
   duration = 0;
   rate = 1;
@@ -167,6 +169,7 @@ export class Engine {
         this.playing = false;
         this.anchorPos = this.duration;
         this.emit();
+        this.onEnded?.();
       };
     }
     this.emit();

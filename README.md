@@ -39,7 +39,16 @@ Upload songs and update `catalog.json`; no commit or redeploy is needed.
   may be too much for older phones.
 - Downloads are plain links with `?download=true` that open in a new tab; nothing is fetched until clicked.
 
-Keys: `Space` play/pause · `←` `→` 5 s · `A` / `B` loop points · `L` loop on/off.
+## Listening and practice
+
+- **Sync lyrics:** scrolling the lyrics stops the auto-scroll; a button shows the line being sung and jumps back to it.
+- **Line by line:** previous / next line, and repeat one line.
+- A countdown during instrumental breaks, four lyric text sizes, favourites, and a share link that starts at the current time.
+- Mix, speed and place are remembered per song. At the end of a song: stop, play the next, or repeat.
+- The screen is kept awake while playing (where the browser supports it).
+- Favourites and memory live in this browser only; they do not sync between devices.
+
+Keys: `Space` play/pause · `←` `→` 5 s · `,` `.` previous/next line · `R` repeat line · `A` / `B` loop points · `L` loop · `S` sync lyrics · `F` favourite · `?` list · `/` search the library.
 
 ## Develop
 

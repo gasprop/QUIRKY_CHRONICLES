@@ -1,3 +1,4 @@
+import { activeLine, gapCountdown, lineLoop } from '../src/lib/lyrics';
 import { describe, expect, it } from 'vitest';
 import { positionAt, stemGain } from '../src/audio/math';
 import { downloadUrl, mediaUrl, parseCatalog } from '../src/lib/catalog';
@@ -48,5 +49,24 @@ describe('lyrics', () => {
     expect(activeCue(cues, -1)).toBe(-1);
     expect(activeCue(cues, 950)).toBe(2);
     expect(activeCue(cues, 99999)).toBe(3);
+  });
+});
+
+describe('lyric helpers', () => {
+  const cue = (startMs: number, endMs: number, text = 'w') => ({ i: startMs, startMs, endMs, text });
+  const cues = [cue(1000, 1400), cue(1500, 1900), cue(10000, 10400)];
+  const lines = [[cues[0], cues[1]], [cues[2]]];
+  it('finds the line that is being sung', () => {
+    expect(activeLine(lines, 0)).toBe(-1);
+    expect(activeLine(lines, 5000)).toBe(0);
+    expect(activeLine(lines, 10000)).toBe(1);
+  });
+  it('loops one line without the instrumental after it', () => {
+    expect(lineLoop(lines, 0)).toEqual({ a: 0.85, b: 2.5 });
+  });
+  it('counts down only through long gaps', () => {
+    expect(gapCountdown(cues, 1450)).toBeNull();
+    expect(gapCountdown(cues, 4500)).toBe(6);
+    expect(gapCountdown(cues, 10100)).toBeNull();
   });
 });

@@ -34,6 +34,7 @@ export function mockSongData(s: Song): SongData {
   const dur = s.durationMs;
   const lyrics = [];
   for (let t = 1000, i = 0; t < dur - 1000; t += 500, i++) {
+    if (s.slug === 'mock-six-stems' && t >= 6000 && t < 14000) continue; // an instrumental break
     lyrics.push({ i: i + 1, startMs: t, endMs: t + 440, text: WORDS[i % WORDS.length] });
   }
   return {

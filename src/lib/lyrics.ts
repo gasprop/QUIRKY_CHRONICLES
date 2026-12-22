@@ -26,3 +26,27 @@ export function activeCue(cues: LyricCue[], ms: number): number {
   }
   return found;
 }
+
+/** Index of the last line that has started (-1 before the first). */
+export function activeLine(lines: LyricCue[][], ms: number): number {
+  let found = -1;
+  for (let i = 0; i < lines.length && lines[i][0].startMs <= ms; i++) found = i;
+  return found;
+}
+
+/** Seconds to loop for one line: a small lead-in, then up to the next line without swallowing a long instrumental. */
+export function lineLoop(lines: LyricCue[][], i: number): { a: number; b: number } {
+  const line = lines[i];
+  const end = line[line.length - 1].endMs;
+  const next = lines[i + 1]?.[0].startMs ?? Infinity;
+  const a = Math.max(0, line[0].startMs - 150);
+  return { a: a / 1000, b: Math.min(end + 600, Math.max(end, next - 150)) / 1000 };
+}
+
+/** When nobody sings for a while: whole seconds until the next word, otherwise null. */
+export function gapCountdown(cues: LyricCue[], ms: number, minGap = 6000): number | null {
+  const i = activeCue(cues, ms);
+  const next = cues[i + 1];
+  const from = i >= 0 ? cues[i].endMs : 0;
+  return next && next.startMs - from >= minGap && ms >= from ? Math.ceil((next.startMs - ms) / 1000) : null;
+}
