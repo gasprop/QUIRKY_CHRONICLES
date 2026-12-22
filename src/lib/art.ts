@@ -107,7 +107,7 @@ export const paletteFor = (index: number) => {
   return i % 3 === 2 ? PALETTES[(i * 3 + Math.floor(i / 8)) % PALETTES.length] : JEWELS[(i * 3 + Math.floor(i / 8)) % JEWELS.length];
 };
 
-export interface Art { deep: string; accent: string; light: string; image: string; url: string }
+export interface Art { deep: string; accent: string; light: string; image: string; url: string; /** without the paper grain: cheap to draw, for things that move */ flat: string }
 
 const cache = new Map<string, Art>();
 
@@ -128,7 +128,8 @@ export function songArt(slug: string, index: number): Art {
     // printed-paper grain
     `<filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .5 -.17"/></filter><rect width="800" height="800" filter="url(#g)"/></svg>`;
   const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-  const art = { deep: p.deep, accent: p.accent, light: p.light, url, image: `url("${url}")` };
+  const plain = svg.slice(0, svg.lastIndexOf('<filter id="g">')) + '</svg>';
+  const art = { deep: p.deep, accent: p.accent, light: p.light, url, image: `url("${url}")`, flat: `url("data:image/svg+xml,${encodeURIComponent(plain)}")` };
   cache.set(key, art);
   return art;
 }

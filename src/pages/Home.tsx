@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { FeatureCards } from '../components/FeatureCards';
 import { SongCard } from '../components/SongCard';
 import { SoundStage } from '../components/SoundStage';
@@ -15,15 +15,21 @@ import type { Song } from '../lib/types';
  */
 function Tapes({ songs, onOpen }: { songs: { s: Song; i: number }[]; onOpen: (slug: string) => void }) {
   const run = Array.from({ length: Math.max(1, Math.ceil(8 / songs.length)) }, () => songs).flat();
+  const still = useRef<HTMLDivElement>(null);
+  useEffect(() => { // no work while it is out of sight
+    const seen = new IntersectionObserver(([e]) => { e.target.toggleAttribute('data-off', !e.isIntersecting); });
+    seen.observe(still.current!);
+    return () => seen.disconnect();
+  }, []);
   return (
-    <div className="tapes" aria-hidden="true">
+    <div className="tapes" ref={still} aria-hidden="true">
       <div className="tape titles">
         <div style={{ animationDuration: `${run.length * 5}s` }}>
           {[0, 1].map((half) => (
             <p key={half}>
               {run.map(({ s, i }, k) => (
                 <a key={k} href={songPath(s.slug)} tabIndex={-1} onClick={(e) => inApp(e, () => onOpen(s.slug))}>
-                  <i style={{ '--art': songArt(s.slug, i).image } as CSSProperties} />
+                  <i style={{ '--art': songArt(s.slug, i).flat } as CSSProperties} />
                   <b>{s.title}</b>
                   <small>{s.artist}</small>
                 </a>

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { inApp, songPath, type Route } from '../lib/router';
 import { Icon, type IconName } from './Icon';
 
@@ -9,8 +10,15 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
     { label: 'Art', icon: 'art', path: '/art', on: route.page === 'art' },
     ...(nowSlug ? [{ label: 'Listening', icon: 'listen' as const, path: songPath(nowSlug), on: route.page === 'song' }] : []),
   ];
+  const [floating, setFloating] = useState(false);
+  useEffect(() => {
+    const look = () => setFloating(scrollY > 16);
+    look();
+    addEventListener('scroll', look, { passive: true });
+    return () => removeEventListener('scroll', look);
+  }, [route.page]);
   return (
-    <header className="nav">
+    <header className="nav" data-floating={floating || undefined}>
       <a className="brand" href="/" onClick={(e) => inApp(e, () => navigate('/'))} aria-label="Stem Vault home">
         <img src="/favicon.svg" alt="" width="28" height="28" />
         <span>Stem Vault</span>
