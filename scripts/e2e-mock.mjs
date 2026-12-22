@@ -1,5 +1,6 @@
 // Browser test against `npm run dev:mock`. CHROME_PATH=/path/to/chromium overrides the installed Chrome.
 import { chromium } from 'playwright-core';
+import './report.mjs';
 
 const APP = process.env.APP_URL ?? 'http://localhost:5173';
 const shots = process.env.SHOTS_DIR;

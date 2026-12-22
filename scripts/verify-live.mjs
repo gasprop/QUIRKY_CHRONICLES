@@ -1,6 +1,7 @@
 // Live checks: Hugging Face CORS / Range, then the deployed site in real Chrome (which decodes AAC + H.264).
 //   APP_URL=https://<site> node scripts/verify-live.mjs
 import { chromium } from 'playwright-core';
+import './report.mjs';
 
 const BASE = 'https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault/resolve/main/';
 const APP = process.env.APP_URL;
