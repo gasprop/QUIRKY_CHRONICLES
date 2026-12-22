@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { songArt, STYLES } from './art';
+import { loadAllStyles, songArt, STYLES, TOTAL } from './art';
 
 describe('artwork', () => {
-  it('has 256 designs, each its own picture, none with a broken number or a repeated attribute', () => {
-    expect(STYLES).toHaveLength(256);
+  it('has 312 designs, each its own picture, none with a broken number or a repeated attribute', async () => {
+    await loadAllStyles();
+    expect(STYLES).toHaveLength(TOTAL);
+    expect(TOTAL).toBe(312);
     const seen = new Set<string>();
     STYLES.forEach((_, i) => {
       const svg = decodeURIComponent(songArt('art-test', i).url.split(',')[1]);

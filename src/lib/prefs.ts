@@ -60,6 +60,9 @@ export const deletePlaylist = (id: string) => playlists.set(playlists.get().filt
 /** Songs kept on this device: slug → the catalog version they were saved from. */
 export const saved = store<Record<string, string>>('saved', {}, (v) => !!v && typeof v === 'object');
 
+/** The last song that was actually heard, kept after the player is closed. */
+export const lastHeard = store<string>('heard', '', (v) => typeof v === 'string');
+
 /** The song the player is holding and where it is, so a reload brings it back. */
 export const session = {
   get: () => { const s = readPref<{ slug?: unknown; pos?: unknown } | null>('now', null); return typeof s?.slug === 'string' ? { slug: s.slug, pos: Number(s.pos) || 0 } : null; },

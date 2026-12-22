@@ -1,9 +1,5 @@
-/** Code-drawn artwork: every song in the catalog gets its own design (no repeats for the first 256 songs). */
+/** Code-drawn artwork: every song in the catalog gets its own design (no repeats for the first 312 songs). */
 import { DESIGNS, type Rand, type Style } from './designs';
-import { FORM } from './designs-more/form';
-import { PLACES } from './designs-more/places';
-import { SOUND } from './designs-more/sound';
-import { WILD } from './designs-more/wild';
 
 const PALETTES = [
   { deep: '#21382c', mid: '#3f6b4c', accent: '#d9a23c', light: '#efe6cf' }, // forest
@@ -95,9 +91,15 @@ const JEWELS: typeof PALETTES = [
 
 /** Designs are numbered for good: new ones go on the end, so no song's cover ever changes. */
 const FIRST = [...ORIGINALS, ...DESIGNS];
-// one from each family in turn, so neighbours never look alike
-const LATER = Array.from({ length: 36 }, (_, i) => [SOUND[i], FORM[i], WILD[i], PLACES[i]]).flat();
-export const STYLES: Style[] = [...FIRST, ...LATER];
+export const STYLES: Style[] = [...FIRST];
+/** How many there are once all have arrived. */
+export const TOTAL = 312;
+let loading: Promise<void> | null = null;
+/** Brings in the later designs. Needed only by the Art page, and by a catalogue longer than the first set. */
+export function loadAllStyles(): Promise<void> {
+  loading ??= import('./designs-more').then(({ LATER }) => { STYLES.push(...LATER); }, (e) => { loading = null; throw e; });
+  return loading;
+}
 /** The first eight keep the colours they have always had; later ones step through the palettes differently. */
 export const paletteFor = (index: number) => {
   if (index < FIRST.length) return PALETTES[index < 8 ? index : (index * 3 + Math.floor(index / 8)) % PALETTES.length];

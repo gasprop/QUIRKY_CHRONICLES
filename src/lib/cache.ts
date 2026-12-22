@@ -69,3 +69,16 @@ export async function cacheForget(slug: string): Promise<void> {
     } catch { resolve(); }
   });
 }
+
+/** Removes every entry whose key starts with `prefix`. */
+export async function cacheDrop(prefix: string): Promise<void> {
+  const db = await open();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).delete(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    } catch { resolve(); }
+  });
+}

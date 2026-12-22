@@ -11,7 +11,7 @@ import { activeLine, cuesFor, groupLines, lineLoop, LYRIC_MODES, type LyricMode 
 import { useMediaSession } from '../lib/media';
 import { nowPlaying } from '../lib/nowPlaying';
 import { savedAudio } from '../lib/offline';
-import { autoNext, readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong, session } from '../lib/prefs';
+import { autoNext, readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong, session, lastHeard } from '../lib/prefs';
 import { cycleRepeat, getQueue, nextSlug, prevSlug, toggleShuffle, useQueue } from '../lib/queue';
 import { songPath } from '../lib/router';
 import type { Song } from '../lib/types';
@@ -109,6 +109,13 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   const help = useRef<HTMLDialogElement>(null);
   const [ended, setEnded] = useState(false);
   const idle = useIdle(engine.playing);
+  // the home page's record turns, and names this song, only while there is music
+  useEffect(() => {
+    if (!engine.playing) return;
+    lastHeard.set(song.slug);
+    document.documentElement.dataset.playing = '';
+    return () => { delete document.documentElement.dataset.playing; };
+  }, [engine.playing, song.slug]);
   useEffect(() => {
     nowPlaying.current = { engine, peaks: data.peaks?.peaks ?? null };
     return () => { nowPlaying.current = null; };
@@ -370,8 +377,9 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
             <span className="cover">{!engine.ready && !load.error && <Listener mini progress={load.progress} />}</span>
             <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
           </button>
+          <button className="icon mini-skip" onClick={previous} aria-label="Previous song"><Icon name="prev" /></button>
           {playButton}
-          <button className="icon" onClick={skip} aria-label="Next song"><Icon name="next" /></button>
+          <button className="icon mini-skip" onClick={skip} aria-label="Next song"><Icon name="next" /></button>
           <button className="icon mini-close" onClick={onClose} aria-label="Close player" title="Close player"><Icon name="close" size={18} /></button>
           </div>
           <SeekBar engine={engine} duration={duration} />

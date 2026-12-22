@@ -3,7 +3,9 @@ import { Player } from './components/Player';
 import { SongMenu } from './components/SongMenu';
 import { TopNav } from './components/TopNav';
 import { unlockAudio } from './audio/context';
+import { stopDownloads } from './audio/downloads';
 import { USE_MOCK } from './config';
+import { loadAllStyles, STYLES } from './lib/art';
 import { fetchCatalog } from './lib/catalog';
 import { session } from './lib/prefs';
 import { arrived, setContext } from './lib/queue';
@@ -35,6 +37,8 @@ export function App() {
   const refresh = useCallback(async () => {
     try {
       const res = await fetchCatalog();
+      // covers past the first set of designs need the rest before they are drawn
+      if (res.status === 'ok' && res.catalog.songs.length > STYLES.length) await loadAllStyles().catch(() => {});
       setState((prev) => {
         if (res.status === 'missing') return { status: 'missing' };
         // keep the same object when nothing changed, so an open song is not reloaded
@@ -85,6 +89,7 @@ export function App() {
 
   /** Put the player away. */
   const close = () => {
+    stopDownloads();
     session.set(null);
     setLastSlug(null);
     if (navigator.mediaSession) navigator.mediaSession.metadata = null;
@@ -140,7 +145,7 @@ export function App() {
 
   let page = null;
   if (route.page === 'home') {
-    page = <><Home songs={songs} onOpen={open} goLibrary={() => navigate('/library')} />{gate}</>;
+    page = <><Home songs={songs} loaded={now?.slug ?? null} onOpen={open} goLibrary={() => navigate('/library')} />{gate}</>;
   } else if (route.page === 'library') {
     page = listed(<Library songs={songs} updatedAt={state.status === 'ok' ? state.catalog.updatedAt : ''} onOpen={open} onOpenAt={openAt} />);
   } else if (route.page === 'playlists') {

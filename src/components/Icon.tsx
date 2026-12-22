@@ -24,7 +24,8 @@ const PATHS = {
   queue: <path d="M4 6h16M4 11h16M4 16h9M17 14v6l4-3z" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3.6" />,
   live: <path d="M3 10v4M7.5 6.5v11M12 3v18M16.5 7.5v9M21 10.5v3" />,
-  art: <path d="M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM4 17l5-5 4 4 3-3 4 4M15 8.5h.01" />,
+  // a record resting against its sleeve
+  art: <path d="M8 15H3V3h12v5M15 9a6 6 0 110 12 6 6 0 010-12zM15 15h.01" />,
   shrink: <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />,
   playlist: <path d="M4 6h11M4 11h11M4 16h6M19 8v9M19 8l2 1.5M19 17a2.3 2.3 0 11-4.6 0 2.3 2.3 0 014.6 0z" />,
   line: <path d="M4 8h16M4 13h7M16 14l3 3-3 3M19 17h-4a2 2 0 010-4" />,
