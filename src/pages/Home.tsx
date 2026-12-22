@@ -8,19 +8,29 @@ import { fmt, titleCase } from '../lib/format';
 import { inApp, songPath } from '../lib/router';
 import type { Song } from '../lib/types';
 
+/** One length of engraved waveform; whole cycles, so two of them join without a seam. */
+function SoundStrip() {
+  const bars = 240, wave = (i: number, n: number) => Math.sin((i / bars) * Math.PI * 2 * n);
+  return (
+    <svg width="1440" height="40" viewBox="0 0 1440 40" strokeWidth="2" strokeLinecap="round">
+      {Array.from({ length: bars }, (_, i) => {
+        const h = 1 + Math.abs(wave(i, 9) * 9 + wave(i, 23) * 5 + wave(i, 61) * 3) * (0.55 + 0.45 * Math.abs(wave(i, 3)));
+        return <path key={i} d={`M${i * 6 + 3} ${20 - h}V${20 + h}`} stroke={['#a43d30', '#c48a1c', '#24565a', '#3f5540'][Math.floor(i / 60)]} />;
+      })}
+    </svg>
+  );
+}
+
 /**
- * Two printed tapes crossing the page in opposite directions: the titles (tap one to play it) over what you can do with them.
+ * Two printed tapes crossing the page in opposite directions: the titles (tap one to play it) over an engraved strip of sound.
  * They are decoration for a screen reader and the keyboard; the same songs are listed properly further down.
  */
 function Tapes({ songs, onOpen }: { songs: { s: Song; i: number }[]; onOpen: (slug: string) => void }) {
   const run = Array.from({ length: Math.max(1, Math.ceil(8 / songs.length)) }, () => songs).flat();
-  const words = ['Pull it apart', 'Sing along', 'Loop it', 'Slow it down', 'Take the vocals out', 'Keep the drums'];
   return (
     <div className="tapes" aria-hidden="true">
-      <div className="tape words">
-        <div style={{ animationDuration: '46s' }}>
-          {[0, 1].map((half) => <p key={half}>{[...words, ...words].map((w, k) => <span key={k}>{w}</span>)}</p>)}
-        </div>
+      <div className="tape print">
+        <div>{[0, 1].map((half) => <SoundStrip key={half} />)}</div>
       </div>
       <div className="tape titles">
         <div style={{ animationDuration: `${run.length * 5}s` }}>
