@@ -43,6 +43,9 @@ function store<T>(key: string, initial: T, valid: (v: unknown) => boolean) {
   };
 }
 
+/** Move on to the next song by itself, or wait to be asked. */
+export const autoNext = store<boolean>('autonext', true, (v) => typeof v === 'boolean');
+
 export interface Playlist { id: string; name: string; slugs: string[] }
 export const playlists = store<Playlist[]>('playlists', [], Array.isArray);
 

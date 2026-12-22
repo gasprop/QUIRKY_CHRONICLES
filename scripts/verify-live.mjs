@@ -210,6 +210,19 @@ for (const song of songs) {
     check(`${song.slug}: ${mode} shows its own words and seeks`, shown === list.length && Math.abs((await clock()) - want) < 0.35, `${shown}/${list.length} words, at ${await clock()} want ${want.toFixed(2)}`);
     if (mode === 'Practice') check(`${song.slug}: held words carry a badge`, (await tab.locator('.hold').count()) === held, `${held} held`);
   }
+  if (song === songs[0]) {
+    await tab.locator('.nav a', { hasText: 'Library' }).first().click();
+    const r = await tab.locator('.mini .seek-track').boundingBox();
+    await tab.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    check('mini player: timestamp on hover', /^\d+:\d\d\.\d$/.test(await tab.locator('.mini .tip').textContent()));
+    await tab.mouse.click(r.x + r.width * 0.98, r.y + r.height / 2);
+    const play = tab.locator('.mini').getByRole('button', { name: 'Play', exact: true });
+    if (await play.count()) await play.click();
+    await tab.locator('.endcard').waitFor({ timeout: 30000 }).catch(() => {});
+    check('end of song: replay and countdown', (await tab.locator('.endcard .ring').count()) === 1);
+    await tab.getByRole('button', { name: 'Stay on this song' }).click().catch(() => {});
+    await tab.locator('.mini-open').click();
+  }
   await tab.locator('.side-tabs').getByRole('button', { name: 'Downloads' }).click();
   for (const [label, file] of [['Pure SRT', song.paths.srtPure], ['Stretched / Edit SRT', song.paths.srt]]) {
     if (!file) continue;

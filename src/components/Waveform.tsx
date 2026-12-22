@@ -3,6 +3,7 @@ import type { Engine } from '../audio/engine';
 import { fmt } from '../lib/format';
 import type { Checkpoint } from '../lib/types';
 import { useFrame } from './hooks';
+import { fraction, TimeTip } from './SeekBar';
 
 interface Props {
   engine: Engine;
@@ -20,6 +21,7 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
   const canvas = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const last = useRef('');
+  const [hover, setHover] = useState<number | null>(null);
 
   useFrame(() => {
     const el = canvas.current;
@@ -81,7 +83,10 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
     return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * duration;
   };
 
+  const tip = drag ? drag.to / duration : hover;
+
   return (
+    <div className="wave-wrap">
     <canvas
       ref={canvas} className="waveform" tabIndex={0} role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(duration)}
       onPointerDown={(e) => {
@@ -92,7 +97,8 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
         e.currentTarget.setPointerCapture(e.pointerId);
         setDrag({ kind, from: t, to: t });
       }}
-      onPointerMove={(e) => { if (drag) setDrag({ ...drag, to: timeAt(e) }); }}
+      onPointerMove={(e) => { if (e.pointerType === 'mouse') setHover(fraction(e)); if (drag) setDrag({ ...drag, to: timeAt(e) }); }}
+      onPointerLeave={() => setHover(null)}
       onPointerUp={(e) => {
         if (!drag) return;
         const t = timeAt(e);
@@ -107,5 +113,7 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
       }}
       onPointerCancel={() => setDrag(null)}
     />
+    {tip != null && <TimeTip at={tip} duration={duration} />}
+    </div>
   );
 }

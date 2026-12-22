@@ -44,6 +44,9 @@ next deploy (their pages work immediately).
 - **Three lyric modes** (remembered): **Pure** clean words (`paths.lyricsPure`), **Practice** with hold length and start time on
   sustained words (`paths.lyricsPractice`), **Edit (Stretched)** (`paths.lyrics`). Songs without the newer files show `paths.lyrics`.
   Search and lyric cards use the clean words. Downloads offer the Pure and the Stretched SRT.
+- **Timelines:** hover (or drag) the player bar or the mini player to read the exact moment before jumping there.
+- **When a song ends:** replay, or the next one starts in 5 seconds. **Manual** (remembered) waits instead. With the screen
+  locked, Auto moves on at once.
 - **Words:** tap any word to jump to it; the word being sung fills up in time. Scrolling away shows a **Sync** button.
 - **Line by line:** previous / next line, repeat one line, A–B loop, sections. A countdown during instrumental breaks.
 - The song's artwork sits behind the words; **Living artwork** makes it move with the stems. **Lyric cards** turn a line into a shareable image. Full screen, four text sizes.

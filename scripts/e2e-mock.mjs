@@ -137,6 +137,13 @@ await page.goBack();
 check('browser Back after switching songs returns to the library', new URL(page.url()).pathname === '/library', page.url());
 await page.locator('.mini').getByRole('button', { name: 'Pause', exact: true }).waitFor();
 check('keeps playing in the mini player on the library page', true);
+{
+  const r = await page.locator('.mini .seek-track').boundingBox();
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  check('mini player shows the moment under the pointer', /^\d+:\d\d\.\d$/.test(await page.locator('.mini .tip').textContent()));
+  check('mini player shows played and total time', (await page.locator('.mini .seek-time').allTextContents()).every((t) => /^\d+:\d\d$/.test(t)));
+  await page.mouse.move(2, 200);
+}
 await shot('library-mini');
 await main.getByRole('link', { name: 'Listening' }).click();
 await page.getByRole('button', { name: 'Back', exact: true }).isVisible();
@@ -453,5 +460,35 @@ check('old ?song= links redirect', new URL(fresh.url()).pathname === '/song/mock
 await fresh.goto(`${APP}/nope`);
 check('unknown address shows not found', await fresh.getByText('Page not found').isVisible());
 check('no console errors or warnings', errors.length === 0, errors.join(' | '));
+// the end of a song: replay, a countdown to the next one, or waiting to be asked
+{
+  const tab = await browser.newPage();
+  await tab.goto(`${APP}/song/mock-six-stems`);
+  await tab.getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
+  const title = () => tab.locator('.np-top h1').textContent();
+  const toEnd = async () => {
+    const w = await tab.locator('.waveform').boundingBox();
+    await tab.mouse.click(w.x + w.width * 0.95, w.y + w.height / 2);
+    const play = tab.locator('.controls').getByRole('button', { name: 'Play', exact: true });
+    if (await play.count()) await play.click();
+    await tab.locator('.endcard').waitFor({ timeout: 8000 });
+  };
+  const first = await title();
+  await toEnd();
+  check('a countdown starts when a song ends', (await tab.locator('.ring').count()) === 1);
+  await tab.locator('.endcard').getByRole('button', { name: 'Manual' }).click();
+  await wait(6000);
+  check('manual waits to be asked', (await title()) === first && (await tab.locator('.ring').count()) === 0);
+  await tab.locator('.endcard').getByRole('button', { name: 'Replay' }).click();
+  await wait(500);
+  check('replay starts the song again', (await title()) === first && (await tab.locator('.endcard').count()) === 0);
+  await toEnd();
+  await tab.locator('.endcard').getByRole('button', { name: 'Auto' }).click();
+  await tab.locator('.endcard').waitFor({ state: 'detached', timeout: 8000 });
+  await wait(500);
+  check('auto moves to the next song', (await title()) !== first, await title());
+  await tab.close();
+}
+
 await browser.close();
 process.exit(failed ? 1 : 0);

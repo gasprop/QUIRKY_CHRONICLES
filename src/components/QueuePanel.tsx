@@ -1,5 +1,6 @@
 import { removeQueued, upcoming, useQueue } from '../lib/queue';
 import type { Song } from '../lib/types';
+import { AutoNext } from './EndCard';
 import { Sheet } from './Sheet';
 
 export function QueuePanel({ songs, current, onPlay, onClose }: { songs: Song[]; current: Song; onPlay: (slug: string) => void; onClose: () => void }) {
@@ -17,6 +18,7 @@ export function QueuePanel({ songs, current, onPlay, onClose }: { songs: Song[];
   const next = upcoming(q, current.slug, songs.map((s) => s.slug));
   return (
     <Sheet title="Queue" onClose={onClose}>
+      <AutoNext />
       <h3>Now playing</h3>
       <p className="who"><strong>{current.title}</strong><small>{current.artist}</small></p>
       {q.upNext.length > 0 && <><h3>Your queue</h3><ul className="rows">{q.upNext.map((s, i) => row(s, `q${i}`, () => removeQueued(i)))}</ul></>}

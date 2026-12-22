@@ -10,12 +10,13 @@ import { fmt } from '../lib/format';
 import { activeLine, cuesFor, groupLines, lineLoop, LYRIC_MODES, type LyricMode } from '../lib/lyrics';
 import { useMediaSession } from '../lib/media';
 import { savedAudio } from '../lib/offline';
-import { readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong } from '../lib/prefs';
+import { autoNext, readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong } from '../lib/prefs';
 import { cycleRepeat, getQueue, nextSlug, prevSlug, toggleShuffle, useQueue } from '../lib/queue';
 import { songPath } from '../lib/router';
 import type { Song } from '../lib/types';
 import { openMenu } from '../lib/ui';
 import { Downloads } from './Downloads';
+import { EndCard } from './EndCard';
 import { Icon, type IconName } from './Icon';
 import { useEngine, useFrame } from './hooks';
 import { LivingArt } from './LivingArt';
@@ -23,6 +24,7 @@ import { LyricCard } from './LyricCard';
 import { Lyrics, TEXT_SIZES } from './Lyrics';
 import { Mixer } from './Mixer';
 import { QueuePanel } from './QueuePanel';
+import { SeekBar } from './SeekBar';
 import { Shortcuts } from './Shortcuts';
 import { Listener } from './StemLoader';
 import { Video } from './Video';
@@ -101,6 +103,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   const pickMode = (next: LyricMode) => { writePref('mode', next); setMode(next); setLineMark(null); };
   const liked = useFavourites().has(song.slug);
   const help = useRef<HTMLDialogElement>(null);
+  const [ended, setEnded] = useState(false);
   const queue = useQueue();
   const [panel, setPanel] = useState<'queue' | 'card' | null>(null);
   const [living, setLiving] = useState(() => readPref('living', false));
@@ -313,9 +316,17 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   useMediaSession(engine, song, art.url, previous, skip);
   engine.onEnded = () => {
     writeSong(song.slug, { pos: 0 });
-    if (getQueue().repeat === 'one') { engine.seek(0); engine.play(); }
-    else go(nextSlug(getQueue(), song.slug, all, false), true);
+    if (getQueue().repeat === 'one') { engine.seek(0); engine.play(); return; }
+    const next = nextSlug(getQueue(), song.slug, all, false);
+    // with the screen off there is nobody to show a countdown to
+    if (next && autoNext.get() && document.visibilityState === 'hidden') go(next, true);
+    else setEnded(true);
   };
+  const atEnd = !engine.playing && engine.position() >= duration - 0.25;
+  // replaying or moving back in the song puts the card away
+  useEffect(() => { if (ended && !atEnd) setEnded(false); }, [ended, atEnd]);
+  const following = ended ? nextSlug(queue, song.slug, all, true) : null;
+  const followingAt = songs.findIndex((s) => s.slug === following);
   const needle = find.trim().toLowerCase();
   const pane = tab === 'practice' || tab === 'files' ? tab : 'mixer';
   const tabs: [Tab, string, IconName][] = [
@@ -332,8 +343,8 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
     </button>
   );
   const playButton = (
-    <button className="play" onClick={toggle} aria-label={engine.playing ? 'Pause' : 'Play'}>
-      <Icon name={engine.playing ? 'pause' : 'play'} />
+    <button className="play" onClick={toggle} aria-label={engine.playing ? 'Pause' : atEnd ? 'Replay' : 'Play'}>
+      <Icon name={engine.playing ? 'pause' : atEnd ? 'replay' : 'play'} />
     </button>
   );
   const iconButton = (label: string, icon: IconName, run: () => void, on?: boolean, extra = '') => (
@@ -344,13 +355,22 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
     <>
       {minimized && (
         <div className="mini" style={artStyle}>
+          <div className="mini-row">
           <button className="mini-open" onClick={onExpand} aria-label={`Open ${song.title}`}>
             <span className="cover">{!engine.ready && !load.error && <Listener mini progress={load.progress} />}</span>
             <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
           </button>
           {playButton}
           <button className="icon" onClick={skip} aria-label="Next song"><Icon name="next" /></button>
+          </div>
+          <SeekBar engine={engine} duration={duration} />
         </div>
+      )}
+      {ended && atEnd && (
+        <EndCard song={song} mini={minimized} carriesOn={!!nextSlug(queue, song.slug, all, false)}
+          next={followingAt < 0 ? null : { song: songs[followingAt], art: songArt(following!, followingAt).image }}
+          onReplay={() => { setEnded(false); unlockAudio(); engine.seek(0); engine.play(); }}
+          onNext={() => { setEnded(false); go(following, true); }} onClose={() => setEnded(false)} />
       )}
       <div className="shell" data-tab={tab} data-pane={pane} data-full={full || undefined} hidden={minimized} style={artStyle}>
         <nav className="side" aria-label="Songs">

@@ -17,6 +17,7 @@ const PATHS = {
   heart: <path d="M12 20s-8-4.9-8-11a4.4 4.4 0 018-2.5A4.4 4.4 0 0120 9c0 6.1-8 11-8 11z" />,
   heartFull: <path d="M12 20s-8-4.9-8-11a4.4 4.4 0 018-2.5A4.4 4.4 0 0120 9c0 6.1-8 11-8 11z" fill="currentColor" />,
   share: <path d="M12 15V4M7 8l5-5 5 5M6 12H5v9h14v-9h-1" />,
+  replay: <path d="M5 12a7 7 0 102.2-5.1L4 10M4 4v6h6" />,
   shuffle: <path d="M3 7h3c6 0 6 10 12 10h3M3 17h3c2.5 0 3.8-1.6 5-3.6M13 10.6C14.2 8.6 15.5 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3" />,
   repeat: <path d="M17 3l3 3-3 3M20 6H8a4 4 0 00-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 004-4v-1" />,
   repeatOne: <path d="M17 3l3 3-3 3M20 6H8a4 4 0 00-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 004-4v-1M11 10l1.5-1v6" />,
