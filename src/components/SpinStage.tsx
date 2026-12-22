@@ -44,15 +44,40 @@ interface Props { song: Song; art: CSSProperties; eyebrow: ReactNode; onLoad: (s
 // who stands behind the deck; everyone else is in front of it
 const BACK = ['piano', 'vocals', 'drums'];
 const FRONT = ['bass', 'guitar', 'other'];
-/** Where each player stands, in the 600-wide scene: middle, top and size (1 = 200 wide). */
-function places(stems: string[]) {
+// on a wide screen they flank it: left and right in turn, the first of each side nearest the deck
+const FLANKS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'];
+const WIDE = '(min-width: 760px)';
+
+interface Spot { name: string; x: number; top: number; size: number; behind: boolean }
+/** The scene in its own units: its size, where the 600 × 540 deck drawing sits, and each player (size 1 = 200 wide). */
+interface Scene { width: number; tall: number; deckX: number; deckY: number; players: Spot[] }
+
+/** Short and wide: the deck in the middle, the band shared between the two empty sides. */
+function flanked(stems: string[]): Scene {
+  const order = FLANKS.filter((n) => stems.includes(n));
+  const sides = [order.filter((_, i) => i % 2 === 0), order.filter((_, i) => i % 2 === 1)];
+  const most = Math.max(sides[0].length, sides[1].length);
+  const { width, tall, size, floor } = most <= 1 ? { width: 1000, tall: 322, size: 1.2, floor: 292 }
+    : most === 2 ? { width: 1270, tall: 300, size: 1, floor: 270 } : { width: 1270, tall: 505, size: 0.98, floor: 475 };
+  // distance of each place from its own edge: nearest the deck, outermost, and (three a side) raised between them
+  const from = most <= 1 ? [130] : [298, 94, 196];
+  const players = sides.flatMap((names, side) => names.map((name, i) => {
+    const inset = names.length === 1 && most > 1 ? 196 : from[i];
+    const behind = i === 2;
+    return { name, x: side ? width - inset : inset, top: behind ? 24 : floor - 240 * size, size: behind ? 0.95 : size, behind };
+  }));
+  return { width, tall, deckX: (width - 600) / 2, deckY: floor - 505, players };
+}
+
+/** Tall and narrow (phones): one row behind the deck and one in front of it. */
+function stacked(stems: string[]): Scene {
   let back = BACK.filter((n) => stems.includes(n)), front = FRONT.filter((n) => stems.includes(n));
   if (stems.length < 6) { front = [...front, ...back.filter((n) => n === 'piano')]; back = back.filter((n) => n !== 'piano'); }
   const row = (names: string[], xs: Record<number, number[]>, top: number, size: number, behind: boolean) =>
     names.map((name, i) => ({ name, x: (xs[names.length] ?? [100, 300, 500])[i], top, size, behind }));
   const tall = front.length === 0 ? 540 : front.length === 3 ? 772 : 746;
   return {
-    tall,
+    width: 600, tall, deckX: 0, deckY: 0,
     players: [
       ...row(back, { 1: [300], 2: [180, 420], 3: [102, 300, 498] }, back.length > 2 ? 58 : 28, back.length > 2 ? 0.98 : 1.14, true),
       ...row(front, { 1: [300], 2: [132, 468] }, front.length === 3 ? 494 : 468, front.length === 3 ? 0.98 : 1.04, false),
@@ -77,7 +102,13 @@ export function SpinStage({ song, art, eyebrow, onLoad, children }: Props) {
   const poked = useRef(new Map<string, number>());
   const engineOf = () => (nowPlaying.current?.slug === song.slug ? nowPlaying.current.engine : null);
   const duration = () => engineOf()?.duration || song.durationMs / 1000;
-  const scene = useMemo(() => places(song.stems), [song.stems]);
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+  useEffect(() => {
+    const query = matchMedia(WIDE), change = () => setWide(query.matches);
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+  const scene = useMemo(() => (wide ? flanked : stacked)(song.stems), [song.stems, wide]);
   const band = useMemo(() => scene.players.map((p) => p.name), [scene]);
   const drawings = useMemo(() => new Map(band.map((n) => [n, { __html: memberSvg(n) }])), [band]);
   const plinth = useMemo(() => ({ __html: deckSvg() }), []);
@@ -241,24 +272,26 @@ export function SpinStage({ song, art, eyebrow, onLoad, children }: Props) {
           <span key={`${state.words.join(' ')}-${i}`} className={i === state.word ? 'now' : i <= state.sung ? 'done' : undefined}>{w}</span>
         ))}
       </p>
-      <div className="scene" ref={room} data-band={band.length} style={{ aspectRatio: `600 / ${scene.tall}` }}>
-        <div className="plinth" ref={deck} style={{ height: `${(540 / scene.tall) * 100}%` }} dangerouslySetInnerHTML={plinth} />
-        <div className="spot" ref={spot} style={{
-          left: `${((RECORD.x - RECORD.r) / 600) * 100}%`, width: `${((RECORD.r * 2) / 600) * 100}%`,
-          top: `${((RECORD.y - RECORD.r) / scene.tall) * 100}%`, transform: `scaleY(${RECORD.squash})`,
-        }}>
-          <div className="vinyl" ref={disc} role="button" tabIndex={0} aria-label={state.playing ? 'Pause the record' : 'Play the record'}
-            onPointerDown={down('disc')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } else keys(e); }}>
-            <span className="label" />
+      <div className="scene" ref={room} data-band={band.length} data-layout={wide ? 'flanked' : 'stacked'} style={{ aspectRatio: `${scene.width} / ${scene.tall}`, maxWidth: wide ? scene.width : undefined }}>
+        <div className="rig" style={{ left: `${(scene.deckX / scene.width) * 100}%`, top: `${(scene.deckY / scene.tall) * 100}%`, width: `${(600 / scene.width) * 100}%`, height: `${(540 / scene.tall) * 100}%` }}>
+          <div className="plinth" ref={deck} dangerouslySetInnerHTML={plinth} />
+          <div className="spot" ref={spot} style={{
+            left: `${((RECORD.x - RECORD.r) / 600) * 100}%`, width: `${((RECORD.r * 2) / 600) * 100}%`,
+            top: `${((RECORD.y - RECORD.r) / 540) * 100}%`, transform: `scaleY(${RECORD.squash})`,
+          }}>
+            <div className="vinyl" ref={disc} role="button" tabIndex={0} aria-label={state.playing ? 'Pause the record' : 'Play the record'}
+              onPointerDown={down('disc')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } else keys(e); }}>
+              <span className="label" />
+            </div>
           </div>
+          <svg className="arm" ref={arm} viewBox="0 0 600 540" aria-hidden="true" />
         </div>
-        <svg className="arm" ref={arm} viewBox="0 0 600 540" style={{ height: `${(540 / scene.tall) * 100}%` }} aria-hidden="true" />
         {scene.players.map(({ name, x, top, size, behind }) => {
           const off = state.held && (soloed ? !soloed.has(name) : muted.has(name));
           return (
             <button key={name} className={`bandmate stem-${name}`} data-behind={behind || undefined} data-off={off || undefined} data-solo={soloed?.has(name) || undefined}
-              style={{ left: `${((x - 100 * size) / 600) * 100}%`, top: `${(top / scene.tall) * 100}%`, width: `${((200 * size) / 600) * 100}%` }}
+              style={{ left: `${((x - 100 * size) / scene.width) * 100}%`, top: `${(top / scene.tall) * 100}%`, width: `${((200 * size) / scene.width) * 100}%` }}
               ref={(el) => { if (el) players.current.set(name, el); else players.current.delete(name); }}
               aria-pressed={!off} aria-label={`${titleCase(name)} player. Tap to ${off ? 'bring back' : 'silence'}, hold for solo`}
               onPointerDown={() => press(name)} onPointerUp={release} onPointerLeave={release} onPointerCancel={release}

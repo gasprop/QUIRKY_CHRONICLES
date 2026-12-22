@@ -82,7 +82,7 @@ export class Performer {
     }
 
     if (o.still) return;
-    this.member.move(music, (name, transform) => this.parts.get(name)?.setAttribute('transform', transform));
+    this.member.move(music, (name, value, attribute = 'transform') => this.parts.get(name)?.setAttribute(attribute, value));
     this.el.style.setProperty('--nod', (music.playing ? this.hit * Math.min(1, this.energy * 2.5) : 0).toFixed(3));
     this.el.style.setProperty('--sway', (music.playing ? Math.sin(o.now / 620) * Math.min(1, this.energy * 2) : 0).toFixed(3));
   }

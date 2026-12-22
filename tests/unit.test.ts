@@ -1,3 +1,4 @@
+import { correction } from '../src/audio/stretch';
 import { cuesFor, stamp } from '../src/lib/lyrics';
 import { activeLine, gapCountdown, lineLoop } from '../src/lib/lyrics';
 import { describe, expect, it } from 'vitest';
@@ -88,5 +89,11 @@ describe('lyric modes', () => {
   it('formats timestamps like the practice files', () => {
     expect(stamp(48680)).toBe('00:48.68');
     expect(stamp(119999)).toBe('02:00.00');
+  });
+});
+
+describe('pitch lock', () => {
+  it('shifts back exactly what the speed shifts', () => {
+    for (const rate of [0.5, 0.75, 1, 1.25, 1.5]) expect(rate * 2 ** (correction(rate) / 12)).toBeCloseTo(1, 10);
   });
 });

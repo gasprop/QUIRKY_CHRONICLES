@@ -4,7 +4,7 @@
  */
 import type { LyricCue } from '../../lib/types';
 import type { Face } from './face';
-import { body, box, dot, faceSlot, hand, INK, type Member, part, shape, STEEL, stroke } from './kit';
+import { body, box, dot, faceSlot, arm, hand, limb, reach, SKIN, INK, type Member, part, shape, STEEL, stroke } from './kit';
 
 type Sound = 'a' | 'e' | 'i' | 'o' | 'u' | 'closed' | 'soft';
 const SHAPES: Record<Sound, Pick<Face, 'open' | 'wide' | 'round'>> = {
@@ -39,16 +39,20 @@ export function soundAt(word: LyricCue, at: number): Sound {
   return (list.find((s) => (left -= s[1]) < 0) ?? list[list.length - 1])[0];
 }
 
+const HOLD = (dy: number) => limb(166, 144, 142, 176 + dy, 18);
+const FREE = (dx: number, dy: number) => limb(36, 144, 46 + dx, 180 + dy, -20);
+
 export const vocals: Member = {
   layout: { x: 100, y: 86, gap: 23, r: 13, mouth: 117, big: 1.35 },
   draw: () =>
-    body('vocals', 'M100 30C143 30 164 76 168 136S170 236 150 236H50C30 236 28 196 32 136S57 30 100 30Z', ['#d2705c', '#a43d30', '#6f241d'])
+    body('vocals', 'M100 30C143 30 164 76 168 136S170 236 150 236H50C30 236 28 196 32 136S57 30 100 30Z', SKIN.vocals)
     + stroke('M100 34C94 12 112 4 122 16', '#a43d30', 10) + faceSlot
     // the microphone on its stand, below the chin so the mouth stays in view
     + part('mic', stroke('M168 232V178L128 160', INK, 7) + stroke('M168 232V178L128 160', STEEL, 2.5)
       + `<g transform="rotate(-58 116 154)">${box(108, 154, 16, 30, 5, INK)}${box(106, 134, 20, 24, 10, STEEL)}${stroke('M108 141h16M108 147h16M108 153h16M113 135v22M119 135v22', '#6d736c', 1)}${box(106, 154, 20, 5, 2, '#e0a93c')}</g>`)
     + stroke('M132 162C190 190 150 240 184 236', INK, 3)
-    + part('hold', hand('vocals', 142, 172)) + part('free', hand('vocals', 46, 176))
+    + arm('armHold', SKIN.vocals, HOLD(0)) + part('hold', hand(SKIN.vocals, 'grip', 136, 169, 32, true))
+    + arm('armFree', SKIN.vocals, FREE(0, 0)) + part('free', hand(SKIN.vocals, 'open', 46, 178, -24))
     + dot(100, 196, 4, '#f3efe4') + shape('M80 156Q100 170 120 156L114 172H86Z', '#f3efe433'),
   face: (m) => {
     const w = m.word;
@@ -65,7 +69,10 @@ export const vocals: Member = {
   },
   move: (m, set) => {
     const held = m.word && isLong(m.word) ? 1 : 0;
-    set('free', `translate(${-held * 8} ${-held * 34 - (m.word ? m.level * 10 : 0)})`);
-    set('hold', `translate(0 ${m.word ? -2 : 0})`);
+    const dx = -held * 8, dy = -held * 34 - (m.word ? m.level * 10 : 0), lift = m.word ? -2 : 0;
+    set('free', `translate(${dx} ${dy})`);
+    reach(set, 'armFree', FREE(dx, dy));
+    set('hold', `translate(0 ${lift})`);
+    reach(set, 'armHold', HOLD(lift));
   },
 };

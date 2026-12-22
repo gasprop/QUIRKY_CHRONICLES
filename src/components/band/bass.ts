@@ -1,10 +1,13 @@
 /** The bassist: cool and unhurried, eyes mostly shut in the groove, looking up now and then. */
-import { body, box, CREAM, dot, faceSlot, hand, INK, type Member, part, shape, STEEL, stroke } from './kit';
+import { body, box, CREAM, dot, faceSlot, arm, hand, limb, reach, SKIN, INK, type Member, part, shape, STEEL, stroke } from './kit';
+
+const FRET = (x: number) => limb(152, 118, 156 + x, 146 - x * 0.32, 24);
+const PLUCK = (y: number) => limb(50, 126, 64, 167 + y, -28);
 
 export const bass: Member = {
   layout: { x: 100, y: 76, gap: 21, r: 12, mouth: 108 },
   draw: () =>
-    body('bass', 'M100 24C136 24 156 50 156 90V236H44V90C44 50 64 24 100 24Z', ['#478b8e', '#24565a', '#143437'])
+    body('bass', 'M100 24C136 24 156 50 156 90V236H44V90C44 50 64 24 100 24Z', SKIN.bass)
     + faceSlot
     // headphones
     + stroke('M43 78C36 -6 164 -6 157 78', INK, 9) + stroke('M50 58C58 14 142 14 150 58', '#ffffff30', 2)
@@ -18,7 +21,8 @@ export const bass: Member = {
     + box(58, 168, 14, 18, 2, INK) + box(82, 168, 8, 18, 2, INK) + box(34, 169, 10, 16, 2, STEEL) + dot(70, 196, 4.500, INK) + dot(86, 195, 4.500, INK)
     + [172, 175.5, 179].map((y) => stroke(`M38 ${y}H214`, CREAM, 0.9)).join('')
     + `</g>`
-    + part('fret', hand('bass', 156, 158, 12)) + part('pluck', hand('bass', 66, 186, 12)),
+    + arm('armFret', SKIN.bass, FRET(0)) + part('fret', hand(SKIN.bass, 'press', 154, 150, -18))
+    + arm('armPluck', SKIN.bass, PLUCK(0)) + part('pluck', hand(SKIN.bass, 'press', 68, 170, -34)),
   face: (m) => {
     if (!m.playing) return { lid: 0.25, smile: 0.6, brow: 0, open: 0, gazeY: 0 };
     const looking = m.now % 9000 > 7200;
@@ -26,8 +30,10 @@ export const bass: Member = {
   },
   move: (m, set) => {
     set('pluck', `translate(0 ${m.hit * 7})`);
+    reach(set, 'armPluck', PLUCK(m.hit * 7));
     // the left hand moves along the neck with the notes
     const fret = m.playing ? [0, -14, 7, -7][m.hits % 4] : 0;
     set('fret', `translate(${fret} ${-fret * 0.32})`);
+    reach(set, 'armFret', FRET(fret));
   },
 };

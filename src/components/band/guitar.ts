@@ -1,10 +1,13 @@
 /** The guitarist: watches the fretboard, strums down and up, and lifts to smile between phrases. */
-import { body, box, CREAM, dot, faceSlot, hand, INK, type Member, part, shape, STEEL, stroke, WOOD } from './kit';
+import { body, box, CREAM, dot, faceSlot, arm, hand, limb, reach, SKIN, INK, type Member, part, shape, STEEL, stroke, WOOD } from './kit';
+
+const FRET = (x: number) => limb(148, 116, 156 + x, 146 - x * 0.4, 24);
+const STRUM = (x: number, y: number) => limb(48, 130, 68 + x, 178 + y, -30);
 
 export const guitar: Member = {
   layout: { x: 100, y: 82, gap: 21, r: 12, mouth: 114 },
   draw: () =>
-    body('guitar', 'M100 26C118 26 130 40 146 72L174 190C182 220 168 236 144 236H56C32 236 18 220 26 190L54 72C70 40 82 26 100 26Z', ['#bd7a48', '#8a4b23', '#572b10'])
+    body('guitar', 'M100 26C118 26 130 40 146 72L174 190C182 220 168 236 144 236H56C32 236 18 220 26 190L54 72C70 40 82 26 100 26Z', SKIN.guitar)
     + faceSlot
     + stroke('M46 112Q100 164 158 178', INK, 7)
     // acoustic guitar
@@ -17,7 +20,8 @@ export const guitar: Member = {
     + box(38, 168, 9, 22, 2, '#3b2008')
     + [173, 176.5, 180, 183.5].map((y) => stroke(`M42 ${y}H196`, '#f8f3e6', 0.8)).join('')
     + `</g>`
-    + part('fret', hand('guitar', 156, 160, 12)) + part('strum', hand('guitar', 78, 186, 12) + shape('M86 188l8 4l-8 5Z', INK)),
+    + arm('armFret', SKIN.guitar, FRET(0)) + part('fret', hand(SKIN.guitar, 'press', 154, 150, -22))
+    + arm('armStrum', SKIN.guitar, STRUM(0, 0)) + part('strum', shape('M80 190l8 3l-7 7Z', CREAM, `stroke="${INK}" stroke-width="1.5"`) + hand(SKIN.guitar, 'grip', 72, 180, 34)),
   face: (m) => {
     if (!m.playing) return { lid: 0.1, smile: 0.65, brow: 0, open: 0, gazeY: 0 };
     const up = m.now % 7000 > 5200;
@@ -27,7 +31,9 @@ export const guitar: Member = {
     // each note is one stroke, down then up
     const down = m.hits % 2 ? 1 : -1;
     set('strum', `translate(${m.hit * down * 4} ${m.hit * down * 13})`);
+    reach(set, 'armStrum', STRUM(m.hit * down * 4, m.hit * down * 13));
     const fret = m.playing ? [0, -15, -6, 6][Math.floor(m.hits / 2) % 4] : 0;
     set('fret', `translate(${fret} ${-fret * 0.4})`);
+    reach(set, 'armFret', FRET(fret));
   },
 };

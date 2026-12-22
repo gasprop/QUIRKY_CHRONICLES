@@ -572,5 +572,47 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
   await tab.close();
 }
 
+// speed changes the tempo and leaves the pitch alone: the mock vocal stem is a steady 440 Hz tone
+{
+  const tab = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  tab.on('pageerror', (e) => errors.push(e.message));
+  await tab.addInitScript(() => {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to === this.context.destination && this instanceof DynamicsCompressorNode) {
+        const probe = (window.probe = this.context.createAnalyser());
+        probe.fftSize = 32768;
+        probe.smoothingTimeConstant = 0;
+        connect.call(this, probe);
+      }
+      return connect.call(this, to, ...rest);
+    };
+  });
+  await tab.goto(`${APP}/song/mock-six-stems`);
+  await tab.getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
+  await tab.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await tab.getByRole('button', { name: 'Solo vocals' }).click();
+  const heard = [];
+  for (const rate of ['0.5', '0.75', '1.25', '1.5', '1']) {
+    await tab.locator('label.speed select').first().selectOption(rate);
+    await tab.waitForTimeout(1600);
+    heard.push(await tab.evaluate(() => {
+      const bins = new Float32Array(window.probe.frequencyBinCount);
+      window.probe.getFloatFrequencyData(bins);
+      return Math.round((bins.indexOf(Math.max(...bins)) * window.probe.context.sampleRate) / window.probe.fftSize);
+    }));
+  }
+  check('the pitch holds at every speed', heard.every((hz) => Math.abs(hz - 440) < 6), heard.join());
+
+  // the band stands at the sides of the deck on a wide screen
+  await tab.getByRole('link', { name: 'Stem Vault home' }).click();
+  await tab.locator('.scene[data-layout="flanked"]').waitFor();
+  await tab.locator('.scene').scrollIntoViewIfNeeded();
+  const deck = await tab.locator('.plinth').boundingBox();
+  const middles = await tab.locator('.bandmate').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => r.x + r.width / 2));
+  check('the players flank the turntable', middles.length === 6 && middles.every((x) => x < deck.x + deck.width * 0.15 || x > deck.x + deck.width * 0.85));
+  await tab.close();
+}
+
 await browser.close();
 process.exit(failed ? 1 : 0);
