@@ -1,4 +1,5 @@
 import { type CSSProperties, useState } from 'react';
+import { FeatureCards } from '../components/FeatureCards';
 import { SongCard } from '../components/SongCard';
 import { SoundStage } from '../components/SoundStage';
 import { CHARACTER_IMAGE } from '../config';
@@ -6,27 +7,6 @@ import { songArt } from '../lib/art';
 import { fmt, titleCase } from '../lib/format';
 import { inApp, songPath } from '../lib/router';
 import type { Song } from '../lib/types';
-
-/** Three moving pictures of what a song page does. */
-const Apart = () => (
-  <span className="pic pic-apart" aria-hidden="true">
-    {['vocals', 'drums', 'bass', 'other'].map((stem) => (
-      <span key={stem} className={`lane stem-${stem}`}>{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--i': i, '--h': `${25 + ((i * 37 + stem.length * 23) % 70)}%` } as CSSProperties} />)}</span>
-    ))}
-  </span>
-);
-const Sing = () => (
-  <span className="pic pic-sing" aria-hidden="true">
-    {['la la laaa', 'na na naaa', 'oh oh ohhh'].map((line, i) => <b key={line} style={{ '--i': i } as CSSProperties}>{line}</b>)}
-  </span>
-);
-const Loop = () => (
-  <span className="pic pic-loop" aria-hidden="true">
-    <span className="ticks">{Array.from({ length: 34 }, (_, i) => <i key={i} style={{ height: `${20 + ((i * 53) % 65)}%` }} />)}</span>
-    <span className="range"><em>A</em><em>B</em></span>
-    <span className="head" />
-  </span>
-);
 
 /**
  * Two printed tapes crossing the page in opposite directions: the titles (tap one to play it) over what you can do with them.
@@ -103,14 +83,7 @@ export function Home({ songs, onOpen, goLibrary }: { songs: Song[]; onOpen: (slu
             </div>
           </section>
 
-          <section className="tiles" aria-label="What you can do">
-            {([['Take it apart', Apart], ['Sing along', Sing], ['Loop the hard part', Loop]] as const).map(([name, Pic]) => (
-              <a key={name} className="tile reveal" href={songPath(top.s.slug)} onClick={(e) => inApp(e, () => onOpen(top.s.slug))}>
-                <Pic />
-                <strong>{name}</strong>
-              </a>
-            ))}
-          </section>
+          <FeatureCards slug={top.s.slug} onOpen={onOpen} />
 
           <section className="page featured reveal" aria-label="Latest songs">
             <div className="page-head">
