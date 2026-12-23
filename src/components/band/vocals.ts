@@ -51,8 +51,8 @@ export const vocals: Member = {
     + part('mic', stroke('M168 232V178L128 160', INK, 7) + stroke('M168 232V178L128 160', STEEL, 2.5)
       + `<g transform="rotate(-58 116 154)">${box(108, 154, 16, 30, 5, INK)}${box(106, 134, 20, 24, 10, STEEL)}${stroke('M108 141h16M108 147h16M108 153h16M113 135v22M119 135v22', '#6d736c', 1)}${box(106, 154, 20, 5, 2, '#e0a93c')}</g>`)
     + stroke('M132 162C190 190 150 240 184 236', INK, 3)
-    + arm('armHold', SKIN.vocals, HOLD(0)) + part('hold', hand(SKIN.vocals, 'grip', 137, 170, -58, true))
-    + arm('armFree', SKIN.vocals, FREE(0, 0)) + part('free', hand(SKIN.vocals, 'open', 46, 178, -24))
+    + arm('armHold', SKIN.vocals, HOLD(0)) + part('hold', hand('grip', 137, 170, -58, true))
+    + arm('armFree', SKIN.vocals, FREE(0, 0)) + part('free', hand('open', 46, 178, -24))
     + dot(100, 196, 4, '#f3efe4') + shape('M80 156Q100 170 120 156L114 172H86Z', '#f3efe433'),
   face: (m) => {
     const w = m.word;

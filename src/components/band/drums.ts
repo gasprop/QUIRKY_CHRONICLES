@@ -21,8 +21,8 @@ export const drums: Member = {
     + part('kick', dot(100, 210, 34, RED) + dot(100, 210, 28, CREAM) + dot(100, 210, 28, 'none', `stroke="${STEEL}" stroke-width="3"`)
       + shape('M100 192l5 12 13 1-10 9 3 13-11-7-11 7 3-13-10-9 13-1Z', MUSTARD))
     + arm('armL', SKIN.drums, limb(38, 128, 42, 147, -24)) + arm('armR', SKIN.drums, limb(162, 128, 158, 147, 24))
-    + part('left', stick(34, 143, 84, 180) + hand(SKIN.drums, 'grip', 46, 152, 126))
-    + part('right', stick(166, 143, 116, 180) + hand(SKIN.drums, 'grip', 154, 152, -126, true)),
+    + part('left', stick(34, 143, 84, 180) + hand('grip', 46, 152, 126))
+    + part('right', stick(166, 143, 116, 180) + hand('grip', 154, 152, -126, true)),
   face: (m) => {
     if (!m.playing) return { lid: 0.1, gazeY: 0, smile: 0.6, brow: 0, knit: 0, open: 0 };
     const driving = m.energy > 0.45;

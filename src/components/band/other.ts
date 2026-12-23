@@ -15,8 +15,8 @@ export const other: Member = {
     + [42, 62].map((x, i) => part(`dial${i}`, dot(x, 206, 8, INK) + stroke(`M${x} 206v-7`, CREAM, 2))).join('')
     + Array.from({ length: 8 }, (_, i) => `<rect data-part="pad${i}" x="${86 + (i % 4) * 22}" y="${175 + Math.floor(i / 4) * 21}" width="18" height="17" rx="3" fill="${PADS[i % 4]}" stroke="${INK}" stroke-width="1.5" opacity=".45"/>`).join('')
     + stroke('M26 170C8 140 30 130 14 112', STEEL, 2) + dot(14, 112, 4, RED) + shape('M16 222h168v8H16Z', '#0002')
-    + arm('armDial', SKIN.other, limb(34, 138, 44, 188, -26)) + part('dialHand', hand(SKIN.other, 'point', 45, 188, -4))
-    + arm('armPad', SKIN.other, PAD(0, 0)) + part('padHand', hand(SKIN.other, 'point', 146, 172, 8)),
+    + arm('armDial', SKIN.other, limb(34, 138, 44, 188, -26)) + part('dialHand', hand('point', 45, 188, -4))
+    + arm('armPad', SKIN.other, PAD(0, 0)) + part('padHand', hand('point', 146, 172, 8)),
   face: (m) => {
     if (!m.playing) return { lid: 0.1, smile: 0.6, brow: 0, open: 0, gazeY: 0 };
     const feeling = m.energy > 0.55 && m.now % 6000 > 3600;

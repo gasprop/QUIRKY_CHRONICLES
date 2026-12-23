@@ -20,8 +20,8 @@ export const guitar: Member = {
     + box(38, 168, 9, 22, 2, '#3b2008')
     + [173, 176.5, 180, 183.5].map((y) => stroke(`M42 ${y}H196`, '#f8f3e6', 0.8)).join('')
     + `</g>`
-    + arm('armFret', SKIN.guitar, FRET(0)) + part('fret', hand(SKIN.guitar, 'fret', 156, 156, -22))
-    + arm('armStrum', SKIN.guitar, STRUM(0, 0)) + part('strum', hand(SKIN.guitar, 'pick', 72, 178, 14) + shape('M83 180l9 3l-8 8Z', CREAM, `stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"`)),
+    + arm('armFret', SKIN.guitar, FRET(0)) + part('fret', hand('fret', 156, 156, -22))
+    + arm('armStrum', SKIN.guitar, STRUM(0, 0)) + part('strum', hand('pick', 72, 178, 14) + shape('M83 180l9 3l-8 8Z', CREAM, `stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"`)),
   face: (m) => {
     if (!m.playing) return { lid: 0.1, smile: 0.65, brow: 0, open: 0, gazeY: 0 };
     const up = m.now % 7000 > 5200;

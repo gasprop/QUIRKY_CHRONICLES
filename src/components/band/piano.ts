@@ -18,8 +18,8 @@ export const piano: Member = {
     + [20, 32, 44].map((x) => dot(x, 178.5, 2.4, STEEL)).join('') + box(150, 176, 28, 5, 2, MUSTARD)
     + Array.from({ length: 15 }, (_, i) => `<path data-part="key${i}" d="M${14.5 + i * KEY} 184h10.4l.6 22h-11.6Z" fill="${CREAM}"/>`).join('')
     + [0, 1, 3, 4, 5, 7, 8, 10, 11, 12].map((i) => box(22 + i * KEY, 184, 7, 13, 1.5, INK)).join('')
-    + arm('armL', SKIN.piano, LEFT(0, 0)) + part('left', hand(SKIN.piano, 'press', 62, 187, 6))
-    + arm('armR', SKIN.piano, RIGHT(0, 0)) + part('right', hand(SKIN.piano, 'press', 138, 187, -6, true)),
+    + arm('armL', SKIN.piano, LEFT(0, 0)) + part('left', hand('press', 62, 187, 6))
+    + arm('armR', SKIN.piano, RIGHT(0, 0)) + part('right', hand('press', 138, 187, -6, true)),
   face: (m) => {
     if (!m.playing) return { lid: 0.12, smile: 0.65, brow: 0, open: 0, gazeY: 0 };
     const swelling = m.energy > 0.5;

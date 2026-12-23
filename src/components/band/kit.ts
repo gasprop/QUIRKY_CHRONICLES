@@ -83,11 +83,19 @@ function armCurves([sx, sy, cx, cy, hx, hy]: Limb) {
     const t = from + ((to - from) * i) / 12, u = 1 - t;
     return `${i ? 'L' : 'M'}${(u * u * sx + 2 * u * t * cx + t * t * hx).toFixed(1)} ${(u * u * sy + 2 * u * t * cy + t * t * hy).toFixed(1)}`;
   }).join('');
+  // where the glove's cuff sits: a set distance back from the wrist, however long the arm is
+  const gap = (t: number) => Math.hypot((1 - t) * (1 - t) * sx + 2 * (1 - t) * t * cx + (t * t - 1) * hx, (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * cy + (t * t - 1) * hy);
+  let at = 1;
+  while (at > 0.3 && gap(at) < 16) at -= 0.02;
+  const cuff = [
+    { name: 'cuff-rim', d: piece(at - 0.09, at + 0.09), width: 20 },
+    { name: 'cuff-cloth', d: piece(at - 0.06, at + 0.06), width: 16 },
+  ];
   return WIDTHS.flatMap(([name, length, width]) => [
     // the outline starts a little way down, so the shoulder grows out of the body
     { name: `${name}-edge`, d: piece(Math.min(0.12, length * 0.5), length), width: width + 4 },
     { name: `${name}-skin`, d: piece(0, length), width },
-  ]).concat({ name: 'light', d: piece(0.22, 0.8), width: 2.6 });
+  ]).concat({ name: 'light', d: piece(0.22, 0.6), width: 2.6 }, ...cuff);
 }
 /** The arm as drawn. Its paths are parts, so it can follow a moving hand. */
 export const arm = (name: string, [light, colour, dark]: Tones, limb: Limb) => {
@@ -99,16 +107,18 @@ export const arm = (name: string, [light, colour, dark]: Tones, limb: Limb) => {
   const fade = (key: string, ink: string, from: number, to: number) => `<linearGradient id="${id}-${key}" gradientUnits="userSpaceOnUse" x1="${sx}" y1="${sy}" x2="${cx}" y2="${cy}"><stop offset="${from}" stop-color="${ink}" stop-opacity="0"/><stop offset="${to}" stop-color="${ink}"/></linearGradient>`;
   return `<defs>${fade('e', dark, 0.3, 0.85)}${fade('s', colour, 0.05, 0.55)}</defs>`
     + of('edge').map((c) => path(c, `url(#${id}-e)`)).join('') + of('skin').map((c) => path(c, `url(#${id}-s)`)).join('')
-    + of('light').map((c) => path(c, light, 'opacity=".5"')).join('');
+    + of('light').map((c) => path(c, light, 'opacity=".5"')).join('')
+    + [path(of('rim')[0], INK), path(of('cloth')[0], GLOVE)].join('').replace(/stroke-linecap="round"/g, 'stroke-linecap="butt"');
 };
 export const reach = (set: Parts, name: string, limb: Limb) => armCurves(limb).forEach((c) => set(`${name}-${c.name}`, c.d, 'd'));
 
 /**
- * Mitten hands, drawn round the middle of the palm: one solid shape and a thumb, with short notches for the fingers.
- * Separate fingers turn into a tangle at the size these are seen.
+ * White cartoon gloves, drawn round the middle of the palm: one puffy shape and a thumb, short notches for the
+ * fingers and three stitches on the back. The cuff belongs to the arm.
  * grip: a fist round a stick or a handle. fret: fingers up over a neck. press: fingers down on keys.
  * pick: pinching a plectrum. pluck: fingers over the strings. open: a raised hand. point: one finger out.
  */
+const GLOVE = '#fbf6e9', FOLD = '#d8ceb6';
 interface Pose { mitt: string; notches: string; thumb: string; flipY?: boolean }
 // four soft fingertips along the bottom edge
 const PADDLE = 'M-10.5 -8C-6 -13 6 -13 10.5 -8C13 -4 13 3 12 8C11.5 13 7 13.5 6 10C5.5 15.5 .5 15.5 0 11.5C-.5 15.5 -5.500 15.5 -6 10.5C-7 14 -12 13 -12 8C-13 2 -13 -4 -10.5 -8Z';
@@ -123,13 +133,13 @@ const HANDS: Record<'grip' | 'fret' | 'press' | 'pick' | 'pluck' | 'open' | 'poi
   open: { mitt: 'M-9.500 5C-12 -2 -11 -11 -9 -15C-7.500 -19 -3.500 -18.500 -3 -15C-2.500 -21 3 -21 3.500 -16C5 -20 9.500 -18.500 9.500 -14C12.500 -15 13.500 -11 12.500 -6C13 2 11 8 6 11C0 14 -7 11 -9.500 5Z', notches: 'M-3 -15V-8M3.500 -16V-8M9.500 -14V-8', thumb: 'M-7 3Q-14 2 -16 -6' },
   point: { mitt: 'M-10 -7C-7 -12 6 -13 10 -7C13 -2 12 5 8 7C4 9 0 8 -2 7L-2.500 15C-3 19.500 -9.500 19.500 -9.500 15L-10 5C-12.500 1 -12.500 -3 -10 -7Z', notches: 'M3 7.500V2M8 7V2.500', thumb: 'M-7 -5Q2 -5 5 0' },
 };
-export function hand([light, colour, dark]: Tones, pose: keyof typeof HANDS, x: number, y: number, turn = 0, flip = false): string {
+export function hand(pose: keyof typeof HANDS, x: number, y: number, turn = 0, flip = false): string {
   const { mitt, notches, thumb, flipY } = HANDS[pose];
-  return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${flip ? -1.1 : 1.1} ${flipY ? -1.1 : 1.1})">`
-    + shape(mitt, light, `stroke="${dark}" stroke-width="2.200" stroke-linejoin="round"`)
-    + oval(-2, 2, 6.500, 5.500, `${colour}40`)
-    + stroke(notches, dark, 1.500)
-    + stroke(thumb, dark, 9) + stroke(thumb, light, 5) + '</g>';
+  return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${flip ? -1.18 : 1.18} ${flipY ? -1.18 : 1.18})">`
+    + shape(mitt, GLOVE, `stroke="${INK}" stroke-width="2.200" stroke-linejoin="round"`)
+    + oval(-3, 4, 7, 4.500, FOLD, 'opacity=".75"')
+    + stroke(notches, INK, 1.500) + stroke('M-4.500 -6.500V-1.500M0 -7.500V-1.500M4.500 -6.500V-1.500', INK, 1.200)
+    + stroke(thumb, INK, 9.400) + stroke(thumb, GLOVE, 5.400) + '</g>';
 }
 
 /** The empty group the face is drawn into. */

@@ -21,8 +21,8 @@ export const bass: Member = {
     + box(58, 168, 14, 18, 2, INK) + box(82, 168, 8, 18, 2, INK) + box(34, 169, 10, 16, 2, STEEL) + dot(70, 196, 4.500, INK) + dot(86, 195, 4.500, INK)
     + [172, 175.5, 179].map((y) => stroke(`M38 ${y}H214`, CREAM, 0.9)).join('')
     + `</g>`
-    + arm('armFret', SKIN.bass, FRET(0)) + part('fret', hand(SKIN.bass, 'fret', 156, 154, -18))
-    + arm('armPluck', SKIN.bass, PLUCK(0)) + part('pluck', hand(SKIN.bass, 'pluck', 66, 172, -26)),
+    + arm('armFret', SKIN.bass, FRET(0)) + part('fret', hand('fret', 156, 154, -18))
+    + arm('armPluck', SKIN.bass, PLUCK(0)) + part('pluck', hand('pluck', 66, 172, -26)),
   face: (m) => {
     if (!m.playing) return { lid: 0.25, smile: 0.6, brow: 0, open: 0, gazeY: 0 };
     const looking = m.now % 9000 > 7200;
