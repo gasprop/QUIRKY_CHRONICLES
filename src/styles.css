@@ -121,9 +121,10 @@ h2 { font-size: .8rem; color: var(--ink); text-transform: uppercase; letter-spac
 .finale canvas { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; }
 .finale h2 { margin: 0; font: 400 1px/1 var(--display); }
 .finale h2 > span { position: absolute; left: 0; right: 0; display: grid; justify-items: center; letter-spacing: .025em; white-space: nowrap; line-height: 1; }
-.finale h2 > span { opacity: .8; will-change: scale; }
+.finale h2 > span { will-change: scale; }
+.finale h2 .near { opacity: .9; }
 .finale h2 .far { z-index: 1; top: 7%; font-size: min(29vw, 44svh); scale: calc(1 + var(--bass, 0) * .025); }
-.finale h2 .near { z-index: 3; bottom: calc(2% + var(--lift, 0px)); font-size: min(21vw, 27svh); scale: calc(1 + var(--beat, 0) * .045); }
+.finale h2 .near { z-index: 3; bottom: calc(2% + var(--lift, 0px)); font-size: min(24vw, 31svh); scale: calc(1 + var(--beat, 0) * .045); }
 .finale h2 b { grid-area: 1 / 1; font-weight: 400; padding: 0 .03em; }
 /* the solid sides of the letters */
 .finale h2 .far b:first-child { color: #5b1f17; text-shadow: 0.55px 1px 0 #5b1f17,1.10px 2px 0 #5b1f17,1.65px 3px 0 #5b1f17,2.20px 4px 0 #5b1f17,2.75px 5px 0 #5b1f17,3.30px 6px 0 #5b1f17,3.85px 7px 0 #5b1f17,4.40px 8px 0 #5b1f17,4.95px 9px 0 #5b1f17,5.50px 10px 0 #5b1f17,6.05px 11px 0 #5b1f17,6.60px 12px 0 #5b1f17,7.15px 13px 0 #5b1f17,7.70px 14px 0 #5b1f17,8.25px 15px 0 #5b1f17,8.80px 16px 0 #5b1f17,9.35px 17px 0 #5b1f17,9.90px 18px 0 #5b1f17, 10px 30px 34px #000c; }
@@ -149,7 +150,7 @@ h2 { font-size: .8rem; color: var(--ink); text-transform: uppercase; letter-spac
   .finale-stage { height: max(560px, 100svh); }
   .finale-note { top: 28px; bottom: auto; }
   .finale h2 .far { top: 17%; font-size: min(33vw, 25svh); }
-  .finale h2 .near { bottom: calc(9% + var(--lift, 0px)); font-size: min(32vw, 20svh); }
+  .finale h2 .near { bottom: calc(9% + var(--lift, 0px)); font-size: min(35vw, 22.5svh); }
   .finale img { height: auto; width: min(84vw, 42svh); bottom: calc(14% + var(--lift, 0px) / 2); }
   .finale-note { left: 24px; right: 24px; max-width: none; top: 44px; text-align: center; }
   .finale .cta { right: 50%; translate: 50% 0; bottom: calc(26px + var(--lift, 0px)); white-space: nowrap; }
