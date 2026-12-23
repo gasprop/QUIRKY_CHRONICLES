@@ -546,10 +546,20 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
   await singer.close();
 
   // the logo brings you back to the top from anywhere, on this page too
-  await tab.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await tab.evaluate(() => scrollTo(0, 700));
   await tab.getByRole('link', { name: 'Stem Vault home' }).click();
   await tab.waitForFunction(() => scrollY === 0, null, { timeout: 4000 }).catch(() => {});
   check('the logo scrolls home to the hero', (await tab.evaluate(() => scrollY)) === 0);
+
+  // the closing poster has the whole screen to itself
+  const navShown = () => tab.locator('.nav').evaluate((el) => getComputedStyle(el).visibility === 'visible');
+  await tab.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await tab.waitForFunction(() => getComputedStyle(document.querySelector('.nav')).visibility === 'hidden', null, { timeout: 4000 }).catch(() => {});
+  check('the navigation steps aside for the footer', !(await navShown()));
+  await tab.getByRole('button', { name: 'Back to top' }).dispatchEvent('click'); // the card for a finished song may lie over it
+  await tab.waitForFunction(() => scrollY === 0, null, { timeout: 4000 }).catch(() => {});
+  await tab.waitForTimeout(600);
+  check('and returns at the top', await navShown());
 
   // paragraphs: a section of the song is set apart from the next
   await tab.goto(`${APP}/song/mock-four-stems`);
