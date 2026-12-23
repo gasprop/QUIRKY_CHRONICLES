@@ -63,7 +63,6 @@ export function Home({ songs, loaded, onOpen, onLoad, goLibrary }: { songs: Song
         <SoundStage />
         <div className="tagline">
           <p className="eyebrow">Stems · Loops · Lyrics</p>
-          <p>Pull any song apart and sing along.</p>
         </div>
         <h1 aria-label="Stem Vault"><span>STEM</span><span>VAULT</span></h1>
         <img className={`character ${risen ? 'in' : ''}`} src={CHARACTER_IMAGE} alt="Woman in red headphones holding a vinyl record"
