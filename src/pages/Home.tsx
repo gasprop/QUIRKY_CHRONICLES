@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { FeatureCards } from '../components/FeatureCards';
 import { SongCard } from '../components/SongCard';
 import { SoundStage } from '../components/SoundStage';
+import { Finale } from '../components/Finale';
 import { SpinStage } from '../components/SpinStage';
 import { CHARACTER_IMAGE } from '../config';
 import { songArt } from '../lib/art';
@@ -100,6 +101,8 @@ export function Home({ songs, loaded, onOpen, onLoad, goLibrary }: { songs: Song
             </dl>
             <a className="cta flat" href="/library" onClick={(e) => inApp(e, goLibrary)}>Open library <span aria-hidden="true">↗</span></a>
           </section>
+
+          <Finale />
         </>
       )}
     </main>
