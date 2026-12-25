@@ -8,6 +8,16 @@ export const ARTIST_ART = [
   'alisha-chinai', 'caralisa-monterio', 'krishnakali-saha', 'vishal-shekhar', 'sachin-jigar',
 ] as const;
 
+/**
+ * The catalog credits several people per song, so "Arijit Singh, Alisha Chinai,
+ * Pritam" has to count for each of them. Hyphenated duos (Vishal-Shekhar,
+ * Sachin-Jigar) are one act and stay whole.
+ */
+export function creditNames(credit: string): string[] {
+  const parts = credit.split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*/i);
+  return [...new Set(parts.map((p) => p.trim()).filter(Boolean))];
+}
+
 export function artistSlug(name: string): string {
   return name
     .normalize('NFKD')

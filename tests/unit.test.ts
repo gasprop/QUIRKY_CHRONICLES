@@ -8,6 +8,7 @@ import { activeCue, groupLines } from '../src/lib/lyrics';
 import { createPlaylist, duplicatePlaylist, history, noteHeard, playlists, removePlaylist, restorePlaylist, setPlaylistSlugs } from '../src/lib/prefs';
 import { compact } from '../src/lib/format';
 import { discoverPath, parseRoute } from '../src/lib/router';
+import { creditNames, artistSlug } from '../src/lib/artists';
 
 describe('transport position', () => {
   it('advances by rate and clamps at the end', () => {
@@ -159,5 +160,19 @@ describe('discover addresses', () => {
   it('sends the old addresses to the right tab', () => {
     expect(parseRoute('/users')).toMatchObject({ page: 'discover', tab: 'users' });
     expect(parseRoute('/top')).toMatchObject({ page: 'discover', tab: 'songs' });
+  });
+});
+
+describe('artist credits', () => {
+  it('splits a credit string into the people on it', () => {
+    expect(creditNames('Arijit Singh, Caralisa Monteiro, Vishal-Shekhar')).toEqual(['Arijit Singh', 'Caralisa Monteiro', 'Vishal-Shekhar']);
+    expect(creditNames('Mohammed Irfan, Arijit Singh & Saim Bhat')).toEqual(['Mohammed Irfan', 'Arijit Singh', 'Saim Bhat']);
+    expect(creditNames('Praagya & Jvstsayin')).toEqual(['Praagya', 'Jvstsayin']);
+  });
+
+  it('keeps hyphenated duos whole and slugs cleanly', () => {
+    expect(creditNames('Sachin-Jigar')).toEqual(['Sachin-Jigar']);
+    expect(artistSlug('Vishal-Shekhar')).toBe('vishal-shekhar');
+    expect(artistSlug('AFUSIC')).toBe('afusic');
   });
 });

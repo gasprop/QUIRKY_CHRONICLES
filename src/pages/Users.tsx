@@ -9,7 +9,7 @@ import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
 import { discoverPath, inApp, type DiscoverTab } from '../lib/router';
 import { ArtistsSection } from './Artists';
 import { ArtistFace } from '../components/ArtistFace';
-import { artistSlug } from '../lib/artists';
+import { artistSlug, creditNames } from '../lib/artists';
 import { toast } from '../lib/ui';
 import { incognito, type Playlist } from '../lib/prefs';
 import type { Song } from '../lib/types';
@@ -226,7 +226,7 @@ export function UserPage({ username, songs, navigate }: {
     const byArtist = new Map<string, number>();
     for (const [slug, n] of Object.entries(stats.bySlug)) {
       const song = songs.find((s) => s.slug === slug);
-      if (song) byArtist.set(song.artist, (byArtist.get(song.artist) ?? 0) + n);
+      if (song) for (const name of creditNames(song.artist)) byArtist.set(name, (byArtist.get(name) ?? 0) + n);
     }
     return [...byArtist.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   })();

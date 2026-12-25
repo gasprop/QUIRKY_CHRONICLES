@@ -1,7 +1,7 @@
 import { ArtistFace } from '../components/ArtistFace';
 import { Cover } from '../components/Cover';
 import { Icon } from '../components/Icon';
-import { artistSlug } from '../lib/artists';
+import { artistSlug, creditNames } from '../lib/artists';
 import { discoverPath, inApp } from '../lib/router';
 import type { Song } from '../lib/types';
 
@@ -9,10 +9,13 @@ import type { Song } from '../lib/types';
 export function artistsOf(songs: Song[]): { name: string; slug: string; songs: Song[] }[] {
   const bySlug = new Map<string, { name: string; slug: string; songs: Song[] }>();
   for (const song of songs) {
-    const slug = artistSlug(song.artist);
-    const row = bySlug.get(slug) ?? { name: song.artist, slug, songs: [] };
-    row.songs.push(song);
-    bySlug.set(slug, row);
+    for (const name of creditNames(song.artist)) {
+      const slug = artistSlug(name);
+      if (!slug) continue;
+      const row = bySlug.get(slug) ?? { name, slug, songs: [] };
+      row.songs.push(song);
+      bySlug.set(slug, row);
+    }
   }
   return [...bySlug.values()].sort((a, b) => b.songs.length - a.songs.length || a.name.localeCompare(b.name));
 }
