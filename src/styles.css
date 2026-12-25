@@ -787,3 +787,8 @@ p.who { padding: 0 4px; }
 .feed-byline { display: inline-flex; align-items: center; gap: 5px; }
 .user-row.suggest-row { margin-bottom: 0; }
 .who-link { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+
+/* collage covers fill the square at any song count: 1 fills all, 2 halves, 3 = big + two stacked, 4 = 2x2 */
+.collage.n1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.collage.n2 { grid-template-rows: 1fr; }
+.collage.n3 > span:first-child { grid-row: span 2; }
