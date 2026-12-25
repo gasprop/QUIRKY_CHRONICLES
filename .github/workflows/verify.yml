@@ -34,5 +34,9 @@ jobs:
       - run: npm ci
       - name: Verify dataset + deployed site
         env:
-          APP_URL: ${{ inputs.app_url || vars.APP_URL || 'https://quirky-chronicles.vercel.app' }}
+          APP_URL: ${{ inputs.app_url || vars.APP_URL || 'https://stemv.in' }}
         run: node scripts/verify-live.mjs
+      - name: Check the indexing surface
+        env:
+          BASE_URL: ${{ inputs.app_url || vars.APP_URL || 'https://stemv.in' }}
+        run: node scripts/seo-check.mjs

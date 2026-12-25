@@ -66,6 +66,9 @@ export function Home({ songs, loaded, onOpen, onLoad, goLibrary }: { songs: Song
         </div>
         <h1 aria-label="Stem Vault"><span>STEM</span><span>VAULT</span></h1>
         <img className={`character ${risen ? 'in' : ''}`} src={CHARACTER_IMAGE} alt="Woman in red headphones holding a vinyl record"
+          srcSet="/character-480.webp 480w, /character-720.webp 720w, /character.webp 981w"
+          sizes="(max-width: 560px) 72vw, (max-width: 900px) 42vw, 360px"
+          width={981} height={1300} decoding="async" fetchPriority="high"
           ref={(el) => { if (el && !risen) el.decode().catch(() => {}).then(() => requestAnimationFrame(() => setRisen(true))); }} />
         <a className="cta" href="/library" onClick={(e) => inApp(e, goLibrary)}>Open library <span aria-hidden="true">↗</span></a>
       </section>

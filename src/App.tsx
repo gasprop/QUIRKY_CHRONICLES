@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Player } from './components/Player';
 import { SongMenu } from './components/SongMenu';
 import { TopNav } from './components/TopNav';
@@ -10,6 +10,7 @@ import { fetchCatalog } from './lib/catalog';
 import { session } from './lib/prefs';
 import { arrived, setContext } from './lib/queue';
 import { songPath, useRoute } from './lib/router';
+import { seoFor, useSeo } from './lib/seo';
 import { toastText } from './lib/ui';
 import type { Catalog, Song } from './lib/types';
 import { Home } from './pages/Home';
@@ -99,16 +100,9 @@ export function App() {
     if (navigator.mediaSession) navigator.mediaSession.metadata = null;
   };
 
-  const discoverTitle = route.page === 'discover'
-    ? { artists: 'Artists', songs: 'Top songs', playlists: 'Top playlists', listeners: 'Top listeners', users: 'People' }[route.tab]
-    : 'Discover';
-  const PAGES: Partial<Record<typeof route.page, string>> = {
-    library: 'Library', playlists: 'Playlists', playlist: 'Playlist', art: 'Artwork',
-    login: 'Account', discover: discoverTitle, feed: 'Feed',
-    user: route.page === 'user' ? `@${route.username}` : undefined,
-  };
-  const title = onSong ? `${now.title} — ${now.artist}` : PAGES[route.page] ?? null;
-  useEffect(() => { document.title = title ? `${title} · Stem Vault` : 'Stem Vault — Quirky Chronicles'; }, [title]);
+  // Title, description, canonical and share tags all follow the route (see src/lib/seo.ts).
+  const seo = useMemo(() => seoFor(route, songs), [route, songs]);
+  useSeo(seo);
 
   /** Opening from a list starts the song; returning to the one already loaded leaves it as it is. */
   const open = (next: string, context?: string[]) => {

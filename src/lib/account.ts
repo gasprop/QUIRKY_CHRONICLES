@@ -81,7 +81,7 @@ export async function refreshUnread() {
   unreadSubs.forEach((f) => f());
 }
 /** Bump when an artwork file is replaced — avatars are cached as immutable for a year. */
-const AVATAR_VERSION = 2;
+const AVATAR_VERSION = 3;
 export const avatarUrl = (u: { username: string; avatar?: number; isOfficial?: boolean }) =>
   `${u.isOfficial ? '/avatars/p29.jpg' : `/avatars/p${String((u.avatar ?? avatarIndexFor(u.username)) + 1).padStart(2, '0')}.jpg`}?v=${AVATAR_VERSION}`;
 

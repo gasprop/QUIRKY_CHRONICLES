@@ -24,6 +24,16 @@ function page(res, status, body, cacheSeconds = 0) {
   res.end(body);
 }
 
+/** A playlist that is gone (or was never there) answers 404 so it never joins the index. */
+function notFound(res) {
+  const html = '<!doctype html><html lang="en-IN"><head><meta charset="utf-8" />'
+    + '<title>Playlist not found · Stem Vault</title><meta name="robots" content="noindex,follow" />'
+    + '</head><body style="font:16px/1.5 system-ui;padding:40px;background:#e3ddcd;color:#1c1a16">'
+    + '<h1 style="font-size:1.4rem">That playlist is not in the vault</h1>'
+    + '<p><a href="/library">Open the library</a> · <a href="/">Home</a></p></body></html>';
+  return page(res, 404, html);
+}
+
 let shellCache = null;
 
 /** The built index.html, so the injected page is still the real app. */
@@ -43,16 +53,22 @@ export default handler(async (req, res) => {
   const proto = req.headers['x-forwarded-proto'] || 'https';
   const origin = `${proto}://${host}`;
 
+  if (!/^[0-9a-fA-F]{24}$/.test(id)) return notFound(res);
+
   let title = 'Stem Vault — Quirky Chronicles';
   let description = 'A stem mixer and practice room: listen, loop and sing along.';
-  let image = `${origin}/icon-512.png`;
+  let image = `${origin}/og-default.jpg`;
   let canonical = `${origin}/`;
+  let tracks = 0;
+  let author = '';
+  let found = false;
 
-  if (/^[0-9a-fA-F]{24}$/.test(id)) {
+  {
     try {
       const d = await db();
       const doc = await d.collection('playlists').findOne({ _id: new ObjectId(id) });
       if (doc && doc.visibility !== 'private') {
+        found = true;
         const owner = await d.collection('users').findOne({ _id: doc.ownerId }, { projection: { username: 1, name: 1 } });
         const n = Array.isArray(doc.slugs) ? doc.slugs.length : 0;
         title = `${doc.name} · Stem Vault`;
@@ -64,9 +80,13 @@ export default handler(async (req, res) => {
         const art = typeof doc.cover === 'string' && doc.cover.startsWith('art:') ? doc.cover.slice(4) : null;
         if (art && ART.has(art)) image = `${origin}/playlist-art/${art}.jpg`;
         canonical = `${origin}/p/${id}`;
+        tracks = n;
+        author = owner ? owner.name : '';
       }
-    } catch { /* a bad id or a cold database still deserves a generic card */ }
+    } catch { return page(res, 503, 'Unavailable'); } // a cold database must not look like a dead playlist
   }
+
+  if (!found) return notFound(res);
 
   let html;
   try { html = await shell(origin); } catch { return page(res, 502, 'Unavailable'); }
@@ -84,6 +104,18 @@ export default handler(async (req, res) => {
     `<meta name="twitter:description" content="${esc(description)}" />`,
     `<meta name="twitter:image" content="${esc(image)}" />`,
     `<meta name="description" content="${esc(description)}" />`,
+    `<meta name="robots" content="index,follow" />`,
+    `<link rel="canonical" href="${esc(canonical)}" />`,
+    `<script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'MusicPlaylist',
+      name: title.replace(/ · Stem Vault$/, ''),
+      url: canonical,
+      numTracks: tracks,
+      ...(author ? { author: { '@type': 'Person', name: author } } : {}),
+      description,
+      image,
+    }).replace(/</g, '\\u003c')}</script>`,
   ].join('');
 
   const document = html
