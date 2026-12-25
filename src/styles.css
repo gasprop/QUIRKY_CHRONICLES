@@ -255,8 +255,12 @@ progress { accent-color: var(--red); width: 110px; }
 @keyframes bars { 0% { scale: 1 .35; } 60% { scale: 1 1; } 100% { scale: 1 .6; } }
 .nav a { text-decoration: none; color: inherit; }
 .nav .brand { display: flex; align-items: center; gap: 8px; margin: 0; font: 400 1.25rem var(--display); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-.nav nav { display: flex; gap: 4px; }
-.nav nav a { position: relative; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px; border-radius: 99px; font-size: .84rem; font-weight: 700; }
+/* The strip shrinks and scrolls rather than pushing an item off the edge — at 320px a
+   phone cannot hold five icons plus the account button, and neither can a 768px tablet
+   hold six labels plus the brand. */
+.nav nav { display: flex; gap: 4px; flex: 0 1 auto; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.nav nav::-webkit-scrollbar { display: none; }
+.nav nav a { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 6px; height: 36px; padding: 0 13px; border-radius: 99px; font-size: .84rem; font-weight: 700; }
 .nav nav a:hover { background: #1c2b2912; }
 .nav nav a.on { background: var(--ink); color: var(--cream); }
 .app { padding-top: var(--nav); }
@@ -588,12 +592,21 @@ video { display: block; width: 100%; max-height: 34dvh; aspect-ratio: 16 / 9; bo
 @media (max-width: 560px) {
   :root { --nav: 52px; }
   .nav .brand span { display: none; }
-  .nav { padding-inline: 14px; }
+  .nav { padding-inline: 14px; gap: 6px; }
   .nav[data-floating]::before { inset: 2px 6px; }
-  .nav nav { gap: 2px; }
-  .nav nav a { flex-direction: column; justify-content: center; gap: 1px; height: 42px; min-width: 58px; padding: 0 6px; border-radius: 14px; font-size: .62rem; }
+  .nav nav { flex: 1 1 auto; gap: 2px; scroll-snap-type: x proximity; }
+  .nav nav a {
+    scroll-snap-align: center;
+    flex-direction: column; justify-content: center; gap: 1px;
+    height: 42px; min-width: 58px; padding: 0 6px; border-radius: 14px; font-size: .62rem;
+  }
   .nav nav a.to-home { display: none; }
   .np-actions .icon.wide { display: none; }
+}
+/* the smallest phones: tighten before we scroll */
+@media (max-width: 430px) {
+  .nav nav a { min-width: 48px; padding: 0 4px; font-size: .58rem; }
+  .nav .brand img { width: 24px; height: 24px; }
 }
 /* the narrowest phones */
 @media (max-width: 360px) {

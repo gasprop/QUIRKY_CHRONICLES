@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { prefetch, useMe, useUnread } from '../lib/account';
 import { incognito } from '../lib/prefs';
 import { inApp, songPath, type Route } from '../lib/router';
@@ -24,6 +24,11 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
     ...(nowSlug ? [{ label: 'Listening', icon: 'listen' as const, path: songPath(nowSlug), on: route.page === 'song' }] : []),
   ];
   const [floating, setFloating] = useState(false);
+  // on a phone the strip can be scrolled: keep the page you're on in view
+  const activeItem = useRef<HTMLAnchorElement | null>(null);
+  useEffect(() => {
+    activeItem.current?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [route]);
   useEffect(() => {
     const look = () => setFloating(scrollY > 16);
     look();
@@ -44,7 +49,8 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
       </a>
       <nav aria-label="Main">
         {items.map((i) => (
-          <a key={i.label} href={i.path} className={`${i.on ? 'on' : ''} to-${i.label.toLowerCase()}`} aria-current={i.on ? 'page' : undefined}
+          <a key={i.label} href={i.path} ref={i.on ? activeItem : undefined}
+            className={`${i.on ? 'on' : ''} to-${i.label.toLowerCase()}`} aria-current={i.on ? 'page' : undefined}
             onMouseEnter={() => warm(i.path)} onFocus={() => warm(i.path)}
             onClick={(e) => inApp(e, () => (i.path === '/' ? home() : navigate(i.path)))}>
             <Icon name={i.icon} size={17} />
