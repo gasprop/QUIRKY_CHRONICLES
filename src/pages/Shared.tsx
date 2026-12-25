@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
+import { ArtLabel } from '../components/ArtLabel';
 import { Icon } from '../components/Icon';
 import { logOut, pushLibraryNow, refreshUnread, requireAccount, useMe } from '../lib/account';
 import { songArt } from '../lib/art';
@@ -120,10 +121,15 @@ export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
     } catch (e) { toast((e as Error).message); }
   };
 
+  const sharedArt = poolArtOf(playlist.cover);
+
   return (
     <main className="page">
       <div className="playlist-head">
-        <span className="playlist-cover-wrap"><SharedCover cover={playlist.cover} slugs={playlist.slugs} songs={songs} /></span>
+        <span className="playlist-cover-wrap">
+          <SharedCover cover={playlist.cover} slugs={playlist.slugs} songs={songs} />
+          {sharedArt && <ArtLabel art={sharedArt} name={playlist.name} />}
+        </span>
         <div className="playlist-titles">
           <h1>{playlist.name}</h1>
           {owner && (

@@ -150,8 +150,10 @@ describe('discover addresses', () => {
 
   it('keeps the listening period in the query', () => {
     expect(parseRoute('/discover/listeners', '?range=1m')).toEqual({ page: 'discover', tab: 'listeners', range: '1m' });
-    expect(discoverPath('listeners', '1y')).toBe('/discover/listeners?range=1y');
-    expect(discoverPath('songs', '1m')).toBe('/discover/songs');
+    expect(discoverPath('listeners', { range: '1y' })).toBe('/discover/listeners?range=1y');
+    expect(discoverPath('songs', { range: '1m' })).toBe('/discover/songs');
+    expect(discoverPath('artists', { artist: 'pritam' })).toBe('/discover/artists?artist=pritam');
+    expect(parseRoute('/discover/artists', '?artist=pritam')).toMatchObject({ tab: 'artists', artist: 'pritam' });
   });
 
   it('sends the old addresses to the right tab', () => {

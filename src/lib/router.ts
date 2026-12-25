@@ -8,19 +8,24 @@ export type Route =
   | { page: 'playlist'; id: string }
   | { page: 'art' }
   | { page: 'login' }
-  | { page: 'discover'; tab: DiscoverTab; range: string }
+  | { page: 'discover'; tab: DiscoverTab; range: string; artist?: string }
   | { page: 'feed' }
   | { page: 'user'; username: string }
   | { page: 'shared'; id: string }
   | { page: 'notfound' };
 
-export type DiscoverTab = 'songs' | 'playlists' | 'listeners' | 'users';
+export type DiscoverTab = 'songs' | 'playlists' | 'listeners' | 'users' | 'artists';
 
 export const songPath = (slug: string) => `/song/${encodeURIComponent(slug)}`;
 
 /** The one true address for a Discover view — tabs are pages, not local state. */
-export const discoverPath = (tab: DiscoverTab, range?: string) =>
-  `/discover/${tab}${tab === 'listeners' && range ? `?range=${encodeURIComponent(range)}` : ''}`;
+export const discoverPath = (tab: DiscoverTab, opts: { range?: string; artist?: string } = {}) => {
+  const q = new URLSearchParams();
+  if (tab === 'listeners' && opts.range) q.set('range', opts.range);
+  if (tab === 'artists' && opts.artist) q.set('artist', opts.artist);
+  const query = q.toString();
+  return `/discover/${tab}${query ? `?${query}` : ''}`;
+};
 
 export function parseRoute(pathname: string, search = ''): Route {
   const path = pathname.replace(/\/+$/, '') || '/';
@@ -33,10 +38,16 @@ export function parseRoute(pathname: string, search = ''): Route {
   // old addresses still land in the right place
   if (path === '/users') return { page: 'discover', tab: 'users', range: '7d' };
   if (path === '/top') return { page: 'discover', tab: 'songs', range: '7d' };
-  const found = /^\/discover(?:\/(songs|playlists|listeners|users))?$/.exec(path);
+  const found = /^\/discover(?:\/(songs|playlists|listeners|users|artists))?$/.exec(path);
   if (found) {
-    const range = new URLSearchParams(search).get('range');
-    return { page: 'discover', tab: (found[1] as DiscoverTab) || 'songs', range: range || '7d' };
+    const params = new URLSearchParams(search);
+    const tab = (found[1] as DiscoverTab) || 'songs';
+    return {
+      page: 'discover',
+      tab,
+      range: params.get('range') || '7d',
+      artist: tab === 'artists' ? params.get('artist') || undefined : undefined,
+    };
   }
   const list = /^\/playlist\/([a-z0-9]+)$/.exec(path);
   if (list) return { page: 'playlist', id: list[1] };

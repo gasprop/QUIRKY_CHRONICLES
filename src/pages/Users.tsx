@@ -7,6 +7,9 @@ import { SongStatBar } from '../components/SongStat';
 import { loadSongStats, refreshMe, regenerateCode, requireAccount, useMe } from '../lib/account';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
 import { discoverPath, inApp, type DiscoverTab } from '../lib/router';
+import { ArtistsSection } from './Artists';
+import { ArtistFace } from '../components/ArtistFace';
+import { artistSlug } from '../lib/artists';
 import { toast } from '../lib/ui';
 import { incognito, type Playlist } from '../lib/prefs';
 import type { Song } from '../lib/types';
@@ -318,7 +321,20 @@ export function UserPage({ username, songs, navigate }: {
       {!!topArtists.length && (
         <section>
           <h2>Top artists</h2>
-          <p className="muted small">{topArtists.map(([a, n]) => `${a} (${n})`).join(' · ')}</p>
+          <ul className="artist-row">
+            {topArtists.map(([name, plays]) => {
+              const path = discoverPath('artists', { artist: artistSlug(name) });
+              return (
+                <li key={name}>
+                  <a className="artist-card" href={path} onClick={(e) => inApp(e, () => navigate(path))}>
+                    <ArtistFace name={name} size={68} />
+                    <strong>{name}</strong>
+                    <small className="muted">{plays} {plays === 1 ? 'play' : 'plays'}</small>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 
@@ -374,11 +390,12 @@ const LISTEN_RANGES: { key: string; label: string }[] = [
   { key: 'all', label: 'All time' },
 ];
 
-export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange }: {
+export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange, artist }: {
   songs: Song[]; navigate: (path: string) => void;
   onPlay: (slug: string, context: string[]) => void;
   tab: DiscoverTab;
   range?: string;
+  artist?: string;
 }) {
   // tab and period live in the address, so a view can be linked, refreshed and stepped back through
   const range = LISTEN_RANGES.some((r) => r.key === askedRange) ? askedRange! : '7d';
@@ -403,7 +420,7 @@ export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange }
   }, [tab, range, listeners]);
 
   useEffect(() => {
-    if (tab === 'users' || tab === 'listeners') return; // these fetch themselves
+    if (tab === 'users' || tab === 'listeners' || tab === 'artists') return; // these fetch themselves
     let alive = true;
     getJson<TopData>('/api/top')
       .then((r) => { if (!alive) return; if (!Array.isArray(r.topPlaylists)) throw new Error('bad top'); setData(r); })
@@ -419,13 +436,14 @@ export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange }
   const songOf = (slug: string) => songs.find((s) => s.slug === slug);
   const pill = (value: DiscoverTab, label: string) => (
     <button type="button" className={`btn ${tab === value ? 'on' : ''}`} aria-pressed={tab === value}
-      onClick={() => navigate(discoverPath(value, range))}>{label}</button>
+      onClick={() => navigate(discoverPath(value, { range }))}>{label}</button>
   );
 
   return (
     <main className="page">
       <div className="page-head"><h1>Discover</h1></div>
       <div className="row wrap pills" role="tablist" aria-label="Discover">
+        {pill('artists', 'Artists')}
         {pill('songs', 'Top songs')}
         {pill('playlists', 'Top playlists')}
         {pill('listeners', 'Top listeners')}
@@ -436,12 +454,13 @@ export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange }
         <div className="row wrap pills" role="tablist" aria-label="Listening period">
           {LISTEN_RANGES.map((r) => (
             <button key={r.key} type="button" className={`btn ${range === r.key ? 'on' : ''}`}
-              aria-pressed={range === r.key} onClick={() => navigate(discoverPath('listeners', r.key))}>{r.label}</button>
+              aria-pressed={range === r.key} onClick={() => navigate(discoverPath('listeners', { range: r.key }))}>{r.label}</button>
           ))}
         </div>
       )}
 
-      {tab === 'users' ? <UsersSection navigate={navigate} /> : tab === 'listeners' ? (
+      {tab === 'artists' ? <ArtistsSection songs={songs} artist={artist} navigate={navigate} onPlay={onPlay} />
+        : tab === 'users' ? <UsersSection navigate={navigate} /> : tab === 'listeners' ? (
         listenersFailed ? <p className="muted">Couldn’t be loaded.</p>
           : !listeners[range] ? <SkeletonRows />
             : !listeners[range].length ? <p className="muted">Nobody has listened in this period yet.</p>

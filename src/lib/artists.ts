@@ -1,0 +1,30 @@
+/**
+ * The singer portraits in public/artists — one purpose-made flat portrait each.
+ * Anything not in this list still gets a face: initials on a disc, so a new
+ * artist in the catalog never shows a broken image.
+ */
+export const ARTIST_ART = [
+  'arijit-singh', 'mohit-chauhan', 'sonu-nigam', 'atif-aslam', 'pritam',
+  'alisha-chinai', 'caralisa-monterio', 'krishnakali-saha', 'vishal-shekhar', 'sachin-jigar',
+] as const;
+
+export function artistSlug(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function artistArtUrl(name: string): string | null {
+  const slug = artistSlug(name);
+  return (ARTIST_ART as readonly string[]).includes(slug) ? `/artists/${slug}.jpg` : null;
+}
+
+/** First letters of each word — "Vishal-Shekhar" gives VS, "Pritam" gives P. */
+export function artistInitials(name: string): string {
+  const parts = name.split(/[\s-]+/).filter(Boolean);
+  const letters = parts.slice(0, 2).map((p) => p[0] ?? '');
+  return (letters.join('') || name.slice(0, 1)).toUpperCase();
+}

@@ -100,7 +100,7 @@ export function App() {
   };
 
   const discoverTitle = route.page === 'discover'
-    ? { songs: 'Top songs', playlists: 'Top playlists', listeners: 'Top listeners', users: 'People' }[route.tab]
+    ? { artists: 'Artists', songs: 'Top songs', playlists: 'Top playlists', listeners: 'Top listeners', users: 'People' }[route.tab]
     : 'Discover';
   const PAGES: Partial<Record<typeof route.page, string>> = {
     library: 'Library', playlists: 'Playlists', playlist: 'Playlist', art: 'Artwork',
@@ -168,7 +168,7 @@ export function App() {
   } else if (route.page === 'login') {
     page = <LoginPage navigate={navigate} />;
   } else if (route.page === 'discover') {
-    page = listed(<DiscoverPage tab={route.tab} range={route.range} songs={songs} navigate={navigate} onPlay={open} />);
+    page = listed(<DiscoverPage tab={route.tab} range={route.range} artist={route.artist} songs={songs} navigate={navigate} onPlay={open} />);
   } else if (route.page === 'feed') {
     page = listed(<FeedPage songs={songs} navigate={navigate} onPlay={open} />);
   } else if (route.page === 'user') {

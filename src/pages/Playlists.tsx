@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
+import { ArtLabel } from '../components/ArtLabel';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { INK_TOTAL, TOTAL, songArt } from '../lib/art';
@@ -71,7 +72,7 @@ const designIndex = (list: Playlist): number => {
  * full-strength and grained on the big view); the automatic lists show their first songs as a
  * collage. The owner can switch between artwork, collage and first song on the playlist page.
  */
-function PlaylistCover({ list, items, detailed = false, onShuffle }: { list: Playlist; items: { song: Song; index: number }[]; detailed?: boolean; onShuffle?: () => void }) {
+function PlaylistCover({ list, items, detailed = false, label, onShuffle }: { list: Playlist; items: { song: Song; index: number }[]; detailed?: boolean; label?: string; onShuffle?: () => void }) {
   const pool = poolArtOf(list.cover) ?? (!SMART.has(list.id) && !list.cover?.startsWith('design:') && list.cover !== 'collage' && list.cover !== 'first'
     ? PLAYLIST_ART[poolIndexFor(list.id)] : null);
   const kind = pool ? 'pool' : SMART.has(list.id) ? 'collage' : list.cover === 'collage' || list.cover === 'first' ? list.cover : 'design';
@@ -96,6 +97,7 @@ function PlaylistCover({ list, items, detailed = false, onShuffle }: { list: Pla
   return (
     <span className="playlist-cover-wrap">
       {face}
+      {label && pool && <ArtLabel art={pool} name={label} />}
       {onShuffle && (
         <button type="button" className="cover-shuffle" aria-label="Choose a different artwork" title="Choose a different artwork" onClick={onShuffle}>
           <Icon name="shuffle" size={15} />
@@ -346,7 +348,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
   return (
     <main className="page">
       <div className="playlist-head">
-        <PlaylistCover list={list} items={items} detailed onShuffle={own ? shuffleCover : undefined} />
+        <PlaylistCover list={list} items={items} detailed label={list.name} onShuffle={own ? shuffleCover : undefined} />
         <div className="playlist-titles">
           {editing ? (
             <form className="row" onSubmit={(e) => { e.preventDefault(); commitRename(); }}>
