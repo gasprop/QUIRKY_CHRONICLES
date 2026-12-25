@@ -3,6 +3,20 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "quirky-chronicles.vercel.app" }],
+      "destination": "https://stemv.in/$1",
+      "permanent": true
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "quirky-chronicles-examcodesofficial.vercel.app" }],
+      "destination": "https://stemv.in/$1",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/p/:id",
