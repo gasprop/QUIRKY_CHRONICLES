@@ -272,6 +272,12 @@ progress { accent-color: var(--red); width: 110px; }
 .library > p { margin-bottom: 12px; }
 .songs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 200px), 1fr)); gap: 18px 14px; }
 .songs li { min-width: 0; }
+/* rows and tiles far from the screen cost nothing until scrolled near: the browser skips
+   their layout and paint (the intrinsic size keeps the scrollbar honest meanwhile) */
+.songs li, .hits li, .side li { content-visibility: auto; }
+.songs li { contain-intrinsic-size: auto 230px; }
+.hits li { contain-intrinsic-size: auto 90px; }
+.side li { contain-intrinsic-size: auto 58px; }
 .song { display: grid; gap: 2px; color: inherit; text-decoration: none; }
 .song > strong, .song > .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .art { position: relative; display: block; margin-bottom: 7px; transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; border-radius: 12px; }

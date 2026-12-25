@@ -112,7 +112,13 @@ export const paletteFor = (index: number) => {
   return i % 3 === 2 ? PALETTES[(i * 3 + Math.floor(i / 8)) % PALETTES.length] : JEWELS[(i * 3 + Math.floor(i / 8)) % JEWELS.length];
 };
 
-export interface Art { deep: string; accent: string; light: string; image: string; url: string; /** without the paper grain: cheap to draw, for things that move */ flat: string }
+export interface Art {
+  deep: string; accent: string; light: string; image: string; url: string;
+  /** without the paper grain: cheap to draw, for things that move or sit in a list */
+  flat: string;
+  /** bare address of the small, cheap version for tiles and list covers (a 320px WebP for Ink Atlas, the grain-free drawing for generated designs); the full artwork stays in `url`/`image` */
+  thumb: string;
+}
 
 /** Bounded, least-recently-used: a long scroll through a big library must not pin every cover in memory. */
 const CACHE_MAX = 240;
@@ -132,8 +138,14 @@ export function songArt(slug: string, index: number): Art {
   // something actually shows it (a mostly-empty cache entry here is just the address)
   if (index >= TOTAL && INK_IDS.length) {
     const p = paletteFor(index);
-    const url = `${typeof location !== 'undefined' ? location.origin : ''}/art/${INK_IDS[(index - TOTAL) % INK_IDS.length]}.svg`;
-    return remember(key, { deep: p.deep, accent: p.accent, light: p.light, url, image: `url("${url}")`, flat: `url("${url}")` });
+    const id = INK_IDS[(index - TOTAL) % INK_IDS.length];
+    const origin = typeof location !== 'undefined' ? location.origin : '';
+    const url = `${origin}/art/${id}.svg`;
+    // small tiles and list covers show the pre-rendered 320px WebP (scripts/make-thumbs.mjs):
+    // a bitmap already painted once costs nothing per scroll, unlike re-rasterizing the
+    // SVG's paper-grain filter for every tile. The full SVG is for the one big view.
+    const thumb = `${origin}/art-thumb/${id}.webp`;
+    return remember(key, { deep: p.deep, accent: p.accent, light: p.light, url, image: `url("${url}")`, flat: `url("${thumb}")`, thumb });
   }
   let seed = 2166136261;
   for (const ch of slug) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
@@ -149,6 +161,9 @@ export function songArt(slug: string, index: number): Art {
     `<filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .5 -.17"/></filter><rect width="800" height="800" filter="url(#g)"/></svg>`;
   const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   const plain = svg.slice(0, svg.lastIndexOf('<filter id="g">')) + '</svg>';
-  const art = { deep: p.deep, accent: p.accent, light: p.light, url, image: `url("${url}")`, flat: `url("data:image/svg+xml,${encodeURIComponent(plain)}")` };
+  // tiles and list covers use the grain-free drawing: at those sizes the grain is sub-pixel
+  // noise, but its filter still has to be rasterized for every single tile
+  const thumb = `data:image/svg+xml,${encodeURIComponent(plain)}`;
+  const art = { deep: p.deep, accent: p.accent, light: p.light, url, image: `url("${url}")`, flat: `url("${thumb}")`, thumb };
   return remember(key, art);
 }

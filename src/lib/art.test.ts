@@ -29,5 +29,11 @@ describe('artwork', () => {
     expect(songArt('art-test', TOTAL + INK_TOTAL).url.endsWith(`/art/${INK_IDS[0]}.svg`)).toBe(true);
     // generated covers are untouched data URIs
     expect(songArt('art-test', TOTAL - 1).url.startsWith('data:image/svg+xml,')).toBe(true);
+    // small tiles use the pre-rendered WebP thumb; the full SVG stays for the big view
+    expect(songArt('art-test', TOTAL).thumb.endsWith(`/art-thumb/${INK_IDS[0]}.webp`)).toBe(true);
+    expect(songArt('art-test', TOTAL).flat).toContain('/art-thumb/');
+    // generated thumbs are the grain-free drawing (cheap to paint in lists)
+    const genThumb = decodeURIComponent(songArt('art-test', 0).thumb.split(',')[1]);
+    expect(genThumb).not.toContain('feTurbulence');
   });
 });

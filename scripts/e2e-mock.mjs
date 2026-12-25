@@ -391,17 +391,17 @@ check('search result plays from that line', Math.abs((await time()) - (sm * 60 +
 await main.getByRole('link', { name: 'Art' }).click();
 check('art page is only artwork', (await page.locator('.gallery a, .gallery span').count()) === 0 && (await page.locator('main p').count()) === 0);
 await page.waitForFunction(() => document.querySelectorAll('.gallery img').length > 0);
-check('artwork loads in batches on scroll, not all at once', (await page.locator('.gallery img').count()) < 362);
-// scroll through the gallery: each batch joins as the bottom sentinel nears the screen
-// (362 generated designs + 3900 Ink Atlas files = 4262 tiles)
-for (let i = 0; i < 80 && (await page.locator('.gallery img').count()) < 4262; i++) {
-  const before = await page.locator('.gallery img').count();
+check('only a window of artwork is mounted at once', (await page.locator('.gallery img').count()) < 362);
+// scroll through the gallery: the mounted window slides with the scroll position
+// (362 generated designs + 3900 Ink Atlas files = 4262 tiles, never all in the page at once)
+for (let i = 0; i < 120 && (await page.locator('.gallery img[alt="Artwork 4262"]').count()) === 0; i++) {
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  await page.waitForFunction((b) => document.querySelectorAll('.gallery img').length > b, before, { timeout: 15000 }).catch(() => {});
+  await wait(250);
 }
-await page.waitForFunction(() => document.querySelectorAll('.gallery img').length === 4262, null, { timeout: 60000 });
-check('4262 artworks, all different', (await page.locator('.gallery img').evaluateAll((els) => new Set(els.map((e) => e.src)).size)) === 4262);
-check('ink atlas tiles are served as files', (await page.locator('.gallery img').evaluateAll((els) => els.filter((e) => e.src.includes('/art/')).length)) === 3900);
+await page.waitForFunction(() => document.querySelectorAll('.gallery img[alt="Artwork 4262"]').length === 1, null, { timeout: 30000 });
+check('the last of 4262 artworks is reachable', true);
+check('still only a window mounted at the very bottom', (await page.locator('.gallery img').count()) <= 360);
+check('ink atlas tiles at the end are served as thumbs', await page.locator('.gallery img').evaluateAll((els) => els.length > 0 && els.filter((e) => Number(e.alt.split(' ')[1]) > 362).every((e) => e.src.includes('/art-thumb/')) && els.some((e) => e.src.includes('/art-thumb/'))));
 await shot('art');
 check('app can be installed', (await (await fetch(`${APP}/manifest.webmanifest`)).json()).icons.length === 3);
 

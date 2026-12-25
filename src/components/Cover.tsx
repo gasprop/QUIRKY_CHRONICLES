@@ -26,8 +26,10 @@ export function Cover({ slug, index, title }: { slug: string; index: number; tit
     seen.observe(el);
     return () => seen.disconnect();
   }, [warm]);
+  // list covers show the cheap small version: the full artwork (with its paper grain)
+  // is reserved for the one large view in the player
   const style: CSSProperties = warm
-    ? ({ '--art': songArt(slug, index).image } as CSSProperties)
+    ? ({ '--art': songArt(slug, index).flat } as CSSProperties)
     : ({ '--art': 'none', backgroundColor: paletteFor(index).deep } as CSSProperties);
   return (
     <span ref={ref} className="cover" style={style}>
