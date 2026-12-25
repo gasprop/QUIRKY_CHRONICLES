@@ -5,7 +5,7 @@ import { Sheet } from '../components/Sheet';
 import { INK_TOTAL, TOTAL, songArt } from '../lib/art';
 import {
   createPlaylist, duplicatePlaylist, history, playlists, removePlaylist, restorePlaylist, saved,
-  setPlaylistSlugs, toggleFavourite, updatePlaylist, useFavourites, type Playlist,
+  setPlaylistPinned, setPlaylistSlugs, toggleFavourite, updatePlaylist, useFavourites, type Playlist,
 } from '../lib/prefs';
 import { requireAccount } from '../lib/account';
 import { PLAYLIST_ART, playlistArtCover, playlistArtUrl, poolArtOf, poolIndexFor, randomPoolArt } from '../lib/playlistArt';
@@ -33,8 +33,14 @@ function useLists(songs: Song[]): Playlist[] {
     smart(RECENT, 'Recently played', heard.filter((s) => known.has(s))),
     smart(DOWNLOADED, 'Downloaded', songs.filter((s) => kept[s.slug]).map((s) => s.slug)),
   ];
-  // lists holding songs lead; empty automatic lists wait at the end
-  return [...smartLists.filter((l) => l.slugs.length), ...own, ...smartLists.filter((l) => !l.slugs.length)];
+  // pinned playlists lead (newest pin first); then Favourites/Downloaded holding
+  // songs; then your own; Recently played always after your own; empty lists last
+  const pinned = own.filter((p) => p.pinnedAt).sort((a, b) => (b.pinnedAt || 0) - (a.pinnedAt || 0));
+  const rest = own.filter((p) => !p.pinnedAt);
+  const favDl = smartLists.filter((l) => l.id !== RECENT && l.slugs.length);
+  const recent = smartLists.filter((l) => l.id === RECENT);
+  const emptyRest = smartLists.filter((l) => l.id !== RECENT && !l.slugs.length);
+  return [...pinned, ...favDl, ...rest, ...recent, ...emptyRest];
 }
 
 const tracks = (list: Playlist, songs: Song[]) =>
@@ -148,12 +154,20 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
           const path = `/playlist/${l.id}`;
           const edited = l.updatedAt ? new Date(l.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null;
           return (
-            <li key={l.id}>
+            <li key={l.id} className={!SMART.has(l.id) ? 'own-row' : undefined}>
               <a className="song" href={path} onClick={(e) => inApp(e, () => navigate(path))}>
                 <span className="art"><PlaylistCover list={l} items={items} /></span>
                 <strong>{l.name}</strong>
                 <span className="muted small">{metaLine(items)}{edited ? ` · Edited ${edited}` : ''}{!SMART.has(l.id) && l.visibility === 'private' ? ' · Private' : ''}{l.originBy ? ` · by @${l.originBy}` : ''}</span>
               </a>
+              {!SMART.has(l.id) && (
+                <button type="button" className={`pin-toggle${l.pinnedAt ? ' on' : ''}`}
+                  aria-label={l.pinnedAt ? `Unpin ${l.name}` : `Pin ${l.name} to top`}
+                  title={l.pinnedAt ? 'Unpin' : 'Pin to top'}
+                  onClick={() => setPlaylistPinned(l.id, !l.pinnedAt)}>
+                  <Icon name="pin" size={17} />
+                </button>
+              )}
             </li>
           );
         })}
@@ -451,6 +465,11 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
             {own && (
               <button onClick={() => { setMenuOpen(false); const nid = duplicatePlaylist(id); if (nid) toast('Playlist duplicated', { label: 'Open', run: () => navigate(`/playlist/${nid}`) }); }}>
                 <Icon name="copy" size={18} />Duplicate playlist
+              </button>
+            )}
+            {own && (
+              <button onClick={() => { setPlaylistPinned(id, !list.pinnedAt); setMenuOpen(false); toast(list.pinnedAt ? 'Unpinned' : 'Pinned to top'); }}>
+                <Icon name="pin" size={18} />{list.pinnedAt ? 'Unpin from top' : 'Pin to top'}
               </button>
             )}
             {own && coverMode === 'pool' && <button onClick={() => { setMenuOpen(false); shuffleCover(); }}><Icon name="shuffle" size={18} />New artwork</button>}

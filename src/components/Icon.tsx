@@ -51,6 +51,7 @@ const PATHS = {
   lock: <><rect x="5" y="10.5" width="14" height="9.5" rx="1.5" /><path d="M8 10.5V7a4 4 0 018 0v3.5" /></>,
   globe: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.4 3.9 5.3 3.9 8.5s-1.4 6.1-3.9 8.5c-2.5-2.4-3.9-5.3-3.9-8.5s1.4-6.1 3.9-8.5z" /></>,
   out: <path d="M14 4h5v16h-5M4 12h11M11 8l4 4-4 4" />,
+  pin: <path d="M12 17v5M9 10.8a2 2 0 01-1.1 1.8l-1.8.9A2 2 0 005 15.3V16a1 1 0 001 1h12a1 1 0 001-1v-.7a2 2 0 00-1.1-1.8l-1.8-.9A2 2 0 0115 10.8V6h1a2 2 0 000-4H8a2 2 0 000 4h1z" />,
 };
 
 export type IconName = keyof typeof PATHS;

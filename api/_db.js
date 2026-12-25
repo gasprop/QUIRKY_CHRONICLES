@@ -221,6 +221,7 @@ function clientPlaylist(doc) {
     views: doc.views || 0,
     copies: doc.copies || 0,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).getTime() : undefined,
+    pinnedAt: typeof doc.pinnedAt === 'number' ? doc.pinnedAt : undefined,
   };
 }
 

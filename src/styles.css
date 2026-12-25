@@ -766,3 +766,11 @@ p.who { padding: 0 4px; }
 .tracks.dragging-rows, .tracks.dragging-rows * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .danger-btn { border-color: var(--red); color: var(--red); font-weight: 700; }
 .danger-btn:hover:not(:disabled) { background: var(--red); color: var(--cream); }
+
+/* playlist pin buttons on the Playlists page */
+.songs li { position: relative; }
+.songs li.own-row .song { padding-right: 48px; }
+.pin-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--muted); opacity: .45; background: transparent; border: none; cursor: pointer; }
+.pin-toggle:hover { opacity: 1; color: var(--ink); background: var(--solid); }
+.pin-toggle.on { opacity: 1; color: var(--ink); }
+.pin-toggle.on svg path { fill: currentColor; }

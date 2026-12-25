@@ -63,6 +63,8 @@ export const autoNext = store<boolean>('autonext', true, (v) => typeof v === 'bo
 export interface Playlist {
   id: string; name: string; slugs: string[];
   cover?: string; updatedAt?: number;
+  /** Pinned playlists lead the Playlists page, most recently pinned first. */
+  pinnedAt?: number;
   /** Public by default once accounts exist; private stays on the owner's pages only. */
   visibility?: 'public' | 'private';
   /** Server id of the synced copy, once the account has stored this playlist. */
@@ -103,6 +105,13 @@ export function duplicatePlaylist(id: string): string | null {
   return copy;
 }
 export const setPlaylistSlugs = (id: string, slugs: string[]) => updatePlaylist(id, (p) => ({ ...p, slugs }));
+export const setPlaylistPinned = (id: string, pinned: boolean) =>
+  updatePlaylist(id, (p) => {
+    const next = { ...p };
+    if (pinned) next.pinnedAt = Date.now();
+    else delete next.pinnedAt;
+    return next;
+  });
 
 /** Recently heard, most recent first — the “Recently played” list fills itself from this. */
 export const history = store<string[]>('history', [], Array.isArray);
