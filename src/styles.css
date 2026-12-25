@@ -744,10 +744,10 @@ p.who { padding: 0 4px; }
 .profile-badges .badge-maker { color: #33472f; background: #3f55401a; border-color: #3f554033; }
 .profile-badges .badge-collector { color: #6d4d0f; background: #8a621216; border-color: #8a621233; }
 
-/* Gold rim on a near-black band: the dark disc separates the artwork's own green
-   from the gold, so the rim reads as jewellery instead of blending away. */
+/* The artwork itself now sits on a graphite disc, so the founder needs only a
+   single gold rim and a faint warm glow. */
 .avatar.is-founder {
-  box-shadow: 0 0 0 3px #14181a, 0 0 0 5px #d9a93a, 0 0 18px #c9a2273d;
+  box-shadow: 0 0 0 2px #d9a93a, 0 0 14px #c9a22733;
 }
 .like-count { font-size: .8rem; font-weight: 700; color: var(--red); align-self: center; margin-left: -4px; }
 .origin { color: var(--muted); font-weight: 400; }

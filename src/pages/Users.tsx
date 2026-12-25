@@ -189,6 +189,8 @@ export function UserPage({ username, songs, navigate }: {
   const [newCode, setNewCode] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [openList, setOpenList] = useState<'followers' | 'following' | null>(null);
+  // hooks must run on every render, so this stays above the early returns
+  const privateListen = incognito.use();
 
   useEffect(() => {
     let alive = true;
@@ -203,7 +205,6 @@ export function UserPage({ username, songs, navigate }: {
   if (!data) return <main className="page"><SkeletonRows n={3} /></main>;
 
   const { user, isMe, stats, playlists, badges } = data;
-  const privateListen = incognito.use();
   const followersList = data.followersList ?? [];
   const followingList = data.followingList ?? [];
   const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null;

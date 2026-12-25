@@ -80,8 +80,10 @@ export async function refreshUnread() {
   } catch { /* the dot is a courtesy, never a blocker */ }
   unreadSubs.forEach((f) => f());
 }
+/** Bump when an artwork file is replaced — avatars are cached as immutable for a year. */
+const AVATAR_VERSION = 2;
 export const avatarUrl = (u: { username: string; avatar?: number; isOfficial?: boolean }) =>
-  u.isOfficial ? '/avatars/p29.jpg' : `/avatars/p${String((u.avatar ?? avatarIndexFor(u.username)) + 1).padStart(2, '0')}.jpg`;
+  `${u.isOfficial ? '/avatars/p29.jpg' : `/avatars/p${String((u.avatar ?? avatarIndexFor(u.username)) + 1).padStart(2, '0')}.jpg`}?v=${AVATAR_VERSION}`;
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
