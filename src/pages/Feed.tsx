@@ -16,6 +16,7 @@ interface FeedPlaylist {
   owner: FeedPerson | null; updatedAt: string | null;
 }
 interface FeedData {
+  windowHours?: number;
   following: FeedPerson[];
   playlists: FeedPlaylist[];
   listens: { slug: string; seconds: number; ts: string | null; by: FeedPerson | null }[];
@@ -33,6 +34,13 @@ function timeAgo(iso: string | null): string {
   if (s < 604800) return `${Math.floor(s / 86400)}d ago`;
   if (s < 2592000) return `${Math.floor(s / 604800)}w ago`;
   return `${Math.floor(s / 2592000)}mo ago`;
+}
+
+/** "Last 7 days" / "Last 1 day" / "Last 12 hours" for the listening window caption. */
+function windowLabel(hours: number): string {
+  if (hours >= 48 && hours % 24 === 0) return `Last ${hours / 24} days`;
+  if (hours === 24) return 'Last 1 day';
+  return `Last ${Math.round(hours)} hours`;
 }
 
 export function FeedPage({ songs, navigate, onPlay }: {
@@ -211,8 +219,10 @@ export function FeedPage({ songs, navigate, onPlay }: {
           )}
 
           {activeTab === 'listens' && (
-            !listens.length ? <p className="muted">Nothing listened to yet.</p> : (
-              <ul className="rows">
+            <>
+              <p className="muted small feed-window">{windowLabel(data.windowHours ?? 168)}</p>
+              {!listens.length ? <p className="muted">Nothing listened to yet.</p> : (
+                <ul className="rows">
                 {listens.map((l, i) => {
                   const song = songOf(l.slug)!;
                   const ago = timeAgo(l.ts);
@@ -234,8 +244,9 @@ export function FeedPage({ songs, navigate, onPlay }: {
                     </li>
                   );
                 })}
-              </ul>
-            )
+                </ul>
+              )}
+            </>
           )}
 
           {activeTab === 'following' && scope === 'following' && followingList}

@@ -800,3 +800,4 @@ p.who { padding: 0 4px; }
 .create-row { margin-bottom: 18px; }
 .songs li.own-row .song { padding-right: 0; }
 .songs li.own-row .song > strong, .songs li.own-row .song > .small { padding-right: 48px; }
+.feed-window { margin: 0 0 12px; }

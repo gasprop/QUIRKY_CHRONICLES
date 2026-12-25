@@ -202,6 +202,15 @@ async function notify(d, recipientId, type, actorUsername, refId = null) {
   } catch (e) { console.error('notify', e); }
 }
 
+/** How far back listening records show in feeds, in hours (default 7 days).
+ *  Set LISTEN_WINDOW_HOURS on the server to change it. Records are never deleted —
+ *  this only bounds what queries return, so widening it again brings older
+ *  listens back, and all-time stats are computed outside it. */
+function listenWindowHours() {
+  const n = Number(process.env.LISTEN_WINDOW_HOURS);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 8760) : 168;
+}
+
 /** Short edge cache for public reads — the difference between instant and a cold wake. */
 function cacheable(res, seconds = 30) {
   res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=120`);
@@ -230,5 +239,5 @@ export {
   hashPassword, verifyPassword, makeCode, normalizeCode, formatCode,
   signToken, verifyToken, setSession, clearSession, currentUser,
   rateLimited, clientIp, officialUsername, avatarIndexFor, avatarFor, OFFICIAL_AVATAR,
-  publicUser, clientPlaylist, notify, cacheable,
+  publicUser, clientPlaylist, notify, cacheable, listenWindowHours,
 };

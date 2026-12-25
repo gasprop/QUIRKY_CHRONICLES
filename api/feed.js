@@ -1,6 +1,6 @@
 // GET /api/feed — recent public playlists and listens.
 // scope=following (default): people you follow. scope=foryou: everyone else.
-import { db, send, handler, currentUser, publicUser, ObjectId } from './_db.js';
+import { db, send, handler, currentUser, publicUser, ObjectId, listenWindowHours } from './_db.js';
 
 export default handler(async (req, res) => {
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
@@ -19,16 +19,17 @@ export default handler(async (req, res) => {
   if (!forYou && !ids.length) {
     return send(res, 200, { following: [], playlists: [], listens: [] });
   }
-  // the people the feed is about: you follow them, or you don't (and never yourself)
+  // the people the feed is about: everyone but you (For you), or only people you follow.
   // $type guard: guest listens are stored with userId null, and $nin would match those too
-  const peopleFilter = forYou ? { $nin: [me._id, ...ids], $type: 'objectId' } : { $in: ids };
+  const peopleFilter = forYou ? { $nin: [me._id], $type: 'objectId' } : { $in: ids };
 
+  const listenCutoff = new Date(Date.now() - listenWindowHours() * 3600e3);
   const [playlists, listens] = await Promise.all([
     d.collection('playlists')
       .find({ ownerId: peopleFilter, visibility: 'public' })
       .sort({ updatedAt: -1 }).limit(20).toArray(),
     d.collection('plays')
-      .find({ userId: peopleFilter, seconds: { $gte: 10 } })
+      .find({ userId: peopleFilter, seconds: { $gte: 10 }, ts: { $gte: listenCutoff } })
       .sort({ ts: -1 }).limit(24).toArray(),
   ]);
 
@@ -45,6 +46,7 @@ export default handler(async (req, res) => {
   }
 
   return send(res, 200, {
+    windowHours: listenWindowHours(),
     following: following.map(publicUser),
     playlists: playlists.map((p) => ({
       id: String(p._id),
