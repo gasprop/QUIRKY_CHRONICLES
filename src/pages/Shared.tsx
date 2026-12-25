@@ -128,7 +128,7 @@ export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
       <div className="playlist-head">
         <span className="playlist-cover-wrap">
           <SharedCover cover={playlist.cover} slugs={playlist.slugs} songs={songs} />
-          {sharedArt && <ArtLabel art={sharedArt} name={playlist.name} />}
+          {sharedArt && <ArtLabel name={playlist.name} />}
         </span>
         <div className="playlist-titles">
           <h1>{playlist.name}</h1>

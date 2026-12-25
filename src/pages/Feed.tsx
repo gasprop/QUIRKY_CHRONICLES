@@ -11,6 +11,7 @@ import { inApp } from '../lib/router';
 import { toast } from '../lib/ui';
 import type { Song } from '../lib/types';
 import { FounderBadge, ProfileBadges, type Badge } from './Users';
+import { ArtLabel } from '../components/ArtLabel';
 
 interface FeedPerson { username: string; name: string; isOfficial: boolean; avatar: number; badges?: Badge[] }
 interface SuggestedUser extends FeedPerson { followers?: number; playlists?: number }
@@ -241,7 +242,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
                     <li key={p.id}>
                       <a className="song" href={path} onClick={(e) => inApp(e, () => navigate(path))}>
                         <span className="art">
-                          {art ? <img className="cover playlist-cover" src={playlistArtUrl(art)} alt="" loading="lazy" />
+                          {art ? <><img className="cover playlist-cover" src={playlistArtUrl(art)} alt="" loading="lazy" /><ArtLabel name={p.name} /></>
                             : <span className="cover playlist-cover empty-cover"><Icon name="playlist" size={40} /></span>}
                         </span>
                         <strong>{p.name}</strong>

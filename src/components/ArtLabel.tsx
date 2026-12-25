@@ -1,10 +1,14 @@
-import { artInk } from '../lib/artInk';
+import { titleSize } from './Cover';
 
 /**
- * The playlist's name, set into its artwork. Live text over the image, never baked
- * in: one `art:` file can back several playlists, so renaming has to update instantly.
+ * A playlist's name, printed on its artwork exactly the way a song's title is
+ * printed on its cover in the library: same face, same bottom scrim, same
+ * `cqw` sizing, so a long name shrinks and clamps instead of spilling.
  */
-export function ArtLabel({ art, name }: { art: string; name: string }) {
-  const { ink, plate } = artInk(art);
-  return <span className="art-label" style={{ color: ink, background: plate }}>{name}</span>;
+export function ArtLabel({ name }: { name: string }) {
+  return (
+    <span className="cover-title" style={{ fontSize: `${titleSize(name)}cqw` }}>
+      <span>{name}</span>
+    </span>
+  );
 }

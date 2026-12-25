@@ -99,7 +99,7 @@ function PlaylistCover({ list, items, detailed = false, label, onShuffle }: { li
   return (
     <span className="playlist-cover-wrap">
       {face}
-      {caption && pool && <ArtLabel art={pool} name={caption} />}
+      {caption && pool && <ArtLabel name={caption} />}
       {onShuffle && (
         <button type="button" className="cover-shuffle" aria-label="Choose a different artwork" title="Choose a different artwork" onClick={onShuffle}>
           <Icon name="shuffle" size={15} />
