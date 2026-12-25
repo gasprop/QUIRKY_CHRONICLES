@@ -41,6 +41,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
   const me = useMe();
   const [feeds, setFeeds] = useState<Record<FeedScope, FeedData | null>>({ foryou: null, following: null });
   const [denied, setDenied] = useState(false);
+  const [failed, setFailed] = useState<Record<FeedScope, boolean>>({ foryou: false, following: false });
   const [scope, setScope] = useState<FeedScope>('foryou');
   const [tab, setTab] = useState<FeedTab>('playlists');
 
@@ -48,11 +49,14 @@ export function FeedPage({ songs, navigate, onPlay }: {
     try {
       const res = await fetch(s === 'foryou' ? '/api/feed?scope=foryou' : '/api/feed', { credentials: 'same-origin' });
       if (res.status === 401) { setDenied(true); return; }
+      if (!res.ok) throw new Error('bad feed');
       const r = (await res.json().catch(() => ({}))) as FeedData;
-      if (r && Array.isArray(r.playlists) && Array.isArray(r.listens) && Array.isArray(r.following)) {
-        setFeeds((prev) => ({ ...prev, [s]: r }));
-      }
-    } catch { /* keep whatever is on screen */ }
+      if (!r || !Array.isArray(r.playlists) || !Array.isArray(r.listens) || !Array.isArray(r.following)) throw new Error('bad feed');
+      setFeeds((prev) => ({ ...prev, [s]: r }));
+      setFailed((prev) => (prev[s] ? { ...prev, [s]: false } : prev));
+    } catch {
+      setFailed((prev) => ({ ...prev, [s]: true }));
+    }
   }, []);
 
   useEffect(() => { if (me) void loadFeed('foryou'); }, [me, loadFeed]);
@@ -77,6 +81,22 @@ export function FeedPage({ songs, navigate, onPlay }: {
         <h2>Your feed</h2>
         <p className="muted">Playlists and listening from people you follow — and from everyone else.</p>
         <button type="button" className="btn on" onClick={() => requireAccount()}>Sign in</button>
+      </main>
+    );
+  }
+  if (!data && failed[scope]) {
+    return (
+      <main className="page">
+        <div className="page-head"><h1>Feed</h1></div>
+        <div className="row wrap pills" role="tablist" aria-label="Feed scope">
+          <button type="button" className={`btn ${scope === 'foryou' ? 'on' : ''}`} aria-pressed={scope === 'foryou'}
+            onClick={() => setScope('foryou')}>For you</button>
+          <button type="button" className={`btn ${scope === 'following' ? 'on' : ''}`} aria-pressed={scope === 'following'}
+            onClick={() => setScope('following')}>Following</button>
+        </div>
+        <p className="muted">Couldn't be loaded.</p>
+        <button type="button" className="btn on"
+          onClick={() => { setFailed((prev) => ({ ...prev, [scope]: false })); void loadFeed(scope); }}>Retry</button>
       </main>
     );
   }

@@ -20,7 +20,8 @@ export default handler(async (req, res) => {
     return send(res, 200, { following: [], playlists: [], listens: [] });
   }
   // the people the feed is about: you follow them, or you don't (and never yourself)
-  const peopleFilter = forYou ? { $nin: [me._id, ...ids] } : { $in: ids };
+  // $type guard: guest listens are stored with userId null, and $nin would match those too
+  const peopleFilter = forYou ? { $nin: [me._id, ...ids], $type: 'objectId' } : { $in: ids };
 
   const [playlists, listens] = await Promise.all([
     d.collection('playlists')
@@ -36,7 +37,7 @@ export default handler(async (req, res) => {
     const otherIds = [...new Set([
       ...playlists.map((p) => String(p.ownerId)),
       ...listens.map((l) => String(l.userId)),
-    ])].map((id) => new ObjectId(id));
+    ])].filter((id) => /^[0-9a-fA-F]{24}$/.test(id)).map((id) => new ObjectId(id));
     if (otherIds.length) {
       const others = await d.collection('users').find({ _id: { $in: otherIds } }).toArray();
       for (const u of others) personById.set(String(u._id), publicUser(u));
