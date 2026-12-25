@@ -101,7 +101,7 @@ export function duplicatePlaylist(id: string): string | null {
   const src = playlists.get().find((p) => p.id === id);
   if (!src) return null;
   const copy = createPlaylist(`${src.name} copy`);
-  updatePlaylist(copy, (p) => ({ ...p, slugs: [...src.slugs], cover: src.cover, visibility: src.visibility }));
+  updatePlaylist(copy, (p) => ({ ...p, slugs: [...src.slugs], cover: src.cover, visibility: src.visibility, originBy: src.originBy ?? null }));
   return copy;
 }
 export const setPlaylistSlugs = (id: string, slugs: string[]) => updatePlaylist(id, (p) => ({ ...p, slugs }));

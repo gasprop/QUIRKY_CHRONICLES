@@ -60,7 +60,7 @@ export default handler(async (req, res) => {
 
   const isMe = !!me && String(me._id) === String(user._id);
   const follows = d.collection('follows');
-  const [followers, followingCount, isFollowing, playlists, playAgg] = await Promise.all([
+  const [followers, followingCount, isFollowing, playlists, playAgg, followerDocs, followingDocs] = await Promise.all([
     follows.countDocuments({ followee: user._id }),
     follows.countDocuments({ follower: user._id }),
     me ? follows.findOne({ follower: me._id, followee: user._id }) : null,
@@ -72,11 +72,23 @@ export default handler(async (req, res) => {
       { $sort: { plays: -1 } },
       { $limit: 60 },
     ]).toArray(),
+    follows.find({ followee: user._id }).sort({ ts: -1 }).limit(100).toArray(),
+    follows.find({ follower: user._id }).sort({ ts: -1 }).limit(100).toArray(),
   ]);
 
   const bySlug = {};
   let plays = 0, seconds = 0;
   for (const row of playAgg) { bySlug[row._id] = row.plays; plays += row.plays; seconds += row.seconds; }
+
+  // who follows them and who they follow — public, like the counts
+  const peopleIds = [...new Set([
+    ...followerDocs.map((f) => String(f.follower)),
+    ...followingDocs.map((f) => String(f.followee)),
+  ])].filter((id) => /^[0-9a-fA-F]{24}$/.test(id)).map((id) => new ObjectId(id));
+  const people = peopleIds.length ? await d.collection('users').find({ _id: { $in: peopleIds } }).toArray() : [];
+  const personById = new Map(people.map((u) => [String(u._id), publicUser(u)]));
+  const followersList = followerDocs.map((f) => personById.get(String(f.follower))).filter(Boolean);
+  const followingList = followingDocs.map((f) => personById.get(String(f.followee))).filter(Boolean);
 
   // anonymous profile reads are identical for everyone — let them ride the edge cache
   if (!req.headers.cookie) cacheable(res, 30);
@@ -86,6 +98,8 @@ export default handler(async (req, res) => {
     isMe,
     isFollowing: !!isFollowing,
     stats: { followers, following: followingCount, plays, seconds, bySlug },
+    followersList,
+    followingList,
     playlists: playlists.map(clientPlaylist),
     favourites: isMe && Array.isArray(user.favourites) ? user.favourites : [],
   });

@@ -41,6 +41,7 @@ export default handler(async (req, res) => {
     slugs: strList(p.slugs, 1000, 160),
     cover: typeof p.cover === 'string' ? p.cover.slice(0, 60) : undefined,
     pinnedAt: Number.isFinite(p.pinnedAt) && p.pinnedAt > 0 ? Math.floor(p.pinnedAt) : undefined,
+    originBy: typeof p.originBy === 'string' && p.originBy ? p.originBy.slice(0, 40) : null,
     visibility: p.visibility === 'private' ? 'private' : 'public',
   })).filter((p) => p.clientId);
 
@@ -52,12 +53,12 @@ export default handler(async (req, res) => {
     const existing = await col.findOne({ ownerId: me._id, clientId: p.clientId });
     if (existing) {
       await col.updateOne({ _id: existing._id }, {
-        $set: { name: p.name, slugs: p.slugs, cover: p.cover, pinnedAt: p.pinnedAt, visibility: p.visibility, ord: p.ord, updatedAt: now },
+        $set: { name: p.name, slugs: p.slugs, cover: p.cover, pinnedAt: p.pinnedAt, originBy: p.originBy, visibility: p.visibility, ord: p.ord, updatedAt: now },
       });
     } else {
       await col.insertOne({
         ownerId: me._id, clientId: p.clientId, ord: p.ord, name: p.name, slugs: p.slugs,
-        cover: p.cover, pinnedAt: p.pinnedAt, visibility: p.visibility, originBy: null,
+        cover: p.cover, pinnedAt: p.pinnedAt, visibility: p.visibility, originBy: p.originBy,
         likes: [], views: 0, copies: 0, createdAt: now, updatedAt: now,
       });
     }

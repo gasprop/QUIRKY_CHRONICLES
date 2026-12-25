@@ -132,7 +132,7 @@ export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
                 <Avatar user={owner} size={18} /> @{owner.username}
               </a>
               {owner.isOfficial && <> <OfficialBadge /></>}
-              {playlist.originBy && playlist.originBy !== owner.username ? <> · originally by @{playlist.originBy}</> : null}
+              {playlist.originBy && playlist.originBy !== owner.username ? <> · Copied from <a href={`/u/${playlist.originBy}`} onClick={(e) => inApp(e, () => navigate(`/u/${playlist.originBy}`))}>@{playlist.originBy}</a></> : null}
             </p>
           )}
           <p className="muted small">

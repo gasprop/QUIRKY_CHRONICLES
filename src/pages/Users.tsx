@@ -94,6 +94,8 @@ interface ProfileData {
   user: PublicUser & { createdAt?: string | null };
   isMe: boolean; isFollowing: boolean;
   stats: { followers: number; following: number; plays: number; seconds: number; bySlug: Record<string, number> };
+  followersList: PublicUser[];
+  followingList: PublicUser[];
   playlists: (Playlist & { serverId?: string; likes?: number; views?: number; copies?: number })[];
 }
 
@@ -160,6 +162,7 @@ export function UserPage({ username, songs, navigate }: {
   const [followers, setFollowers] = useState(0);
   const [newCode, setNewCode] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [openList, setOpenList] = useState<'followers' | 'following' | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -174,6 +177,8 @@ export function UserPage({ username, songs, navigate }: {
   if (!data) return <main className="page"><SkeletonRows n={3} /></main>;
 
   const { user, isMe, stats, playlists } = data;
+  const followersList = data.followersList ?? [];
+  const followingList = data.followingList ?? [];
   const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null;
 
   const topArtists = (() => {
@@ -212,7 +217,11 @@ export function UserPage({ username, songs, navigate }: {
           <h1>{user.name} {user.isOfficial && <OfficialBadge />}</h1>
           <p className="muted">@{user.username}{since ? ` · Joined ${since}` : ''}</p>
           <p className="muted small">
-            {followers} followers · {stats.following} following
+            <button type="button" className="stat-btn" aria-expanded={openList === 'followers'}
+              onClick={() => setOpenList(openList === 'followers' ? null : 'followers')}>{followers} followers</button>
+            {' · '}
+            <button type="button" className="stat-btn" aria-expanded={openList === 'following'}
+              onClick={() => setOpenList(openList === 'following' ? null : 'following')}>{stats.following} following</button>
             {stats.plays > 0 && <> · {stats.plays} plays · {fmtHours(stats.seconds)} listened</>}
           </p>
           <div className="row wrap">
@@ -244,6 +253,23 @@ export function UserPage({ username, songs, navigate }: {
         </div>
       </div>
 
+      {openList && (
+        <ul className="user-list">
+          {(openList === 'followers' ? followersList : followingList).map((u) => (
+            <li key={u.username}>
+              <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
+                <Avatar user={u} size={40} />
+                <span className="who">
+                  <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
+                  <small>@{u.username}</small>
+                </span>
+              </a>
+            </li>
+          ))}
+          {!(openList === 'followers' ? followersList : followingList).length && <li className="muted small">Nobody here yet.</li>}
+        </ul>
+      )}
+
       {!!topArtists.length && (
         <section>
           <h2>Top artists</h2>
@@ -264,7 +290,7 @@ export function UserPage({ username, songs, navigate }: {
                     {art ? <img className="cover playlist-cover" src={playlistArtUrl(art)} alt="" loading="lazy" />
                       : <Cover slug={p.slugs[0] ?? p.id} index={Math.max(0, songs.findIndex((s) => s.slug === p.slugs[0]))} />}
                   </span>
-                  <strong>{p.name}{p.originBy ? <small className="origin"> · originally by @{p.originBy}</small> : null}</strong>
+                  <strong>{p.name}{p.originBy ? <small className="origin"> · copied from @{p.originBy}</small> : null}</strong>
                   <span className="muted small">
                     {p.slugs.length} songs{p.likes ? ` · ${p.likes} likes` : ''}{p.views ? ` · ${p.views} views` : ''}
                     {isMe && p.visibility === 'private' ? ' · Private' : ''}

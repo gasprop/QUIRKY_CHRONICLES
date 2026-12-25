@@ -801,3 +801,5 @@ p.who { padding: 0 4px; }
 .songs li.own-row .song { padding-right: 0; }
 .songs li.own-row .song > strong, .songs li.own-row .song > .small { padding-right: 48px; }
 .feed-window { margin: 0 0 12px; }
+.stat-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.stat-btn:hover { text-decoration: underline; }

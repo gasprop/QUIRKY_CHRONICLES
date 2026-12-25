@@ -158,7 +158,7 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
               <a className="song" href={path} onClick={(e) => inApp(e, () => navigate(path))}>
                 <span className="art"><PlaylistCover list={l} items={items} /></span>
                 <strong>{l.name}</strong>
-                <span className="muted small">{metaLine(items)}{edited ? ` · Edited ${edited}` : ''}{!SMART.has(l.id) && l.visibility === 'private' ? ' · Private' : ''}{l.originBy ? ` · by @${l.originBy}` : ''}</span>
+                <span className="muted small">{metaLine(items)}{edited ? ` · Edited ${edited}` : ''}{!SMART.has(l.id) && l.visibility === 'private' ? ' · Private' : ''}{l.originBy ? ` · copied from @${l.originBy}` : ''}</span>
               </a>
               {!SMART.has(l.id) && (
                 <button type="button" className={`pin-toggle${l.pinnedAt ? ' on' : ''}`}
@@ -351,7 +351,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
               )}
             </span>
           )}
-          <p className="muted small">{metaLine(items)}{current && items.some((t) => t.song.slug === current) ? ' · Playing now' : ''}{own && list.visibility === 'private' ? ' · Private' : ''}{list.originBy ? ` · Originally by @${list.originBy}` : ''}</p>
+          <p className="muted small">{metaLine(items)}{current && items.some((t) => t.song.slug === current) ? ' · Playing now' : ''}{own && list.visibility === 'private' ? ' · Private' : ''}{list.originBy ? <> · Copied from <a href={`/u/${list.originBy}`} onClick={(e) => inApp(e, () => navigate(`/u/${list.originBy}`))}>@{list.originBy}</a></> : ''}</p>
           <div className="row wrap">
             <button className="btn on" disabled={!items.length} onClick={() => onPlay(playSlugs[0], playSlugs)}><Icon name="play" size={16} />Play</button>
             <button className="btn" disabled={items.length < 2} onClick={() => { const mixed = shuffled(playSlugs); onPlay(mixed[0], mixed); }}><Icon name="shuffle" size={16} />Shuffled</button>
