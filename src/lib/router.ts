@@ -8,15 +8,21 @@ export type Route =
   | { page: 'playlist'; id: string }
   | { page: 'art' }
   | { page: 'login' }
-  | { page: 'discover'; tab: 'songs' | 'playlists' | 'users' }
+  | { page: 'discover'; tab: DiscoverTab; range: string }
   | { page: 'feed' }
   | { page: 'user'; username: string }
   | { page: 'shared'; id: string }
   | { page: 'notfound' };
 
+export type DiscoverTab = 'songs' | 'playlists' | 'listeners' | 'users';
+
 export const songPath = (slug: string) => `/song/${encodeURIComponent(slug)}`;
 
-export function parseRoute(pathname: string): Route {
+/** The one true address for a Discover view — tabs are pages, not local state. */
+export const discoverPath = (tab: DiscoverTab, range?: string) =>
+  `/discover/${tab}${tab === 'listeners' && range ? `?range=${encodeURIComponent(range)}` : ''}`;
+
+export function parseRoute(pathname: string, search = ''): Route {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') return { page: 'home' };
   if (path === '/library') return { page: 'library' };
@@ -24,9 +30,14 @@ export function parseRoute(pathname: string): Route {
   if (path === '/art') return { page: 'art' };
   if (path === '/login') return { page: 'login' };
   if (path === '/feed') return { page: 'feed' };
-  if (path === '/users') return { page: 'discover', tab: 'users' }; // the people moved into Discover
-  if (path === '/top') return { page: 'discover', tab: 'songs' }; // Top became Discover
-  if (path === '/discover') return { page: 'discover', tab: 'songs' };
+  // old addresses still land in the right place
+  if (path === '/users') return { page: 'discover', tab: 'users', range: '7d' };
+  if (path === '/top') return { page: 'discover', tab: 'songs', range: '7d' };
+  const found = /^\/discover(?:\/(songs|playlists|listeners|users))?$/.exec(path);
+  if (found) {
+    const range = new URLSearchParams(search).get('range');
+    return { page: 'discover', tab: (found[1] as DiscoverTab) || 'songs', range: range || '7d' };
+  }
   const list = /^\/playlist\/([a-z0-9]+)$/.exec(path);
   if (list) return { page: 'playlist', id: list[1] };
   const shared = /^\/p\/([a-f0-9]{24})$/.exec(path);
@@ -47,20 +58,24 @@ function upgradeLegacyUrl() {
 const depth = (): number => (history.state as { depth?: number } | null)?.depth ?? 0;
 
 export function useRoute() {
-  const [route, setRoute] = useState<Route>(() => { upgradeLegacyUrl(); return parseRoute(location.pathname); });
+  const [route, setRoute] = useState<Route>(() => { upgradeLegacyUrl(); return parseRoute(location.pathname, location.search); });
   useEffect(() => {
-    const onPop = () => setRoute(parseRoute(location.pathname));
+    const onPop = () => setRoute(parseRoute(location.pathname, location.search));
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);
 
   const navigate = useCallback((path: string, replace = false) => {
-    if (path !== location.pathname) {
+    const here = location.pathname + location.search;
+    if (path !== here) {
+      // a changed query (the listening period) keeps your place; a new page starts at the top
+      const samePage = path.split('?')[0] === location.pathname;
       if (replace) history.replaceState({ depth: depth() }, '', path);
       else history.pushState({ depth: depth() + 1 }, '', path);
-      scrollTo(0, 0);
+      if (!samePage) scrollTo(0, 0);
     }
-    setRoute(parseRoute(path));
+    const [nextPath, nextQuery = ''] = path.split('?');
+    setRoute(parseRoute(nextPath, nextQuery ? `?${nextQuery}` : ''));
   }, []);
 
   /** Real "back" when we came from inside the site, otherwise the library. */

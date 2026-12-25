@@ -193,6 +193,42 @@ function publicUser(u) {
   };
 }
 
+/**
+ * Earned marks for a batch of user docs. Two queries total, so rows can show them
+ * without a request each: the public-playlist counts, and the all-time listening
+ * leaders (the same top 10 the profile checks).
+ */
+async function badgesFor(d, users) {
+  const marks = new Map();
+  if (!users.length) return marks;
+  const ids = users.map((u) => u._id);
+  const [pubCounts, leaders] = await Promise.all([
+    d.collection('playlists').aggregate([
+      { $match: { ownerId: { $in: ids }, visibility: { $ne: 'private' } } },
+      { $group: { _id: '$ownerId', n: { $sum: 1 } } },
+    ]).toArray(),
+    d.collection('plays').aggregate([
+      { $match: { userId: { $type: 'objectId' }, seconds: { $gte: 10 } } },
+      { $group: { _id: '$userId', plays: { $sum: 1 } } },
+      { $sort: { plays: -1 } },
+      { $limit: 10 },
+    ]).toArray(),
+  ]);
+  const pubs = new Map(pubCounts.map((r) => [String(r._id), r.n]));
+  const leadersSet = new Set(leaders.map((r) => String(r._id)));
+  const official = officialUsername();
+  for (const u of users) {
+    const id = String(u._id);
+    const out = [];
+    if (official && u.username === official) out.push({ id: 'founder', label: 'Founder' });
+    if (leadersSet.has(id)) out.push({ id: 'listener', label: 'Top listener' });
+    if ((pubs.get(id) || 0) >= 5) out.push({ id: 'maker', label: 'Playlist maker' });
+    if (Array.isArray(u.favourites) && u.favourites.length >= 25) out.push({ id: 'collector', label: 'Collector' });
+    marks.set(id, out);
+  }
+  return marks;
+}
+
 /** Leave a note in someone's account (follow, like, save-a-copy). Never notes yourself. */
 async function notify(d, recipientId, type, actorUsername, refId = null) {
   try {
@@ -241,5 +277,5 @@ export {
   hashPassword, verifyPassword, makeCode, normalizeCode, formatCode,
   signToken, verifyToken, setSession, clearSession, currentUser,
   rateLimited, clientIp, officialUsername, avatarIndexFor, avatarFor, OFFICIAL_AVATAR,
-  publicUser, clientPlaylist, notify, cacheable, listenWindowHours,
+  publicUser, clientPlaylist, notify, cacheable, listenWindowHours, badgesFor,
 };

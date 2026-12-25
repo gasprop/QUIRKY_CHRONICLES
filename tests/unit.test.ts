@@ -7,6 +7,7 @@ import { downloadUrl, mediaUrl, parseCatalog } from '../src/lib/catalog';
 import { activeCue, groupLines } from '../src/lib/lyrics';
 import { createPlaylist, duplicatePlaylist, history, noteHeard, playlists, removePlaylist, restorePlaylist, setPlaylistSlugs } from '../src/lib/prefs';
 import { compact } from '../src/lib/format';
+import { discoverPath, parseRoute } from '../src/lib/router';
 
 describe('transport position', () => {
   it('advances by rate and clamps at the end', () => {
@@ -136,5 +137,25 @@ describe('compact counters', () => {
     expect(compact(1e6)).toBe('1m');
     expect(compact(3400000)).toBe('3.4m');
     expect(compact(-5)).toBe('0');
+  });
+});
+
+describe('discover addresses', () => {
+  it('gives every view its own link', () => {
+    expect(parseRoute('/discover/listeners')).toEqual({ page: 'discover', tab: 'listeners', range: '7d' });
+    expect(parseRoute('/discover/users')).toEqual({ page: 'discover', tab: 'users', range: '7d' });
+    expect(parseRoute('/discover')).toEqual({ page: 'discover', tab: 'songs', range: '7d' });
+    expect(parseRoute('/discover/playlists')).toEqual({ page: 'discover', tab: 'playlists', range: '7d' });
+  });
+
+  it('keeps the listening period in the query', () => {
+    expect(parseRoute('/discover/listeners', '?range=1m')).toEqual({ page: 'discover', tab: 'listeners', range: '1m' });
+    expect(discoverPath('listeners', '1y')).toBe('/discover/listeners?range=1y');
+    expect(discoverPath('songs', '1m')).toBe('/discover/songs');
+  });
+
+  it('sends the old addresses to the right tab', () => {
+    expect(parseRoute('/users')).toMatchObject({ page: 'discover', tab: 'users' });
+    expect(parseRoute('/top')).toMatchObject({ page: 'discover', tab: 'songs' });
   });
 });

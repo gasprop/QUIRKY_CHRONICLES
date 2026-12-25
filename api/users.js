@@ -1,6 +1,6 @@
 // GET /api/users?q= — searchable user list for the Users page. The official
 // account (OFFICIAL_USERNAME, set server-side) is always pinned first.
-import { db, send, handler, officialUsername, publicUser, cacheable } from './_db.js';
+import { db, send, handler, officialUsername, publicUser, cacheable, badgesFor } from './_db.js';
 
 export default handler(async (req, res) => {
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
@@ -29,10 +29,13 @@ export default handler(async (req, res) => {
   ]).toArray();
   for (const f of pubs) pubCounts[String(f._id)] = f.n;
 
+  const marks = await badgesFor(d, users);
+
   const shaped = users.map((u) => ({
     ...publicUser(u),
     followers: followerCounts[String(u._id)] || 0,
     playlists: pubCounts[String(u._id)] || 0,
+    badges: marks.get(String(u._id)) ?? [],
   }));
 
   const official = officialUsername();

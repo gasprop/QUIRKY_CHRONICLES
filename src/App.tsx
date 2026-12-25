@@ -99,9 +99,12 @@ export function App() {
     if (navigator.mediaSession) navigator.mediaSession.metadata = null;
   };
 
+  const discoverTitle = route.page === 'discover'
+    ? { songs: 'Top songs', playlists: 'Top playlists', listeners: 'Top listeners', users: 'People' }[route.tab]
+    : 'Discover';
   const PAGES: Partial<Record<typeof route.page, string>> = {
     library: 'Library', playlists: 'Playlists', playlist: 'Playlist', art: 'Artwork',
-    login: 'Account', discover: 'Discover', feed: 'Feed',
+    login: 'Account', discover: discoverTitle, feed: 'Feed',
     user: route.page === 'user' ? `@${route.username}` : undefined,
   };
   const title = onSong ? `${now.title} — ${now.artist}` : PAGES[route.page] ?? null;
@@ -165,7 +168,7 @@ export function App() {
   } else if (route.page === 'login') {
     page = <LoginPage navigate={navigate} />;
   } else if (route.page === 'discover') {
-    page = listed(<DiscoverPage tab={route.tab} songs={songs} navigate={navigate} onPlay={open} />);
+    page = listed(<DiscoverPage tab={route.tab} range={route.range} songs={songs} navigate={navigate} onPlay={open} />);
   } else if (route.page === 'feed') {
     page = listed(<FeedPage songs={songs} navigate={navigate} onPlay={open} />);
   } else if (route.page === 'user') {

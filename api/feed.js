@@ -1,6 +1,6 @@
 // GET /api/feed — recent public playlists and listens.
 // scope=following (default): people you follow. scope=foryou: everyone else.
-import { db, send, handler, currentUser, publicUser, ObjectId, listenWindowHours } from './_db.js';
+import { db, send, handler, currentUser, publicUser, ObjectId, listenWindowHours, badgesFor } from './_db.js';
 
 export default handler(async (req, res) => {
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
@@ -60,7 +60,7 @@ export default handler(async (req, res) => {
     }
   }
 
-  const personById = new Map(following.map((u) => [String(u._id), publicUser(u)]));
+  const docsById = new Map(following.map((u) => [String(u._id), u]));
   if (forYou) {
     const otherIds = [...new Set([
       ...playlists.map((p) => String(p.ownerId)),
@@ -69,13 +69,18 @@ export default handler(async (req, res) => {
     ])].filter((id) => /^[0-9a-fA-F]{24}$/.test(id)).map((id) => new ObjectId(id));
     if (otherIds.length) {
       const others = await d.collection('users').find({ _id: { $in: otherIds } }).toArray();
-      for (const u of others) personById.set(String(u._id), publicUser(u));
+      for (const u of others) docsById.set(String(u._id), u);
     }
   }
 
+  // marks travel with the people in the feed too, not just on their profiles
+  const marks = await badgesFor(d, [...docsById.values()]);
+  const personById = new Map([...docsById].map(([id, u]) => [id, { ...publicUser(u), badges: marks.get(id) ?? [] }]));
+  const person = (u) => personById.get(String(u._id)) ?? { ...publicUser(u), badges: [] };
+
   return send(res, 200, {
     windowHours: listenWindowHours(),
-    following: following.map(publicUser),
+    following: following.map(person),
     playlists: playlists.map((p) => ({
       id: String(p._id),
       name: p.name,

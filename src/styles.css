@@ -713,7 +713,7 @@ p.who { padding: 0 4px; }
   font-size: .66rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
   color: #5d3b09; white-space: nowrap;
   background: linear-gradient(100deg, #f7e6bd, #eecf94 55%, #e4bf7c);
-  box-shadow: inset 0 0 0 1px #ffffff85, 0 1px 4px #8a621226;
+  box-shadow: inset 0 0 0 1px #14181a, 0 1px 4px #8a621226;
 }
 /* One gentle highlight glides left → right, then rests. It fades at both ends,
    so the loop restarts invisibly instead of snapping back. */
@@ -740,6 +740,17 @@ p.who { padding: 0 4px; }
   box-shadow: inset 0 1px 0 #ffffff59;
 }
 .profile-badges .badge svg { opacity: .85; }
+.profile-badges .badge-label { display: inline; }
+/* in a row the badges follow the name and wrap rather than push the row wide */
+.who > .profile-badges { overflow: visible; white-space: normal; }
+.profile-badges.is-compact { gap: 4px; margin: 3px 0 1px; }
+.profile-badges.is-compact .badge:not(.badge-founder) { padding: 2px 7px 3px; font-size: .6rem; }
+.profile-badges.is-compact .badge-founder { margin-left: 0; padding: 2px 8px 3px; font-size: .6rem; }
+@media (max-width: 560px) {
+  /* several marks on a small screen: the quieter ones keep their icon and title only */
+  .profile-badges.is-compact .badge:not(.badge-founder) .badge-label { display: none; }
+  .profile-badges.is-compact .badge:not(.badge-founder) { padding: 3px 5px; }
+}
 .profile-badges .badge-listener { color: #8d322a; background: #a43d301a; border-color: #a43d3033; }
 .profile-badges .badge-maker { color: #33472f; background: #3f55401a; border-color: #3f554033; }
 .profile-badges .badge-collector { color: #6d4d0f; background: #8a621216; border-color: #8a621233; }

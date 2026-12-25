@@ -6,12 +6,12 @@ import { Sheet } from '../components/Sheet';
 import { SongStatBar } from '../components/SongStat';
 import { loadSongStats, refreshMe, regenerateCode, requireAccount, useMe } from '../lib/account';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
-import { inApp } from '../lib/router';
+import { discoverPath, inApp, type DiscoverTab } from '../lib/router';
 import { toast } from '../lib/ui';
 import { incognito, type Playlist } from '../lib/prefs';
 import type { Song } from '../lib/types';
 
-interface PublicUser { username: string; name: string; isOfficial: boolean; avatar: number; followers?: number; playlists?: number; createdAt?: string | null }
+interface PublicUser { username: string; name: string; isOfficial: boolean; avatar: number; followers?: number; playlists?: number; createdAt?: string | null; badges?: Badge[]; plays?: number; seconds?: number }
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path, { credentials: 'same-origin' });
@@ -26,6 +26,11 @@ export function FounderBadge() {
 }
 
 const BADGE_ICONS: Record<string, IconName> = { listener: 'listen', maker: 'playlist', collector: 'heart' };
+const BADGE_CLASS: Record<string, string> = {
+  founder: 'badge-founder', listener: 'badge-listener', maker: 'badge-maker', collector: 'badge-collector',
+};
+
+export type Badge = { id: string; label: string };
 const BADGE_TITLES: Record<string, string> = {
   founder: 'Founder',
   listener: 'Top listener',
@@ -33,15 +38,19 @@ const BADGE_TITLES: Record<string, string> = {
   collector: 'Collector',
 };
 
-/** Earned marks on a profile — the founder chip glows, the others stay quiet. */
-export function ProfileBadges({ badges }: { badges: { id: string; label: string }[] }) {
+/**
+ * Earned marks. `compact` is for rows: on a phone the quieter badges shrink to
+ * their icon, so a name with several marks still fits; the founder keeps its word.
+ */
+export function ProfileBadges({ badges, compact }: { badges: Badge[]; compact?: boolean }) {
   if (!badges.length) return null;
   return (
-    <div className="row wrap profile-badges">
+    <div className={`row wrap profile-badges${compact ? ' is-compact' : ''}`}>
       {badges.map((b) => (
-        <span key={b.id} className={`badge${b.id === 'founder' ? ' badge-founder' : b.id === 'listener' ? ' badge-listener' : b.id === 'maker' ? ' badge-maker' : b.id === 'collector' ? ' badge-collector' : ''}`}
-          title={BADGE_TITLES[b.id] ?? b.label}>
-          {BADGE_ICONS[b.id] && <Icon name={BADGE_ICONS[b.id]} size={11} />}{b.label}
+        <span key={b.id} className={`badge${BADGE_CLASS[b.id] ? ` ${BADGE_CLASS[b.id]}` : ''}`}
+          title={BADGE_TITLES[b.id] ?? b.label} aria-label={BADGE_TITLES[b.id] ?? b.label}>
+          {BADGE_ICONS[b.id] && <Icon name={BADGE_ICONS[b.id]} size={11} />}
+          <span className="badge-label">{b.label}</span>
         </span>
       ))}
     </div>
@@ -95,7 +104,8 @@ export function UsersSection({ navigate }: { navigate: (path: string) => void })
                 <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
                   <Avatar user={u} size={48} />
                   <span className="who">
-                    <strong>{u.name} {u.isOfficial && <FounderBadge />}</strong>
+                    <strong>{u.name}</strong>
+                    <ProfileBadges badges={u.badges ?? []} compact />
                     <small>@{u.username} · {u.followers ?? 0} followers · {u.playlists ?? 0} public playlists</small>
                   </span>
                 </a>
@@ -294,7 +304,8 @@ export function UserPage({ username, songs, navigate }: {
               <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
                 <Avatar user={u} size={40} />
                 <span className="who">
-                  <strong>{u.name} {u.isOfficial && <FounderBadge />}</strong>
+                  <strong>{u.name}</strong>
+                  <ProfileBadges badges={u.badges ?? []} compact />
                   <small>@{u.username}</small>
                 </span>
               </a>
@@ -352,7 +363,6 @@ interface TopData {
   topListeners?: ListenerRow[];
 }
 
-type DiscoverTab = 'songs' | 'playlists' | 'users' | 'listeners';
 
 /** How far back Top listeners counts, in hours; 0 is all time. */
 const LISTEN_RANGES: { key: string; label: string }[] = [
@@ -364,16 +374,16 @@ const LISTEN_RANGES: { key: string; label: string }[] = [
   { key: 'all', label: 'All time' },
 ];
 
-export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
+export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange }: {
   songs: Song[]; navigate: (path: string) => void;
   onPlay: (slug: string, context: string[]) => void;
   tab: DiscoverTab;
+  range?: string;
 }) {
-  const [tab, setTab] = useState<DiscoverTab>(initialTab);
-  useEffect(() => { setTab(initialTab); }, [initialTab]);
+  // tab and period live in the address, so a view can be linked, refreshed and stepped back through
+  const range = LISTEN_RANGES.some((r) => r.key === askedRange) ? askedRange! : '7d';
   const [data, setData] = useState<TopData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [range, setRange] = useState('7d');
   const [listeners, setListeners] = useState<Record<string, ListenerRow[]>>({});
   const [listenersFailed, setListenersFailed] = useState(false);
   const me = useMe();
@@ -409,7 +419,7 @@ export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
   const songOf = (slug: string) => songs.find((s) => s.slug === slug);
   const pill = (value: DiscoverTab, label: string) => (
     <button type="button" className={`btn ${tab === value ? 'on' : ''}`} aria-pressed={tab === value}
-      onClick={() => setTab(value)}>{label}</button>
+      onClick={() => navigate(discoverPath(value, range))}>{label}</button>
   );
 
   return (
@@ -426,7 +436,7 @@ export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
         <div className="row wrap pills" role="tablist" aria-label="Listening period">
           {LISTEN_RANGES.map((r) => (
             <button key={r.key} type="button" className={`btn ${range === r.key ? 'on' : ''}`}
-              aria-pressed={range === r.key} onClick={() => setRange(r.key)}>{r.label}</button>
+              aria-pressed={range === r.key} onClick={() => navigate(discoverPath('listeners', r.key))}>{r.label}</button>
           ))}
         </div>
       )}
@@ -442,7 +452,8 @@ export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
                       <a className="who-link" href={`/u/${u.username}`} onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
                         <Avatar user={u} size={44} />
                         <span className="who">
-                          <strong>{u.name} {u.isOfficial && <FounderBadge />}</strong>
+                          <strong>{u.name}</strong>
+                          <ProfileBadges badges={u.badges ?? []} compact />
                           <small>@{u.username}{me?.username === u.username ? ' · You' : ''}</small>
                         </span>
                       </a>

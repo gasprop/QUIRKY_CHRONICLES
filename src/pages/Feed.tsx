@@ -10,9 +10,9 @@ import { history } from '../lib/prefs';
 import { inApp } from '../lib/router';
 import { toast } from '../lib/ui';
 import type { Song } from '../lib/types';
-import { FounderBadge } from './Users';
+import { FounderBadge, ProfileBadges, type Badge } from './Users';
 
-interface FeedPerson { username: string; name: string; isOfficial: boolean; avatar: number }
+interface FeedPerson { username: string; name: string; isOfficial: boolean; avatar: number; badges?: Badge[] }
 interface SuggestedUser extends FeedPerson { followers?: number; playlists?: number }
 interface FeedPlaylist {
   id: string; name: string; cover: string | null; songs: number; likes: number; views: number;
@@ -185,7 +185,8 @@ export function FeedPage({ songs, navigate, onPlay }: {
           <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
             <Avatar user={u} size={44} />
             <span className="who">
-              <strong>{u.name} {u.isOfficial && <FounderBadge />}</strong>
+              <strong>{u.name}</strong>
+              <ProfileBadges badges={u.badges ?? []} compact />
               <small>@{u.username}</small>
             </span>
           </a>
@@ -384,7 +385,8 @@ function Suggested({ navigate, exclude, onFollowed }: {
             <a href={`/u/${u.username}`} className="who-link" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
               <Avatar user={u} size={44} />
               <span className="who">
-                <strong>{u.name} {u.isOfficial && <FounderBadge />}</strong>
+                <strong>{u.name}</strong>
+                <ProfileBadges badges={u.badges ?? []} compact />
                 <small>@{u.username} · {u.followers ?? 0} followers</small>
               </span>
             </a>

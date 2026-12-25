@@ -1,6 +1,6 @@
 // GET /api/top — the three leaderboards. The official account is pinned first
 // among Top Users; everything else ranks by score.
-import { ObjectId, db, send, handler, officialUsername, publicUser, cacheable } from './_db.js';
+import { ObjectId, db, send, handler, officialUsername, publicUser, cacheable, badgesFor } from './_db.js';
 
 /** The range picker's choices, in hours; 0 means all time. */
 const RANGES = { '24h': 24, '7d': 168, '1m': 720, '3m': 2160, '1y': 8760, all: 0 };
@@ -84,8 +84,9 @@ export default handler(async (req, res) => {
   topUsers.sort((a, b) => b.followers - a.followers);
 
   const official = officialUsername();
+  let officialDoc = null;
   if (official) {
-    const officialDoc = await d.collection('users').findOne({ username: official });
+    officialDoc = await d.collection('users').findOne({ username: official });
     if (officialDoc) {
       const n = await d.collection('follows').countDocuments({ followee: officialDoc._id });
       const entry = { ...publicUser(officialDoc), followers: n };
@@ -102,6 +103,15 @@ export default handler(async (req, res) => {
     return u ? { ...publicUser(u), plays: r.plays, seconds: r.seconds } : null;
   }).filter(Boolean);
 
+  // the marks people earn travel with the rows, not just their profile
+  const rows = [...byId.values(), ...listenerDocs, ...(officialDoc ? [officialDoc] : [])];
+  const uniqueRows = [...new Map(rows.map((u) => [String(u._id), u])).values()];
+  const marks = await badgesFor(d, uniqueRows);
+  const docByName = new Map(uniqueRows.map((u) => [u.username, u]));
+  const withBadges = (row) => ({ ...row, badges: marks.get(String(docByName.get(row.username)?._id)) ?? [] });
+  const usersWithBadges = topUsers.map(withBadges);
+  const listenersWithBadges = topListeners.map(withBadges);
+
   cacheable(res, 30);
-  return send(res, 200, { topPlaylists, topSongs, topUsers, topListeners, range });
+  return send(res, 200, { topPlaylists, topSongs, topUsers: usersWithBadges, topListeners: listenersWithBadges, range });
 });
