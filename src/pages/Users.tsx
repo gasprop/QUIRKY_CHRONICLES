@@ -9,6 +9,7 @@ import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
 import { discoverPath, inApp, type DiscoverTab } from '../lib/router';
 import { ArtistsSection } from './Artists';
 import { ArtistFace } from '../components/ArtistFace';
+import { ArtLabel } from '../components/ArtLabel';
 import { artistSlug, creditNames } from '../lib/artists';
 import { toast } from '../lib/ui';
 import { incognito, type Playlist } from '../lib/prefs';
@@ -348,7 +349,7 @@ export function UserPage({ username, songs, navigate }: {
               <li key={p.id}>
                 <a className="song" href={path} onClick={(e) => inApp(e, () => navigate(path))}>
                   <span className="art">
-                    {art ? <img className="cover playlist-cover" src={playlistArtUrl(art)} alt="" loading="lazy" />
+                    {art ? <><img className="cover playlist-cover" src={playlistArtUrl(art)} alt="" loading="lazy" /><ArtLabel art={art} name={p.name} /></>
                       : <Cover slug={p.slugs[0] ?? p.id} index={Math.max(0, songs.findIndex((s) => s.slug === p.slugs[0]))} />}
                   </span>
                   <strong>{p.name}{p.originBy ? <small className="origin"> · copied from @{p.originBy}</small> : null}</strong>
@@ -511,7 +512,7 @@ export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange, 
                 <li key={p.id}>
                   <a className="song" href={path} onClick={(e) => inApp(e, () => navigate(path))}>
                     <span className="art">
-                      {art ? <img className="cover playlist-cover" src={playlistArtUrl(art)} alt="" loading="lazy" />
+                      {art ? <><img className="cover playlist-cover" src={playlistArtUrl(art)} alt="" loading="lazy" /><ArtLabel art={art} name={p.name} /></>
                         : <span className="cover playlist-cover empty-cover"><Icon name="playlist" size={40} /></span>}
                     </span>
                     <strong>{p.name}</strong>

@@ -27,9 +27,12 @@ export function artistSlug(name: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+/** Bump when the portraits are replaced — images are cached as immutable for a year. */
+const ARTIST_ART_VERSION = 2;
+
 export function artistArtUrl(name: string): string | null {
   const slug = artistSlug(name);
-  return (ARTIST_ART as readonly string[]).includes(slug) ? `/artists/${slug}.jpg` : null;
+  return (ARTIST_ART as readonly string[]).includes(slug) ? `/artists/${slug}.jpg?v=${ARTIST_ART_VERSION}` : null;
 }
 
 /** First letters of each word — "Vishal-Shekhar" gives VS, "Pritam" gives P. */
