@@ -21,6 +21,7 @@ interface FeedData {
   listens: { slug: string; seconds: number; ts: string | null; by: FeedPerson | null }[];
 }
 type FeedTab = 'playlists' | 'listens' | 'following';
+type FeedScope = 'foryou' | 'following';
 
 /** "just now", "5m ago", "3h ago", "2d ago"… from an ISO timestamp. */
 function timeAgo(iso: string | null): string {
@@ -38,34 +39,43 @@ export function FeedPage({ songs, navigate, onPlay }: {
   songs: Song[]; navigate: (path: string) => void; onPlay: (slug: string, context: string[]) => void;
 }) {
   const me = useMe();
-  const [data, setData] = useState<FeedData | null>(null);
+  const [feeds, setFeeds] = useState<Record<FeedScope, FeedData | null>>({ foryou: null, following: null });
   const [denied, setDenied] = useState(false);
+  const [scope, setScope] = useState<FeedScope>('foryou');
   const [tab, setTab] = useState<FeedTab>('playlists');
 
-  const loadFeed = useCallback(async () => {
+  const loadFeed = useCallback(async (s: FeedScope) => {
     try {
-      const res = await fetch('/api/feed', { credentials: 'same-origin' });
+      const res = await fetch(s === 'foryou' ? '/api/feed?scope=foryou' : '/api/feed', { credentials: 'same-origin' });
       if (res.status === 401) { setDenied(true); return; }
       const r = (await res.json().catch(() => ({}))) as FeedData;
-      if (r && Array.isArray(r.playlists) && Array.isArray(r.listens) && Array.isArray(r.following)) setData(r);
+      if (r && Array.isArray(r.playlists) && Array.isArray(r.listens) && Array.isArray(r.following)) {
+        setFeeds((prev) => ({ ...prev, [s]: r }));
+      }
     } catch { /* keep whatever is on screen */ }
   }, []);
 
-  useEffect(() => { if (me) void loadFeed(); }, [me, loadFeed]);
+  useEffect(() => { if (me) void loadFeed('foryou'); }, [me, loadFeed]);
+  useEffect(() => {
+    if (me && scope === 'following' && !feeds.following) void loadFeed('following');
+  }, [me, scope, feeds.following, loadFeed]);
 
   const songOf = useCallback((slug: string) => songs.find((s) => s.slug === slug), [songs]);
+  const data = feeds[scope];
+  // the Following content pill only exists in the Following scope
+  const activeTab: FeedTab = scope === 'foryou' && tab === 'following' ? 'playlists' : tab;
 
   // land on Listening when there are no playlists to show but listening exists
   useEffect(() => {
     if (!data) return;
-    if (tab === 'playlists' && !data.playlists.length && data.listens.some((l) => songOf(l.slug))) setTab('listens');
-  }, [data, tab, songOf]);
+    if (activeTab === 'playlists' && !data.playlists.length && data.listens.some((l) => songOf(l.slug))) setTab('listens');
+  }, [data, activeTab, songOf]);
 
   if (!me || denied) {
     return (
       <main className="page notice">
         <h2>Your feed</h2>
-        <p className="muted">Playlists and listening from people you follow.</p>
+        <p className="muted">Playlists and listening from people you follow — and from everyone else.</p>
         <button type="button" className="btn on" onClick={() => requireAccount()}>Sign in</button>
       </main>
     );
@@ -83,9 +93,14 @@ export function FeedPage({ songs, navigate, onPlay }: {
 
   const listens = data.listens.filter((l) => songOf(l.slug));
   const quiet = !data.playlists.length && !listens.length;
-  const exclude = new Set([...data.following.map((u) => u.username), me.username]);
+  const followingPeople = feeds.following?.following ?? feeds.foryou?.following ?? [];
+  const exclude = new Set([...followingPeople.map((u) => u.username), me.username]);
+  const scopePill = (value: FeedScope, label: string) => (
+    <button type="button" className={`btn ${scope === value ? 'on' : ''}`} aria-pressed={scope === value}
+      onClick={() => setScope(value)}>{label}</button>
+  );
   const pill = (value: FeedTab, label: string) => (
-    <button type="button" className={`btn ${tab === value ? 'on' : ''}`} aria-pressed={tab === value}
+    <button type="button" className={`btn ${activeTab === value ? 'on' : ''}`} aria-pressed={activeTab === value}
       onClick={() => setTab(value)}>{label}</button>
   );
 
@@ -105,35 +120,46 @@ export function FeedPage({ songs, navigate, onPlay }: {
     </ul>
   );
 
-  const suggested = <Suggested navigate={navigate} exclude={exclude} onFollowed={() => void loadFeed()} />;
+  const suggested = (
+    <Suggested navigate={navigate} exclude={exclude} onFollowed={() => { void loadFeed('foryou'); void loadFeed('following'); }} />
+  );
 
   return (
     <main className="page">
       <div className="page-head"><h1>Feed</h1></div>
+      <div className="row wrap pills" role="tablist" aria-label="Feed scope">
+        {scopePill('foryou', 'For you')}
+        {scopePill('following', 'Following')}
+      </div>
 
-      {!data.following.length ? (
+      {scope === 'following' && !data.following.length ? (
         <>
           <p className="muted">Follow people to fill your feed with their playlists and listening.</p>
           {suggested}
         </>
       ) : quiet ? (
         <>
-          <p className="muted">Quiet so far — nothing new from people you follow yet.</p>
+          <p className="muted">
+            {scope === 'following'
+              ? 'Quiet so far — nothing new from people you follow yet.'
+              : 'Nothing here yet — public playlists and listening from everyone else will gather here.'}
+          </p>
           {suggested}
-          <h2>Following</h2>
-          {followingList}
+          {scope === 'following' && (<><h2>Following</h2>{followingList}</>)}
         </>
       ) : (
         <>
           <div className="row wrap pills" role="tablist" aria-label="Feed">
             {pill('playlists', 'Playlists')}
             {pill('listens', 'Listening')}
-            {pill('following', 'Following')}
+            {scope === 'following' && pill('following', 'Following')}
           </div>
 
-          {tab === 'playlists' && (
-            !data.playlists.length ? <p className="muted">No public playlists from people you follow yet.</p> : (
-              <ul className="songs">
+          {activeTab === 'playlists' && (
+            !data.playlists.length ? (
+              <p className="muted">{scope === 'following' ? 'No public playlists from people you follow yet.' : 'No public playlists from everyone else yet.'}</p>
+            ) : (
+              <ul className="songs playlist-grid">
                 {data.playlists.map((p) => {
                   const path = `/p/${p.id}`;
                   const art = poolArtOf(p.cover);
@@ -164,7 +190,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
             )
           )}
 
-          {tab === 'listens' && (
+          {activeTab === 'listens' && (
             !listens.length ? <p className="muted">Nothing listened to yet.</p> : (
               <ul className="rows">
                 {listens.map((l, i) => {
@@ -192,7 +218,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
             )
           )}
 
-          {tab === 'following' && followingList}
+          {activeTab === 'following' && scope === 'following' && followingList}
         </>
       )}
     </main>

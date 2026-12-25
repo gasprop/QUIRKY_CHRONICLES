@@ -139,7 +139,7 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
   return (
     <main className="page">
       <div className="page-head"><h1>Playlists</h1><small>{lists.filter((l) => !SMART.has(l.id)).length} of your own</small></div>
-      <div className="row wrap">
+      <div className="row wrap create-row">
         <form className="row grow" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; if (!requireAccount()) return; const id = createPlaylist(name); setName(''); navigate(`/playlist/${id}`); }}>
           <input type="text" placeholder="New playlist name" aria-label="New playlist name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
           <button className="btn" disabled={!name.trim()}>Create</button>
@@ -148,7 +148,7 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
         <input ref={fileRef} type="file" accept=".json,application/json" hidden aria-label="Import a playlist file"
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
       </div>
-      <ul className="songs">
+      <ul className="songs playlist-grid">
         {lists.map((l) => {
           const items = tracks(l, songs);
           const path = `/playlist/${l.id}`;

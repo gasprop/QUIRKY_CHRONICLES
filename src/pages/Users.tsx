@@ -253,7 +253,7 @@ export function UserPage({ username, songs, navigate }: {
 
       <h2>{isMe ? 'Your playlists' : 'Public playlists'}</h2>
       {!playlists.length ? <p className="muted">Nothing public yet.</p> : (
-        <ul className="songs">
+        <ul className="songs playlist-grid">
           {playlists.map((p) => {
             const path = isMe ? `/playlist/${p.id}` : `/p/${p.serverId ?? p.id}`;
             const art = poolArtOf(p.cover);
@@ -347,7 +347,7 @@ export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
         )
       ) : (
         !data.topPlaylists.length ? <p className="muted">No public playlists yet.</p> : (
-          <ul className="songs">
+          <ul className="songs playlist-grid">
             {data.topPlaylists.map((p) => {
               const path = `/p/${p.id}`;
               const art = poolArtOf(p.cover);

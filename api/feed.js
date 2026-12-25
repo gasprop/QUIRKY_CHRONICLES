@@ -1,30 +1,50 @@
-// GET /api/feed — recent public playlists and listens from people you follow.
-import { db, send, handler, currentUser, publicUser } from './_db.js';
+// GET /api/feed — recent public playlists and listens.
+// scope=following (default): people you follow. scope=foryou: everyone else.
+import { db, send, handler, currentUser, publicUser, ObjectId } from './_db.js';
 
 export default handler(async (req, res) => {
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
   const me = await currentUser(req);
   if (!me) return send(res, 401, { error: 'Sign in first' });
   const d = await db();
+  const scope = new URL(req.url || '/', 'http://localhost').searchParams.get('scope');
 
   const followed = await d.collection('follows').find({ follower: me._id }).toArray();
   const ids = followed.map((f) => f.followee);
-  if (!ids.length) return send(res, 200, { playlists: [], listens: [], following: [] });
+  const following = ids.length
+    ? await d.collection('users').find({ _id: { $in: ids } }).toArray()
+    : [];
 
-  const [playlists, listens, people] = await Promise.all([
+  const forYou = scope === 'foryou';
+  if (!forYou && !ids.length) {
+    return send(res, 200, { following: [], playlists: [], listens: [] });
+  }
+  // the people the feed is about: you follow them, or you don't (and never yourself)
+  const peopleFilter = forYou ? { $nin: [me._id, ...ids] } : { $in: ids };
+
+  const [playlists, listens] = await Promise.all([
     d.collection('playlists')
-      .find({ ownerId: { $in: ids }, visibility: 'public' })
+      .find({ ownerId: peopleFilter, visibility: 'public' })
       .sort({ updatedAt: -1 }).limit(20).toArray(),
     d.collection('plays')
-      .find({ userId: { $in: ids }, seconds: { $gte: 10 } })
+      .find({ userId: peopleFilter, seconds: { $gte: 10 } })
       .sort({ ts: -1 }).limit(24).toArray(),
-    d.collection('users').find({ _id: { $in: ids } }).toArray(),
   ]);
 
-  const personById = new Map(people.map((u) => [String(u._id), publicUser(u)]));
+  const personById = new Map(following.map((u) => [String(u._id), publicUser(u)]));
+  if (forYou) {
+    const otherIds = [...new Set([
+      ...playlists.map((p) => String(p.ownerId)),
+      ...listens.map((l) => String(l.userId)),
+    ])].map((id) => new ObjectId(id));
+    if (otherIds.length) {
+      const others = await d.collection('users').find({ _id: { $in: otherIds } }).toArray();
+      for (const u of others) personById.set(String(u._id), publicUser(u));
+    }
+  }
 
   return send(res, 200, {
-    following: people.map(publicUser),
+    following: following.map(publicUser),
     playlists: playlists.map((p) => ({
       id: String(p._id),
       name: p.name,

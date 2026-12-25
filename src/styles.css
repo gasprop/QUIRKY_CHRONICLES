@@ -792,3 +792,11 @@ p.who { padding: 0 4px; }
 .collage.n1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
 .collage.n2 { grid-template-rows: 1fr; }
 .collage.n3 > span:first-child { grid-row: span 2; }
+
+/* playlist grids: covers are locked squares (no resizing while scrolling), with air around text and the create row */
+.songs.playlist-grid li { content-visibility: visible; }
+.songs.playlist-grid .art { margin-bottom: 14px; }
+.playlist-cover-wrap { aspect-ratio: 1; }
+.create-row { margin-bottom: 18px; }
+.songs li.own-row .song { padding-right: 0; }
+.songs li.own-row .song > strong, .songs li.own-row .song > .small { padding-right: 48px; }
