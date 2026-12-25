@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
 import { Icon } from '../components/Icon';
-import { logOut, pushLibraryNow, requireAccount, useMe } from '../lib/account';
+import { logOut, pushLibraryNow, refreshUnread, requireAccount, useMe } from '../lib/account';
 import { songArt } from '../lib/art';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
 import { playlists, type Playlist } from '../lib/prefs';
@@ -93,10 +93,15 @@ export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
 
   const toggleLike = async () => {
     if (!requireAccount()) return;
+    const was = liked;
+    setLiked(!was); setLikes((n) => Math.max(0, n + (was ? -1 : 1))); // instantly; the server confirms after
     try {
       const r = await post<{ likes: number; liked: boolean }>('/api/playlist', { action: 'like', id });
       setLikes(r.likes); setLiked(r.liked);
-    } catch (e) { toast((e as Error).message); }
+    } catch (e) {
+      setLiked(was); setLikes((n) => Math.max(0, n + (was ? 1 : -1)));
+      toast((e as Error).message);
+    }
   };
 
   const saveCopy = async () => {
@@ -163,6 +168,48 @@ export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
   );
 }
 
+interface Note { type: string; actor: string; avatar?: number; refId: string | null; read: boolean; ts: string | null }
+const noteText = (n: Note) =>
+  n.type === 'follow' ? 'started following you'
+  : n.type === 'like' ? 'liked your playlist'
+  : n.type === 'copy' ? 'saved a copy of your playlist'
+  : 'something happened';
+
+function Notifications() {
+  const [notes, setNotes] = useState<Note[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void apiJson<{ items: Note[] }>('/api/notifications')
+      .then((r) => {
+        if (!alive) return;
+        setNotes(Array.isArray(r.items) ? r.items : []);
+        void post('/api/notifications', { action: 'read' }).then(() => refreshUnread()).catch(() => {});
+      })
+      .catch(() => { if (alive) setNotes([]); });
+    return () => { alive = false; };
+  }, []);
+  return (
+    <section>
+      <h2>Notes</h2>
+      {notes === null ? <p className="muted">Loading…</p>
+        : !notes.length ? <p className="muted">Nothing yet.</p>
+        : (
+          <ul className="note-list">
+            {notes.map((n, i) => (
+              <li key={i} className={`note ${n.read ? '' : 'fresh'}`}>
+                <Avatar user={{ username: n.actor, avatar: n.avatar }} size={38} />
+                <span className="who">
+                  <strong>@{n.actor}</strong>
+                  <small>{noteText(n)}{n.ts ? ` · ${new Date(n.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+    </section>
+  );
+}
+
 export function LoginPage({ navigate }: { navigate: (path: string) => void }) {
   const me = useMe();
   return (
@@ -183,6 +230,7 @@ export function LoginPage({ navigate }: { navigate: (path: string) => void }) {
               <Icon name="out" size={16} />Log out
             </button>
           </div>
+          <Notifications />
         </>
       ) : (
         <>

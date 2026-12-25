@@ -1,6 +1,6 @@
 // GET /api/users?q= — searchable user list for the Users page. The official
 // account (OFFICIAL_USERNAME, set server-side) is always pinned first.
-import { db, send, handler, officialUsername, publicUser } from './_db.js';
+import { db, send, handler, officialUsername, publicUser, cacheable } from './_db.js';
 
 export default handler(async (req, res) => {
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
@@ -41,5 +41,6 @@ export default handler(async (req, res) => {
     return 0;
   });
 
+  cacheable(res, 30);
   return send(res, 200, { official: official || null, users: shaped });
 });

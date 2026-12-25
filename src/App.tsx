@@ -16,7 +16,8 @@ import { Home } from './pages/Home';
 import { ArtPage } from './pages/ArtPage';
 import { Library } from './pages/Library';
 import { Playlists, PlaylistPage } from './pages/Playlists';
-import { TopPage, UserPage, UsersPage } from './pages/Users';
+import { DiscoverPage, UserPage } from './pages/Users';
+import { FeedPage } from './pages/Feed';
 import { LoginPage, SharedPlaylistPage } from './pages/Shared';
 import { AuthSheetHost, MoveOfferHost } from './components/AccountSheets';
 
@@ -100,7 +101,7 @@ export function App() {
 
   const PAGES: Partial<Record<typeof route.page, string>> = {
     library: 'Library', playlists: 'Playlists', playlist: 'Playlist', art: 'Artwork',
-    login: 'Account', users: 'Users', top: 'Top',
+    login: 'Account', discover: 'Discover', feed: 'Feed',
     user: route.page === 'user' ? `@${route.username}` : undefined,
   };
   const title = onSong ? `${now.title} — ${now.artist}` : PAGES[route.page] ?? null;
@@ -163,12 +164,12 @@ export function App() {
     page = listed(<ArtPage songs={songs} />);
   } else if (route.page === 'login') {
     page = <LoginPage navigate={navigate} />;
-  } else if (route.page === 'users') {
-    page = <UsersPage navigate={navigate} />;
+  } else if (route.page === 'discover') {
+    page = listed(<DiscoverPage tab={route.tab} songs={songs} navigate={navigate} onPlay={open} />);
+  } else if (route.page === 'feed') {
+    page = listed(<FeedPage songs={songs} navigate={navigate} onPlay={open} />);
   } else if (route.page === 'user') {
     page = listed(<UserPage username={route.username} songs={songs} navigate={navigate} onPlay={open} />);
-  } else if (route.page === 'top') {
-    page = listed(<TopPage songs={songs} navigate={navigate} onPlay={open} />);
   } else if (route.page === 'shared') {
     page = listed(<SharedPlaylistPage id={route.id} songs={songs} onPlay={open} current={now?.slug ?? null} navigate={navigate} />);
   } else if (route.page === 'song') {

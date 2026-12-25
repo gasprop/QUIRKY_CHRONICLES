@@ -8,9 +8,9 @@ export type Route =
   | { page: 'playlist'; id: string }
   | { page: 'art' }
   | { page: 'login' }
-  | { page: 'users' }
+  | { page: 'discover'; tab: 'songs' | 'playlists' | 'users' }
+  | { page: 'feed' }
   | { page: 'user'; username: string }
-  | { page: 'top' }
   | { page: 'shared'; id: string }
   | { page: 'notfound' };
 
@@ -23,8 +23,10 @@ export function parseRoute(pathname: string): Route {
   if (path === '/playlists') return { page: 'playlists' };
   if (path === '/art') return { page: 'art' };
   if (path === '/login') return { page: 'login' };
-  if (path === '/users') return { page: 'users' };
-  if (path === '/top') return { page: 'top' };
+  if (path === '/feed') return { page: 'feed' };
+  if (path === '/users') return { page: 'discover', tab: 'users' }; // the people moved into Discover
+  if (path === '/top') return { page: 'discover', tab: 'songs' }; // Top became Discover
+  if (path === '/discover') return { page: 'discover', tab: 'songs' };
   const list = /^\/playlist\/([a-z0-9]+)$/.exec(path);
   if (list) return { page: 'playlist', id: list[1] };
   const shared = /^\/p\/([a-f0-9]{24})$/.exec(path);

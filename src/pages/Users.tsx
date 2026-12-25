@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
 import { Icon } from '../components/Icon';
-import { regenerateCode, requireAccount } from '../lib/account';
+import { Sheet } from '../components/Sheet';
+import { refreshMe, regenerateCode, requireAccount } from '../lib/account';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
 import { inApp } from '../lib/router';
 import { toast } from '../lib/ui';
@@ -22,11 +23,20 @@ export function OfficialBadge() {
   return <span className="badge-official"><Icon name="check" size={12} />Official</span>;
 }
 
-function userRowPath(u: PublicUser) { return `/u/${u.username}`; }
+function SkeletonRows({ n = 5 }: { n?: number }) {
+  return (
+    <ul className="user-list" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => (
+        <li key={i}><div className="bone" style={{ height: 68, borderRadius: 16 }} /></li>
+      ))}
+    </ul>
+  );
+}
 
-export function UsersPage({ navigate }: { navigate: (path: string) => void }) {
+/** People search + list — now lives inside Discover as the Users pill. */
+export function UsersSection({ navigate }: { navigate: (path: string) => void }) {
   const [q, setQ] = useState('');
-  const [users, setUsers] = useState<PublicUser[]>([]);
+  const [users, setUsers] = useState<PublicUser[] | null>(null);
   const [failed, setFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -43,32 +53,32 @@ export function UsersPage({ navigate }: { navigate: (path: string) => void }) {
   }, [q, load]);
 
   return (
-    <main className="page">
-      <div className="page-head"><h1>Users</h1><small>{users.length}</small></div>
+    <>
       <div className="row wrap">
         <label className="grow">
           <span className="sr">Search people</span>
           <input type="search" placeholder="Search name or @username" aria-label="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
       </div>
-      {failed ? <p className="muted">People couldn’t be loaded.</p> : !users.length ? (
-        <p className="muted">{q ? 'No one matches that search.' : 'No accounts yet.'}</p>
-      ) : (
-        <ul className="user-list">
-          {users.map((u) => (
-            <li key={u.username}>
-              <a href={userRowPath(u)} className="user-row" onClick={(e) => inApp(e, () => navigate(userRowPath(u)))}>
-                <Avatar user={u} size={48} />
-                <span className="who">
-                  <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
-                  <small>@{u.username} · {u.followers ?? 0} followers · {u.playlists ?? 0} public playlists</small>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+      {failed ? <p className="muted">People couldn’t be loaded.</p>
+        : users === null ? <SkeletonRows />
+        : !users.length ? <p className="muted">{q ? 'No one matches that search.' : 'No accounts yet.'}</p>
+        : (
+          <ul className="user-list">
+            {users.map((u) => (
+              <li key={u.username}>
+                <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
+                  <Avatar user={u} size={48} />
+                  <span className="who">
+                    <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
+                    <small>@{u.username} · {u.followers ?? 0} followers · {u.playlists ?? 0} public playlists</small>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+    </>
   );
 }
 
@@ -87,6 +97,59 @@ interface ProfileData {
   playlists: (Playlist & { serverId?: string; likes?: number; views?: number; copies?: number })[];
 }
 
+function EditProfileSheet({ user, onClose, onSaved }: {
+  user: PublicUser; onClose: () => void; onSaved: (u: PublicUser) => void;
+}) {
+  const [name, setName] = useState(user.name);
+  const [avatar, setAvatar] = useState(user.avatar);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/user', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'profile', name: name.trim(), avatar }),
+      });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(r.error || 'Couldn’t save');
+      await refreshMe();
+      onSaved(r.user);
+      onClose();
+      toast('Saved');
+    } catch (e) { toast((e as Error).message); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <Sheet title="Edit profile" onClose={onClose}>
+      <label className="field"><span>Name</span>
+        <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+      </label>
+      {user.isOfficial ? (
+        <p className="muted small">The rhinoceros is the official avatar — it stays.</p>
+      ) : (
+        <>
+          <p className="muted small">Picture</p>
+          <div className="avatar-grid" role="radiogroup" aria-label="Profile picture">
+            {Array.from({ length: 28 }, (_, i) => (
+              <button key={i} type="button" role="radio" aria-checked={avatar === i}
+                aria-label={`Artwork ${i + 1}`} className={`avatar-pick ${avatar === i ? 'on' : ''}`}
+                onClick={() => setAvatar(i)}>
+                <img src={`/avatars/p${String(i + 1).padStart(2, '0')}.jpg`} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="row wrap">
+        <button type="button" className="btn on" disabled={busy || !name.trim()} onClick={() => void save()}>Save</button>
+        <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+      </div>
+    </Sheet>
+  );
+}
+
 export function UserPage({ username, songs, navigate }: {
   username: string; songs: Song[]; navigate: (path: string) => void;
   onPlay?: (slug: string, context: string[]) => void;
@@ -96,6 +159,7 @@ export function UserPage({ username, songs, navigate }: {
   const [following, setFollowing] = useState(false);
   const [followers, setFollowers] = useState(0);
   const [newCode, setNewCode] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -106,8 +170,8 @@ export function UserPage({ username, songs, navigate }: {
     return () => { alive = false; };
   }, [username]);
 
-  if (failed) return <main className="page notice"><h2>That profile isn’t here</h2><button className="btn" onClick={() => navigate('/users')}>All users</button></main>;
-  if (!data) return <main className="page"><p className="muted">Loading…</p></main>;
+  if (failed) return <main className="page notice"><h2>That profile isn’t here</h2><button className="btn" onClick={() => navigate('/discover')}>Discover people</button></main>;
+  if (!data) return <main className="page"><SkeletonRows n={3} /></main>;
 
   const { user, isMe, stats, playlists } = data;
   const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null;
@@ -123,6 +187,9 @@ export function UserPage({ username, songs, navigate }: {
 
   const toggleFollow = async () => {
     if (!requireAccount()) return;
+    const was = following;
+    setFollowing(!was); // instantly — the server confirms after
+    setFollowers((n) => Math.max(0, n + (was ? -1 : 1)));
     try {
       const res = await fetch('/api/user', {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
@@ -131,7 +198,10 @@ export function UserPage({ username, songs, navigate }: {
       const r = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(r.error || 'Couldn’t update');
       setFollowing(r.following); setFollowers(r.followers);
-    } catch (e) { toast((e as Error).message); }
+    } catch (e) {
+      setFollowing(was); setFollowers((n) => Math.max(0, n + (was ? 1 : -1)));
+      toast((e as Error).message);
+    }
   };
 
   return (
@@ -148,6 +218,9 @@ export function UserPage({ username, songs, navigate }: {
           <div className="row wrap">
             {isMe ? (
               <>
+                <button type="button" className="btn ghost" onClick={() => setEditing(true)}>
+                  <Icon name="edit" size={16} />Edit profile
+                </button>
                 <button type="button" className="btn ghost" onClick={() => void regenerateCode().then((c) => setNewCode(c)).catch((e) => toast((e as Error).message))}>
                   <Icon name="key" size={16} />New code
                 </button>
@@ -202,6 +275,11 @@ export function UserPage({ username, songs, navigate }: {
           })}
         </ul>
       )}
+
+      {editing && isMe && (
+        <EditProfileSheet user={user} onClose={() => setEditing(false)}
+          onSaved={(u) => setData((d) => (d ? { ...d, user: { ...d.user, name: u.name, avatar: u.avatar } } : d))} />
+      )}
     </main>
   );
 }
@@ -212,27 +290,63 @@ interface TopData {
   topUsers: (PublicUser & { followers: number })[];
 }
 
-export function TopPage({ songs, navigate, onPlay }: {
-  songs: Song[]; navigate: (path: string) => void; onPlay: (slug: string, context: string[]) => void;
+type DiscoverTab = 'songs' | 'playlists' | 'users';
+
+export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
+  songs: Song[]; navigate: (path: string) => void;
+  onPlay: (slug: string, context: string[]) => void;
+  tab: DiscoverTab;
 }) {
+  const [tab, setTab] = useState<DiscoverTab>(initialTab);
+  useEffect(() => { setTab(initialTab); }, [initialTab]);
   const [data, setData] = useState<TopData | null>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    getJson<TopData>('/api/top').then((r) => { if (!Array.isArray(r.topPlaylists)) throw new Error('bad top'); setData(r); }).catch(() => setFailed(true));
-  }, []);
 
-  if (failed) return <main className="page notice"><h2>Top couldn’t be loaded</h2></main>;
-  if (!data) return <main className="page"><p className="muted">Loading…</p></main>;
+  useEffect(() => {
+    if (tab === 'users') return; // the people list fetches itself
+    let alive = true;
+    getJson<TopData>('/api/top')
+      .then((r) => { if (!alive) return; if (!Array.isArray(r.topPlaylists)) throw new Error('bad top'); setData(r); })
+      .catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, [tab]);
 
   const songOf = (slug: string) => songs.find((s) => s.slug === slug);
+  const pill = (value: DiscoverTab, label: string) => (
+    <button type="button" className={`btn ${tab === value ? 'on' : ''}`} aria-pressed={tab === value}
+      onClick={() => setTab(value)}>{label}</button>
+  );
 
   return (
     <main className="page">
-      <div className="page-head"><h1>Top</h1></div>
+      <div className="page-head"><h1>Discover</h1></div>
+      <div className="row wrap pills" role="tablist" aria-label="Discover">
+        {pill('songs', 'Top songs')}
+        {pill('playlists', 'Top playlists')}
+        {pill('users', 'Users')}
+      </div>
 
-      <section>
-        <h2>Top playlists</h2>
-        {!data.topPlaylists.length ? <p className="muted">No public playlists yet.</p> : (
+      {tab === 'users' ? <UsersSection navigate={navigate} /> : failed ? (
+        <p className="muted">Couldn’t be loaded.</p>
+      ) : !data ? <SkeletonRows /> : tab === 'songs' ? (
+        !data.topSongs.some((t) => songOf(t.slug)) ? <p className="muted">Nothing heard yet.</p> : (
+          <ul className="rows">
+            {data.topSongs.filter((t) => songOf(t.slug)).map((t) => {
+              const song = songOf(t.slug)!;
+              return (
+                <li key={t.slug}>
+                  <button type="button" className="track" onClick={() => onPlay(song.slug, songs.map((s) => s.slug))}>
+                    <Cover slug={song.slug} index={songs.indexOf(song)} />
+                    <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
+                  </button>
+                  <span className="muted small">{t.plays} plays{t.likes ? ` · ${t.likes} likes` : ''}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )
+      ) : (
+        !data.topPlaylists.length ? <p className="muted">No public playlists yet.</p> : (
           <ul className="songs">
             {data.topPlaylists.map((p) => {
               const path = `/p/${p.id}`;
@@ -253,48 +367,8 @@ export function TopPage({ songs, navigate, onPlay }: {
               );
             })}
           </ul>
-        )}
-      </section>
-
-      <section>
-        <h2>Top songs</h2>
-        {!data.topSongs.length || !data.topSongs.some((t) => songOf(t.slug)) ? <p className="muted">Nothing heard yet.</p> : (
-          <ul className="rows">
-            {data.topSongs.filter((t) => songOf(t.slug)).map((t) => {
-              const song = songOf(t.slug)!;
-              const index = songs.indexOf(song);
-              return (
-                <li key={t.slug}>
-                  <button type="button" className="track" onClick={() => onPlay(song.slug, songs.map((s) => s.slug))}>
-                    <Cover slug={song.slug} index={index} />
-                    <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
-                  </button>
-                  <span className="muted small">{t.plays} plays{t.likes ? ` · ${t.likes} likes` : ''}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section>
-        <h2>Top users</h2>
-        {!data.topUsers.length ? <p className="muted">No one yet.</p> : (
-          <ul className="user-list">
-            {data.topUsers.map((u) => (
-              <li key={u.username}>
-                <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
-                  <Avatar user={u} size={48} />
-                  <span className="who">
-                    <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
-                    <small>@{u.username} · {u.followers} followers</small>
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        )
+      )}
     </main>
   );
 }

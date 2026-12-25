@@ -41,9 +41,14 @@ function CodeBoxes({ value, onChange }: { value: string; onChange: (v: string) =
     refs.current[focusAt]?.focus();
   };
   return (
-    <div className="code-boxes" role="group" aria-label="Your 8-character code">
+    <div className="code-boxes" role="group" aria-label="Your 8-character code"
+      onPaste={(e) => {
+        e.preventDefault();
+        const text = (e.clipboardData.getData('text') || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 8);
+        if (text) { onChange(text); refs.current[Math.min(7, text.length)]?.focus(); }
+      }}>
       {[0, 1, 2].map((i) => (
-        <input key={i} ref={(el) => { refs.current[i] = el; }} value={value[i] ?? ''} inputMode="text"
+        <input key={i} ref={(el) => { refs.current[i] = el; }} value={value[i] ?? ''} inputMode="text" autoFocus={i === 0}
           autoComplete={i === 0 ? 'one-time-code' : 'off'} maxLength={8}
           aria-label={`Code character ${i + 1}`}
           onChange={(e) => setAt(i, e.target.value)}

@@ -1,17 +1,23 @@
 import { useEffect, useState } from 'react';
-import { useMe } from '../lib/account';
+import { prefetch, useMe, useUnread } from '../lib/account';
 import { inApp, songPath, type Route } from '../lib/router';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 
 export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: string | null; navigate: (path: string) => void }) {
   const me = useMe();
+  const unread = useUnread();
+  const warm = (path: string) => {
+    if (path === '/discover') prefetch('/api/top');
+    else if (path === '/feed') prefetch('/api/feed');
+    else if (me) prefetch(`/api/user?username=${me.username}`);
+  };
   const items: { label: string; icon: IconName; path: string; on: boolean }[] = [
     { label: 'Home', icon: 'home', path: '/', on: route.page === 'home' },
     { label: 'Library', icon: 'library', path: '/library', on: route.page === 'library' },
     { label: 'Playlists', icon: 'playlist', path: '/playlists', on: route.page === 'playlists' || route.page === 'playlist' },
-    { label: 'Users', icon: 'users', path: '/users', on: route.page === 'users' || route.page === 'user' },
-    { label: 'Top', icon: 'trophy', path: '/top', on: route.page === 'top' },
+    { label: 'Feed', icon: 'live', path: '/feed', on: route.page === 'feed' },
+    { label: 'Discover', icon: 'search', path: '/discover', on: route.page === 'discover' },
     { label: 'Art', icon: 'art', path: '/art', on: route.page === 'art' },
     ...(nowSlug ? [{ label: 'Listening', icon: 'listen' as const, path: songPath(nowSlug), on: route.page === 'song' }] : []),
   ];
@@ -37,6 +43,7 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
       <nav aria-label="Main">
         {items.map((i) => (
           <a key={i.label} href={i.path} className={`${i.on ? 'on' : ''} to-${i.label.toLowerCase()}`} aria-current={i.on ? 'page' : undefined}
+            onMouseEnter={() => warm(i.path)} onFocus={() => warm(i.path)}
             onClick={(e) => inApp(e, () => (i.path === '/' ? home() : navigate(i.path)))}>
             <Icon name={i.icon} size={17} />
             {i.label}
@@ -45,8 +52,10 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
       </nav>
       {me ? (
         <a className="nav-account" href={`/u/${me.username}`} aria-label={`Your profile, ${me.name}`}
+          onMouseEnter={() => warm(`/u/${me.username}`)} onFocus={() => warm(`/u/${me.username}`)}
           onClick={(e) => inApp(e, () => navigate(`/u/${me.username}`))}>
           <Avatar user={me} size={30} /><span>@{me.username}</span>
+          {unread > 0 && <span className="unread-dot" role="img" aria-label={`${unread} unread notes`} />}
         </a>
       ) : (
         <a className="nav-account" href="/login" aria-label="Log in"

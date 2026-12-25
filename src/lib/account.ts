@@ -27,11 +27,45 @@ export const useMoveOffer = () => useSyncExternalStore(
 );
 function setMoveOffer(v: boolean) { moveOfferValue = v; moveSubs.forEach((f) => f()); }
 
-/** Must match avatarIndexFor in api/_db.js. The official account always wears the rhinoceros. */
+/**
+ * Must match avatarIndexFor in api/_db.js. Non-official names never land on the
+ * rhinoceros (index 28) — that artwork belongs to the official account alone.
+ */
 export function avatarIndexFor(username: string): number {
   let h = 0;
-  for (const ch of username) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h % 29;
+  for (const ch of username.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 28;
+}
+
+/** Quietly warm a public read so navigating to it feels instant. */
+export function prefetch(path: string) {
+  try { void fetch(path, { credentials: 'same-origin' }).catch(() => {}); } catch { /* warming is best-effort */ }
+}
+
+/** Re-read the signed-in profile (after an edit, say). */
+export async function refreshMe() {
+  try {
+    const r = await api<{ user: Me | null }>('/api/auth');
+    setMe(r.user);
+    if (r.user) void refreshUnread();
+  } catch { /* keep what we have */ }
+}
+
+// ---------- unread notes (a dot by your name; the list lives in Account) ----------
+
+let unreadCount = 0;
+const unreadSubs = new Set<() => void>();
+export const useUnread = () => useSyncExternalStore(
+  (fn) => { unreadSubs.add(fn); return () => { unreadSubs.delete(fn); }; },
+  () => unreadCount,
+);
+export async function refreshUnread() {
+  if (!me) { unreadCount = 0; unreadSubs.forEach((f) => f()); return; }
+  try {
+    const r = await api<{ unread: number }>('/api/notifications');
+    unreadCount = r.unread ?? 0;
+  } catch { /* the dot is a courtesy, never a blocker */ }
+  unreadSubs.forEach((f) => f());
 }
 export const avatarUrl = (u: { username: string; avatar?: number; isOfficial?: boolean }) =>
   u.isOfficial ? '/avatars/p29.jpg' : `/avatars/p${String((u.avatar ?? avatarIndexFor(u.username)) + 1).padStart(2, '0')}.jpg`;
@@ -55,6 +89,7 @@ interface AuthResult { user: Me; code?: string }
 async function enter(result: AuthResult) {
   setMe(result.user);
   authSheet.set(false);
+  void refreshUnread();
   await syncFromServer();
   return result;
 }
@@ -75,6 +110,8 @@ export async function regenerateCode(): Promise<string> {
 export async function logOut() {
   try { await post('/api/auth', { action: 'logout' }); } catch { /* signed out locally either way */ }
   setMe(null);
+  unreadCount = 0;
+  unreadSubs.forEach((f) => f());
 }
 
 /** True when signed in; otherwise opens the sign-in sheet and returns false. */

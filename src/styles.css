@@ -736,3 +736,21 @@ p.who { padding: 0 4px; }
 .profile-head { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 22px; }
 .profile-head h1 { font: 400 clamp(2rem, 6vw, 3.2rem)/1.1 var(--display); text-transform: uppercase; color: var(--red); }
 .profile-head .avatar { border: 2px solid var(--ink); }
+
+/* discover pills, feed, edit profile, notes, drag handles, code boxes on small screens */
+.pills { margin-bottom: 16px; }
+.unread-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); flex: none; }
+.field { display: grid; gap: 5px; font-size: .85rem; font-weight: 700; margin-bottom: 12px; }
+.field > span:first-child { font-size: .78rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.field input { width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--solid); }
+.avatar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 8px 0 16px; }
+.avatar-pick { padding: 0; border: 2px solid transparent; border-radius: 50%; background: none; aspect-ratio: 1; overflow: hidden; }
+.avatar-pick img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-pick.on { border-color: var(--forest); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--forest); }
+.note-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.note { display: flex; align-items: center; gap: 12px; background: var(--solid); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; }
+.note.fresh { border-color: var(--forest); }
+.tracks li.dragging { box-shadow: 0 10px 24px #1c2b2933; background: var(--solid); border-radius: 12px; z-index: 3; position: relative; }
+.tracks .grip { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; touch-action: none; }
+.code-boxes { flex-wrap: nowrap; }
+.code-boxes input { width: clamp(30px, 8.2vw, 44px); height: clamp(44px, 12vw, 54px); font-size: clamp(1rem, 4.5vw, 1.3rem); }

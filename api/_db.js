@@ -12,9 +12,10 @@ async function db() {
     const uri = process.env.MONGODB_URI;
     if (!uri) throw new Error('MONGODB_URI is not set');
     const client = new MongoClient(uri, { maxPoolSize: 5, serverSelectionTimeoutMS: 8000 });
-    connecting = client.connect().then(async (c) => {
+    connecting = client.connect().then((c) => {
       const d = c.db();
-      await Promise.all([
+      // Indexes settle in the background; awaiting them taxed every cold start.
+      Promise.all([
         d.collection('users').createIndex({ username: 1 }, { unique: true }),
         d.collection('users').createIndex({ code: 1 }, { unique: true, sparse: true }),
         d.collection('playlists').createIndex({ ownerId: 1, clientId: 1 }, { unique: true }),
@@ -159,11 +160,24 @@ const clientIp = (req) => String(req.headers['x-forwarded-for'] || '').split(','
 
 const officialUsername = () => String(process.env.OFFICIAL_USERNAME || '').trim().toLowerCase();
 
-/** Must match avatarIndexFor in src/lib/account.ts. */
+/** The rhinoceros (index 28) belongs to the official account alone. */
+const OFFICIAL_AVATAR = 28;
+
+/** Must match avatarIndexFor in src/lib/account.ts (non-official names never land on the rhino). */
 function avatarIndexFor(username) {
+  const name = String(username || '').toLowerCase();
+  if (officialUsername() && name === officialUsername()) return OFFICIAL_AVATAR;
   let h = 0;
-  for (const ch of String(username || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h % 29;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 28;
+}
+
+/** The avatar a user actually shows: the rhino for the official account, their chosen artwork, else their derived one. */
+function avatarFor(u) {
+  const username = String(u.username || '');
+  if (officialUsername() && username === officialUsername()) return OFFICIAL_AVATAR;
+  const chosen = Number(u.avatar);
+  return Number.isInteger(chosen) && chosen >= 0 && chosen < 28 ? chosen : avatarIndexFor(username);
 }
 
 function publicUser(u) {
@@ -172,9 +186,25 @@ function publicUser(u) {
     username,
     name: u.name || username,
     isOfficial: !!officialUsername() && username === officialUsername(),
-    avatar: avatarIndexFor(username),
+    avatar: avatarFor(u),
     createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : null,
   };
+}
+
+/** Leave a note in someone's account (follow, like, save-a-copy). Never notes yourself. */
+async function notify(d, recipientId, type, actorUsername, refId = null) {
+  try {
+    const actor = await d.collection('users').findOne({ username: actorUsername }, { projection: { _id: 1 } });
+    if (!actor || String(actor._id) === String(recipientId)) return;
+    await d.collection('notifications').insertOne({
+      userId: recipientId, type, actor: actorUsername, refId, read: false, ts: new Date(),
+    });
+  } catch (e) { console.error('notify', e); }
+}
+
+/** Short edge cache for public reads — the difference between instant and a cold wake. */
+function cacheable(res, seconds = 30) {
+  res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=120`);
 }
 
 /** A playlist document in the shape the browser keeps locally, plus social counters. */
@@ -198,5 +228,6 @@ export {
   ObjectId, COLLECTIONS, db, send, body, handler,
   hashPassword, verifyPassword, makeCode, normalizeCode, formatCode,
   signToken, verifyToken, setSession, clearSession, currentUser,
-  rateLimited, clientIp, officialUsername, avatarIndexFor, publicUser, clientPlaylist,
+  rateLimited, clientIp, officialUsername, avatarIndexFor, avatarFor, OFFICIAL_AVATAR,
+  publicUser, clientPlaylist, notify, cacheable,
 };

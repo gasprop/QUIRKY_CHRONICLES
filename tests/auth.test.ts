@@ -51,12 +51,25 @@ describe('session tokens', () => {
 });
 
 describe('avatars', () => {
-  it('are stable and within the artwork set', () => {
+  it('are stable; ordinary accounts never land on the reserved rhino (index 28)', () => {
     expect(backend.avatarIndexFor('aryan')).toBe(backend.avatarIndexFor('aryan'));
     for (const name of ['aryan', 'meera', 'x_1', 'long-username-99']) {
       const i = backend.avatarIndexFor(name);
       expect(i).toBeGreaterThanOrEqual(0);
-      expect(i).toBeLessThan(29);
+      expect(i).toBeLessThan(28);
+    }
+  });
+  it('the official username always gets the rhino', () => {
+    const prev = process.env.OFFICIAL_USERNAME;
+    process.env.OFFICIAL_USERNAME = 'thatonearyan';
+    try {
+      expect(backend.avatarIndexFor('thatonearyan')).toBe(28);
+      expect(backend.avatarFor({ username: 'thatonearyan', avatar: 3 })).toBe(28);
+      expect(backend.avatarFor({ username: 'someone', avatar: 28 })).not.toBe(28);
+      expect(backend.avatarFor({ username: 'someone', avatar: 5 })).toBe(5);
+    } finally {
+      if (prev === undefined) delete process.env.OFFICIAL_USERNAME;
+      else process.env.OFFICIAL_USERNAME = prev;
     }
   });
 });

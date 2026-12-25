@@ -1,6 +1,6 @@
 // GET  /api/user?username= — a public profile: identity, stats, public playlists.
 // POST /api/user { action: 'follow', username } — toggle following (sign-in required)
-import { ObjectId, db, send, body, handler, currentUser, publicUser, clientPlaylist } from './_db.js';
+import { ObjectId, db, send, body, handler, currentUser, publicUser, clientPlaylist, notify, cacheable, OFFICIAL_AVATAR } from './_db.js';
 
 export default handler(async (req, res) => {
   const d = await db();
@@ -9,6 +9,31 @@ export default handler(async (req, res) => {
 
   if (req.method === 'POST') {
     const b = body(req);
+    if (b.action === 'profile') {
+      if (!me) return send(res, 401, { error: 'Sign in first' });
+      const patch = {};
+      if (typeof b.name === 'string') {
+        const name = b.name.trim().slice(0, 40);
+        if (!name) return send(res, 400, { error: 'Name can’t be empty' });
+        patch.name = name;
+      }
+      if (b.avatar !== undefined) {
+        const avatar = Number(b.avatar);
+        const isOfficial = publicUser(me).isOfficial;
+        if (isOfficial) {
+          patch.avatar = OFFICIAL_AVATAR; // the rhino is the official face, always
+        } else {
+          if (!Number.isInteger(avatar) || avatar < 0 || avatar >= OFFICIAL_AVATAR) {
+            return send(res, 400, { error: 'That artwork is reserved' });
+          }
+          patch.avatar = avatar;
+        }
+      }
+      if (!Object.keys(patch).length) return send(res, 400, { error: 'Nothing to change' });
+      await d.collection('users').updateOne({ _id: me._id }, { $set: patch });
+      const fresh = await d.collection('users').findOne({ _id: me._id });
+      return send(res, 200, { user: publicUser(fresh) });
+    }
     if (b.action !== 'follow') return send(res, 400, { error: 'Unknown action' });
     if (!me) return send(res, 401, { error: 'Sign in first' });
     const target = await d.collection('users').findOne({ username: String(b.username || '').toLowerCase() });
@@ -18,7 +43,11 @@ export default handler(async (req, res) => {
     const existing = await follows.findOne({ follower: me._id, followee: target._id });
     let following;
     if (existing) { await follows.deleteOne({ _id: existing._id }); following = false; }
-    else { await follows.insertOne({ follower: me._id, followee: target._id, ts: new Date() }); following = true; }
+    else {
+      await follows.insertOne({ follower: me._id, followee: target._id, ts: new Date() });
+      following = true;
+      await notify(d, target._id, 'follow', me.username);
+    }
     const followers = await follows.countDocuments({ followee: target._id });
     return send(res, 200, { following, followers });
   }
@@ -48,6 +77,9 @@ export default handler(async (req, res) => {
   const bySlug = {};
   let plays = 0, seconds = 0;
   for (const row of playAgg) { bySlug[row._id] = row.plays; plays += row.plays; seconds += row.seconds; }
+
+  // anonymous profile reads are identical for everyone — let them ride the edge cache
+  if (!req.headers.cookie) cacheable(res, 30);
 
   return send(res, 200, {
     user: publicUser(user),

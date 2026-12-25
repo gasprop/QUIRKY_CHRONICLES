@@ -1,6 +1,6 @@
 // GET /api/top — the three leaderboards. The official account is pinned first
 // among Top Users; everything else ranks by score.
-import { ObjectId, db, send, handler, officialUsername, publicUser } from './_db.js';
+import { ObjectId, db, send, handler, officialUsername, publicUser, cacheable } from './_db.js';
 
 export default handler(async (req, res) => {
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
@@ -74,5 +74,6 @@ export default handler(async (req, res) => {
     }
   }
 
+  cacheable(res, 30);
   return send(res, 200, { topPlaylists, topSongs, topUsers });
 });

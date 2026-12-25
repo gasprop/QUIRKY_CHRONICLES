@@ -2,7 +2,7 @@
 // GET  /api/playlist?id=            — the public view (owner, songs, counters)
 // POST /api/playlist { action:'view'|'like'|'copy', id }
 import crypto from 'node:crypto';
-import { ObjectId, db, send, body, handler, currentUser, publicUser } from './_db.js';
+import { ObjectId, db, send, body, handler, currentUser, publicUser, notify, cacheable } from './_db.js';
 
 async function load(d, id, meId) {
   let doc = null;
@@ -39,6 +39,7 @@ export default handler(async (req, res) => {
   if (req.method === 'GET') {
     const found = await load(d, url.searchParams.get('id'), me?._id);
     if (!found) return send(res, 404, { error: 'That playlist isn’t public (or doesn’t exist)' });
+    if (!req.headers.cookie) cacheable(res, 20);
     return send(res, 200, { playlist: found.view, owner: found.owner, mine: found.mine });
   }
 
@@ -64,6 +65,7 @@ export default handler(async (req, res) => {
     const has = likes.includes(mine);
     const next = has ? likes.filter((x) => x !== mine) : [...likes, mine];
     await col.updateOne({ _id }, { $set: { likes: next, updatedAt: new Date() } });
+    if (!has) await notify(d, doc.ownerId, 'like', me.username, String(doc._id));
     return send(res, 200, { likes: next.length, liked: !has });
   }
 
@@ -88,6 +90,7 @@ export default handler(async (req, res) => {
     };
     const { insertedId } = await col.insertOne(copy);
     await col.updateOne({ _id }, { $inc: { copies: 1 } });
+    await notify(d, doc.ownerId, 'copy', me.username, String(doc._id));
     return send(res, 200, {
       playlist: {
         id: copy.clientId, serverId: String(insertedId), name: copy.name, slugs: copy.slugs,
