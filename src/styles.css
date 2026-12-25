@@ -754,3 +754,15 @@ p.who { padding: 0 4px; }
 .tracks .grip { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; touch-action: none; }
 .code-boxes { flex-wrap: nowrap; }
 .code-boxes input { width: clamp(30px, 8.2vw, 44px); height: clamp(44px, 12vw, 54px); font-size: clamp(1rem, 4.5vw, 1.3rem); }
+
+/* subtler account button, playlist title row, buttery drag, danger actions */
+.nav-account { background: transparent; border-color: transparent; }
+.nav-account:hover { border-color: var(--line); background: var(--solid); }
+.title-row { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.title-row h1 { min-width: 0; }
+.title-row .icon { flex: none; color: var(--muted); }
+.title-row .icon:hover { color: var(--ink); }
+.tracks li { transition: transform .18s ease; }
+.tracks.dragging-rows, .tracks.dragging-rows * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.danger-btn { border-color: var(--red); color: var(--red); font-weight: 700; }
+.danger-btn:hover:not(:disabled) { background: var(--red); color: var(--cream); }

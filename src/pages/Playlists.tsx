@@ -28,12 +28,13 @@ function useLists(songs: Song[]): Playlist[] {
   const kept = saved.use();
   const known = new Set(songs.map((s) => s.slug));
   const smart = (id: string, name: string, slugs: string[]): Playlist => ({ id, name, slugs });
-  return [
+  const smartLists = [
     smart(FAVOURITES, 'Favourites', songs.filter((s) => liked.has(s.slug)).map((s) => s.slug)),
     smart(RECENT, 'Recently played', heard.filter((s) => known.has(s))),
     smart(DOWNLOADED, 'Downloaded', songs.filter((s) => kept[s.slug]).map((s) => s.slug)),
-    ...own,
   ];
+  // lists holding songs lead; empty automatic lists wait at the end
+  return [...smartLists.filter((l) => l.slugs.length), ...own, ...smartLists.filter((l) => !l.slugs.length)];
 }
 
 const tracks = (list: Playlist, songs: Song[]) =>
@@ -173,7 +174,8 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
   const [selected, setSelected] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const drag = useRef<{ slug: string; startY: number; rowH: number; row: HTMLElement } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const drag = useRef<{ slug: string; startY: number; lastY: number; rowH: number; row: HTMLElement } | null>(null);
   if (!list) {
     return (
       <main className="page notice">
@@ -246,30 +248,51 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
     toast(`Added ${playSlugs.length} ${playSlugs.length === 1 ? 'song' : 'songs'} to the queue`);
   };
 
-  // drag a row by its handle: it follows the finger/pointer and swaps past its neighbours
+  // drag a row by its handle: it follows the finger/pointer and swaps past its neighbours.
+  // Pointer moves are batched through requestAnimationFrame so the row tracks the
+  // finger exactly, with no lag between events.
+  const dragFrame = useRef(0);
   const dragStart = (e: RPointerEvent, slug: string) => {
     if (e.button > 0) return;
     const row = (e.currentTarget as HTMLElement).closest('li') as HTMLElement | null;
     if (!row) return;
     try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* the move may be lost; the list is unharmed */ }
     e.preventDefault();
-    drag.current = { slug, startY: e.clientY, rowH: row.offsetHeight || 56, row };
+    drag.current = { slug, startY: e.clientY, lastY: e.clientY, rowH: row.offsetHeight || 56, row };
     row.classList.add('dragging');
+    row.style.transition = 'none';
+    row.style.willChange = 'transform';
+    row.closest('ul')?.classList.add('dragging-rows');
+  };
+  const applyDrag = () => {
+    dragFrame.current = 0;
+    const d = drag.current;
+    if (!d) return;
+    let dy = d.lastY - d.startY;
+    let guard = 0;
+    while (guard++ < 8) {
+      const from = list.slugs.indexOf(d.slug);
+      if (dy > d.rowH / 2 && from < list.slugs.length - 1) { reorder(from, from + 1); d.startY += d.rowH; dy = d.lastY - d.startY; }
+      else if (dy < -d.rowH / 2 && from > 0) { reorder(from, from - 1); d.startY -= d.rowH; dy = d.lastY - d.startY; }
+      else break;
+    }
+    d.row.style.transform = `translateY(${dy}px) scale(1.015)`;
   };
   const dragMove = (e: RPointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    let dy = e.clientY - d.startY;
-    const from = list.slugs.indexOf(d.slug);
-    if (dy > d.rowH / 2 && from < list.slugs.length - 1) { reorder(from, from + 1); d.startY += d.rowH; dy = e.clientY - d.startY; }
-    else if (dy < -d.rowH / 2 && from > 0) { reorder(from, from - 1); d.startY -= d.rowH; dy = e.clientY - d.startY; }
-    d.row.style.transform = `translateY(${dy}px)`;
+    d.lastY = e.clientY;
+    if (!dragFrame.current) dragFrame.current = requestAnimationFrame(applyDrag);
   };
   const dragEnd = () => {
     const d = drag.current;
+    if (dragFrame.current) { cancelAnimationFrame(dragFrame.current); dragFrame.current = 0; }
     if (!d) return;
+    d.row.style.transition = '';
+    d.row.style.willChange = '';
     d.row.style.transform = '';
     d.row.classList.remove('dragging');
+    d.row.closest('ul')?.classList.remove('dragging-rows');
     drag.current = null;
   };
 
@@ -304,7 +327,15 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
               <button className="btn" type="submit">Done</button>
             </form>
           ) : (
-            <h1>{list.name}</h1>
+            <span className="title-row">
+              <h1>{list.name}</h1>
+              {own && (
+                <button type="button" className="icon" aria-label="Rename playlist" title="Rename"
+                  onClick={() => { setDraft(list.name); setEditing(true); }}>
+                  <Icon name="edit" size={17} />
+                </button>
+              )}
+            </span>
           )}
           <p className="muted small">{metaLine(items)}{current && items.some((t) => t.song.slug === current) ? ' · Playing now' : ''}{own && list.visibility === 'private' ? ' · Private' : ''}{list.originBy ? ` · Originally by @${list.originBy}` : ''}</p>
           <div className="row wrap">
@@ -403,6 +434,16 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
         />
       )}
 
+      {confirmDelete && own && (
+        <Sheet title="Delete playlist?" onClose={() => setConfirmDelete(false)}>
+          <p className="muted">“{list.name}” will be removed from your playlists. You can undo right after it’s gone — just be sure.</p>
+          <div className="row wrap">
+            <button type="button" className="btn danger-btn" onClick={deleteThis}><Icon name="trash" size={16} />Delete</button>
+            <button type="button" className="btn ghost" onClick={() => setConfirmDelete(false)}>Keep it</button>
+          </div>
+        </Sheet>
+      )}
+
       {menuOpen && (
         <Sheet title={list.name} onClose={() => setMenuOpen(false)}>
           <div className="menu">
@@ -440,7 +481,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
               <Icon name="files" size={18} />Export song list
             </button>
             {own && (
-              <button className="danger" onClick={deleteThis}><Icon name="trash" size={18} />Delete playlist</button>
+              <button className="danger" onClick={() => { setMenuOpen(false); setConfirmDelete(true); }}><Icon name="trash" size={18} />Delete playlist</button>
             )}
           </div>
         </Sheet>
