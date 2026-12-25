@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { removeOffline, saveOffline } from '../lib/offline';
+import { requireAccount } from '../lib/account';
 import { createPlaylist, playlists, saved, updatePlaylist } from '../lib/prefs';
 import { addLast, addNext } from '../lib/queue';
 import type { Song } from '../lib/types';
@@ -46,11 +47,14 @@ export function SongMenu({ songs, updatedAt }: { songs: Song[]; updatedAt: strin
       {lists.map((l) => (
         <label key={l.id} className="check">
           <input type="checkbox" checked={l.slugs.includes(song.slug)}
-            onChange={(e) => updatePlaylist(l.id, (p) => ({ ...p, slugs: e.target.checked ? [...p.slugs, song.slug] : p.slugs.filter((s) => s !== song.slug) }))} />
+            onChange={(e) => {
+              if (e.target.checked && !requireAccount()) return;
+              updatePlaylist(l.id, (p) => ({ ...p, slugs: e.target.checked ? [...p.slugs, song.slug] : p.slugs.filter((s) => s !== song.slug) }));
+            }} />
           {l.name}
         </label>
       ))}
-      <form className="row" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; createPlaylist(name, song.slug); toast(`Added to ${name.trim()}`); setName(''); }}>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; if (!requireAccount()) return; createPlaylist(name, song.slug); toast(`Added to ${name.trim()}`); setName(''); }}>
         <input type="text" placeholder="New playlist name" aria-label="New playlist name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         <button className="btn" disabled={!name.trim()}>Create</button>
       </form>

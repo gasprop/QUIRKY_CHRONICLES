@@ -17,6 +17,9 @@ function signal<T>(initial: T) {
 
 export interface MenuItem { label: string; icon: IconName; run: () => void }
 export const menu = signal<{ slug: string; extras: MenuItem[]; at?: () => number } | null>(null);
+
+/** The sign-in sheet, opened when a guest reaches for something that needs an account. */
+export const authSheet = signal(false);
 export const openMenu = (slug: string, extras: MenuItem[] = [], at?: () => number) => menu.set({ slug, extras, at });
 
 export interface Toast { text: string; actionLabel?: string; onAction?: () => void }

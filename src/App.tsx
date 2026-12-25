@@ -16,6 +16,9 @@ import { Home } from './pages/Home';
 import { ArtPage } from './pages/ArtPage';
 import { Library } from './pages/Library';
 import { Playlists, PlaylistPage } from './pages/Playlists';
+import { TopPage, UserPage, UsersPage } from './pages/Users';
+import { LoginPage, SharedPlaylistPage } from './pages/Shared';
+import { AuthSheetHost, MoveOfferHost } from './components/AccountSheets';
 
 type State =
   | { status: 'loading' }
@@ -95,7 +98,11 @@ export function App() {
     if (navigator.mediaSession) navigator.mediaSession.metadata = null;
   };
 
-  const PAGES: Partial<Record<typeof route.page, string>> = { library: 'Library', playlists: 'Playlists', playlist: 'Playlist', art: 'Artwork' };
+  const PAGES: Partial<Record<typeof route.page, string>> = {
+    library: 'Library', playlists: 'Playlists', playlist: 'Playlist', art: 'Artwork',
+    login: 'Account', users: 'Users', top: 'Top',
+    user: route.page === 'user' ? `@${route.username}` : undefined,
+  };
   const title = onSong ? `${now.title} — ${now.artist}` : PAGES[route.page] ?? null;
   useEffect(() => { document.title = title ? `${title} · Stem Vault` : 'Stem Vault — Quirky Chronicles'; }, [title]);
 
@@ -154,6 +161,16 @@ export function App() {
     page = listed(<PlaylistPage id={route.id} songs={songs} onPlay={open} current={now?.slug ?? null} navigate={navigate} />);
   } else if (route.page === 'art') {
     page = listed(<ArtPage songs={songs} />);
+  } else if (route.page === 'login') {
+    page = <LoginPage navigate={navigate} />;
+  } else if (route.page === 'users') {
+    page = <UsersPage navigate={navigate} />;
+  } else if (route.page === 'user') {
+    page = listed(<UserPage username={route.username} songs={songs} navigate={navigate} onPlay={open} />);
+  } else if (route.page === 'top') {
+    page = listed(<TopPage songs={songs} navigate={navigate} onPlay={open} />);
+  } else if (route.page === 'shared') {
+    page = listed(<SharedPlaylistPage id={route.id} songs={songs} onPlay={open} current={now?.slug ?? null} navigate={navigate} />);
   } else if (route.page === 'song') {
     // while the catalog loads show the player's outline, never the home page
     page = gate ? <main className="page">{gate}</main>
@@ -176,6 +193,8 @@ export function App() {
         />
       )}
       {page}
+      <AuthSheetHost />
+      <MoveOfferHost />
       {state.status === 'ok' && <SongMenu songs={songs} updatedAt={state.catalog.updatedAt} />}
       {toastView && (
         <div className="toast global" role="status">

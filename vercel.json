@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|art/|art-thumb/).*)",
+      "source": "/((?!assets/|art/|art-thumb/|avatars/|playlist-art/|api/).*)",
       "destination": "/index.html"
     }
   ],
@@ -39,6 +39,24 @@
     },
     {
       "source": "/art-thumb/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/avatars/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/playlist-art/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

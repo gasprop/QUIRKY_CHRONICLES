@@ -19,7 +19,7 @@ Upload songs and update `catalog.json`; no commit or redeploy is needed.
 
 ## Pages
 
-`/` home · `/library` search (by song or by lyrics), filters and sorting · `/playlists` · `/playlist/<id>` · `/art` all artwork ·
+`/` home · `/library` search (by song or by lyrics), filters and sorting · `/playlists` · `/playlist/<id>` · `/art` all artwork · `/login` accounts · `/users` people · `/u/<username>` profiles · `/top` leaderboards · `/p/<id>` shared playlists ·
 `/song/<slug>` player. `sitemap.xml` is written at build time from the catalog, so songs added later appear in it after the
 next deploy (their pages work immediately).
 
@@ -51,11 +51,12 @@ next deploy (their pages work immediately).
 - **Line by line:** previous / next line, repeat one line, A–B loop, sections. A countdown during instrumental breaks.
 - The song's artwork sits behind the words; **Living artwork** makes it move with the stems. **Lyric cards** turn a line into a shareable image. Full screen, four text sizes.
 - **Queue, shuffle, repeat, playlists, favourites.** Playlists can be renamed inline, duplicated, exported/imported as files, and deleted or edited with Undo; songs reorder by dragging, are added many at a time from a picker, and each playlist carries its own artwork (or a collage/first-song cover). Favourites, Recently played and Downloaded fill themselves. Mix, speed and place are remembered per song.
+- **Accounts (optional).** Listening never needs one. Signing up (name, username, password — or an 8-character code, `XXX-XXXXX`, shown once) syncs playlists/favourites/history to MongoDB via the Vercel functions in `api/`, unlocks public/private playlists with likes, views and save-a-copy, profiles at `/u/<username>`, a Users page, following, and a Top page. The official account is chosen server-side by `OFFICIAL_USERNAME`; `MONGODB_URI` and `AUTH_SECRET` live in Vercel env, never in the repo.
 - **Instant play:** while the mix is untouched the finished MP3 plays, so a song starts before its stems have arrived.
 - **Locked screen:** phones silence Web Audio in the background, so playback moves to an `<audio>` element
   (for a custom mix, a copy rendered in memory). Lock-screen and headphone buttons work.
 - **Offline:** the site can be installed; "Save for offline" (in a song's ⋯ menu) keeps stems, MP3 and lyrics on the device.
-- Playlists, favourites, history and downloads live in this browser only and do not sync between devices (export a playlist as a file to keep a backup); they do not survive clearing the browser's site data.
+- Playlists, favourites and history live in this browser and, once you have an account, sync to the server copy (MongoDB) so they follow you between devices; guests keep the local-only behaviour. Downloads stay on the device.
 
 Keys: `Space` play/pause · `←` `→` 5 s · `,` `.` previous/next line · `R` repeat line · `A` / `B` loop points · `L` loop · `S` sync lyrics · `F` favourite · `Q` queue · `V` living artwork · `Esc` leave full screen · `?` list · `/` search the library.
 

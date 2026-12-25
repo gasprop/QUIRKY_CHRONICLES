@@ -1,0 +1,78 @@
+// GET /api/top — the three leaderboards. The official account is pinned first
+// among Top Users; everything else ranks by score.
+import { ObjectId, db, send, handler, officialUsername, publicUser } from './_db.js';
+
+export default handler(async (req, res) => {
+  if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
+  const d = await db();
+
+  const [playlists, playCounts, favCounts, followCounts] = await Promise.all([
+    d.collection('playlists').aggregate([
+      { $match: { visibility: 'public' } },
+      { $addFields: { score: { $add: [{ $multiply: [{ $size: { $ifNull: ['$likes', []] } }, 3] }, { $ifNull: ['$views', 0] }, { $multiply: [{ $ifNull: ['$copies', 0] }, 5] }] } } },
+      { $sort: { score: -1, updatedAt: -1 } },
+      { $limit: 10 },
+    ]).toArray(),
+    d.collection('plays').aggregate([
+      { $match: { seconds: { $gte: 10 } } },
+      { $group: { _id: '$slug', plays: { $sum: 1 } } },
+    ]).toArray(),
+    d.collection('users').aggregate([
+      { $unwind: { path: '$favourites', preserveNullAndEmptyArrays: false } },
+      { $group: { _id: '$favourites', likes: { $sum: 1 } } },
+    ]).toArray(),
+    d.collection('follows').aggregate([
+      { $group: { _id: '$followee', n: { $sum: 1 } } },
+      { $sort: { n: -1 } },
+      { $limit: 10 },
+    ]).toArray(),
+  ]);
+
+  const ownerIds = [...new Set(playlists.map((p) => String(p.ownerId)))];
+  const owners = await d.collection('users')
+    .find({ _id: { $in: ownerIds.map((x) => { try { return new ObjectId(x); } catch { return x; } }) } })
+    .toArray();
+  const ownerName = new Map(owners.map((u) => [String(u._id), u.username]));
+
+  const topPlaylists = playlists.map((p) => ({
+    id: String(p._id),
+    name: p.name,
+    owner: ownerName.get(String(p.ownerId)) || null,
+    cover: p.cover || null,
+    songs: Array.isArray(p.slugs) ? p.slugs.length : 0,
+    likes: Array.isArray(p.likes) ? p.likes.length : 0,
+    views: p.views || 0,
+    copies: p.copies || 0,
+  }));
+
+  const songMap = new Map();
+  for (const r of playCounts) songMap.set(r._id, { slug: r._id, plays: r.plays, likes: 0 });
+  for (const r of favCounts) {
+    const cur = songMap.get(r._id) || { slug: r._id, plays: 0, likes: 0 };
+    cur.likes = r.likes;
+    songMap.set(r._id, cur);
+  }
+  const topSongs = [...songMap.values()]
+    .sort((a, b) => (b.likes * 3 + b.plays) - (a.likes * 3 + a.plays))
+    .slice(0, 10);
+
+  const topUserDocs = await d.collection('users').find({
+    _id: { $in: followCounts.map((f) => f._id) },
+  }).toArray();
+  const byId = new Map(topUserDocs.map((u) => [String(u._id), u]));
+  const countsById = new Map(followCounts.map((f) => [String(f._id), f.n]));
+  let topUsers = [...byId.values()].map((u) => ({ ...publicUser(u), followers: countsById.get(String(u._id)) || 0 }));
+  topUsers.sort((a, b) => b.followers - a.followers);
+
+  const official = officialUsername();
+  if (official) {
+    const officialDoc = await d.collection('users').findOne({ username: official });
+    if (officialDoc) {
+      const n = await d.collection('follows').countDocuments({ followee: officialDoc._id });
+      const entry = { ...publicUser(officialDoc), followers: n };
+      topUsers = [entry, ...topUsers.filter((u) => u.username !== official)].slice(0, 10);
+    }
+  }
+
+  return send(res, 200, { topPlaylists, topSongs, topUsers });
+});

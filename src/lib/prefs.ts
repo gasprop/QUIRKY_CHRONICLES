@@ -29,6 +29,14 @@ export function toggleFavourite(slug: string) {
   listeners.forEach((f) => f());
 }
 export const useFavourites = () => useSyncExternalStore(subscribe, () => favourites);
+export const subscribeFavourites = subscribe;
+/** Replace the whole favourite set (used when an account's synced library arrives). */
+export function setFavourites(slugs: string[]) {
+  favourites = new Set(slugs);
+  writePref('fav', [...favourites]);
+  listeners.forEach((f) => f());
+}
+export const getFavourites = () => favourites;
 
 /** A small saved value that React components can watch. */
 function store<T>(key: string, initial: T, valid: (v: unknown) => boolean) {
@@ -40,6 +48,7 @@ function store<T>(key: string, initial: T, valid: (v: unknown) => boolean) {
     get: () => value,
     set(next: T) { value = next; writePref(key, next); subs.forEach((f) => f()); },
     use: () => useSyncExternalStore(sub, () => value),
+    subscribe: sub,
   };
 }
 
@@ -51,7 +60,16 @@ export const autoNext = store<boolean>('autonext', true, (v) => typeof v === 'bo
  * artwork, `collage` for the first four songs, `first` for the first song alone.
  * Absent means a design derived from the id, so every playlist has a stable face.
  */
-export interface Playlist { id: string; name: string; slugs: string[]; cover?: string; updatedAt?: number }
+export interface Playlist {
+  id: string; name: string; slugs: string[];
+  cover?: string; updatedAt?: number;
+  /** Public by default once accounts exist; private stays on the owner's pages only. */
+  visibility?: 'public' | 'private';
+  /** Server id of the synced copy, once the account has stored this playlist. */
+  pub?: string;
+  /** Username this playlist was saved a copy from, when it was. */
+  originBy?: string | null;
+}
 export const playlists = store<Playlist[]>('playlists', [], Array.isArray);
 
 export function createPlaylist(name: string, slug?: string): string {
@@ -81,7 +99,7 @@ export function duplicatePlaylist(id: string): string | null {
   const src = playlists.get().find((p) => p.id === id);
   if (!src) return null;
   const copy = createPlaylist(`${src.name} copy`);
-  updatePlaylist(copy, (p) => ({ ...p, slugs: [...src.slugs], cover: src.cover }));
+  updatePlaylist(copy, (p) => ({ ...p, slugs: [...src.slugs], cover: src.cover, visibility: src.visibility }));
   return copy;
 }
 export const setPlaylistSlugs = (id: string, slugs: string[]) => updatePlaylist(id, (p) => ({ ...p, slugs }));

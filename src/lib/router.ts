@@ -7,6 +7,11 @@ export type Route =
   | { page: 'playlists' }
   | { page: 'playlist'; id: string }
   | { page: 'art' }
+  | { page: 'login' }
+  | { page: 'users' }
+  | { page: 'user'; username: string }
+  | { page: 'top' }
+  | { page: 'shared'; id: string }
   | { page: 'notfound' };
 
 export const songPath = (slug: string) => `/song/${encodeURIComponent(slug)}`;
@@ -17,8 +22,15 @@ export function parseRoute(pathname: string): Route {
   if (path === '/library') return { page: 'library' };
   if (path === '/playlists') return { page: 'playlists' };
   if (path === '/art') return { page: 'art' };
+  if (path === '/login') return { page: 'login' };
+  if (path === '/users') return { page: 'users' };
+  if (path === '/top') return { page: 'top' };
   const list = /^\/playlist\/([a-z0-9]+)$/.exec(path);
   if (list) return { page: 'playlist', id: list[1] };
+  const shared = /^\/p\/([a-f0-9]{24})$/.exec(path);
+  if (shared) return { page: 'shared', id: shared[1] };
+  const profile = /^\/u\/([a-z0-9_]{3,24})$/.exec(path);
+  if (profile) return { page: 'user', username: profile[1] };
   const song = /^\/song\/([^/]+)$/.exec(path);
   if (!song) return { page: 'notfound' };
   try { return { page: 'song', slug: decodeURIComponent(song[1]) }; } catch { return { page: 'notfound' }; }

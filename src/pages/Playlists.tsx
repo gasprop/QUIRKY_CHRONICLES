@@ -7,6 +7,8 @@ import {
   createPlaylist, duplicatePlaylist, history, playlists, removePlaylist, restorePlaylist, saved,
   setPlaylistSlugs, toggleFavourite, updatePlaylist, useFavourites, type Playlist,
 } from '../lib/prefs';
+import { requireAccount } from '../lib/account';
+import { PLAYLIST_ART, playlistArtCover, playlistArtUrl, poolArtOf, poolIndexFor, randomPoolArt } from '../lib/playlistArt';
 import { addLast, addNext, shuffled } from '../lib/queue';
 import { inApp } from '../lib/router';
 import { openMenu, toast } from '../lib/ui';
@@ -62,9 +64,13 @@ const designIndex = (list: Playlist): number => {
  * collage. The owner can switch between artwork, collage and first song on the playlist page.
  */
 function PlaylistCover({ list, items, detailed = false, onShuffle }: { list: Playlist; items: { song: Song; index: number }[]; detailed?: boolean; onShuffle?: () => void }) {
-  const kind = SMART.has(list.id) ? 'collage' : list.cover === 'collage' || list.cover === 'first' ? list.cover : 'design';
+  const pool = poolArtOf(list.cover) ?? (!SMART.has(list.id) && !list.cover?.startsWith('design:') && list.cover !== 'collage' && list.cover !== 'first'
+    ? PLAYLIST_ART[poolIndexFor(list.id)] : null);
+  const kind = pool ? 'pool' : SMART.has(list.id) ? 'collage' : list.cover === 'collage' || list.cover === 'first' ? list.cover : 'design';
   let face: ReactNode;
-  if (kind === 'collage' && items.length) {
+  if (kind === 'pool' && pool) {
+    face = <img className="cover playlist-cover" src={playlistArtUrl(pool)} alt="" loading="lazy" />;
+  } else if (kind === 'collage' && items.length) {
     const four = items.slice(0, 4);
     face = (
       <span className={`cover playlist-cover collage n${four.length}`} aria-hidden="true">
@@ -107,6 +113,7 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
   const fileRef = useRef<HTMLInputElement>(null);
 
   const importFile = async (file: File) => {
+    if (!requireAccount()) return;
     try {
       const data = JSON.parse(await file.text()) as { name?: unknown; slugs?: unknown };
       const known = new Set(songs.map((s) => s.slug));
@@ -126,7 +133,7 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
     <main className="page">
       <div className="page-head"><h1>Playlists</h1><small>{lists.filter((l) => !SMART.has(l.id)).length} of your own</small></div>
       <div className="row wrap">
-        <form className="row grow" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; const id = createPlaylist(name); setName(''); navigate(`/playlist/${id}`); }}>
+        <form className="row grow" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; if (!requireAccount()) return; const id = createPlaylist(name); setName(''); navigate(`/playlist/${id}`); }}>
           <input type="text" placeholder="New playlist name" aria-label="New playlist name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
           <button className="btn" disabled={!name.trim()}>Create</button>
         </form>
@@ -144,7 +151,7 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
               <a className="song" href={path} onClick={(e) => inApp(e, () => navigate(path))}>
                 <span className="art"><PlaylistCover list={l} items={items} /></span>
                 <strong>{l.name}</strong>
-                <span className="muted small">{metaLine(items)}{edited ? ` · Edited ${edited}` : ''}</span>
+                <span className="muted small">{metaLine(items)}{edited ? ` · Edited ${edited}` : ''}{!SMART.has(l.id) && l.visibility === 'private' ? ' · Private' : ''}{l.originBy ? ` · by @${l.originBy}` : ''}</span>
               </a>
             </li>
           );
@@ -279,13 +286,10 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
     ] : []),
   ];
 
-  const coverMode = list.cover === 'collage' || list.cover === 'first' ? list.cover : 'design';
+  const coverMode = list.cover === 'collage' || list.cover === 'first' ? list.cover : 'pool';
+  const poolDefault = playlistArtCover(PLAYLIST_ART[poolIndexFor(list.id)]);
   const setCover = (cover: string) => updatePlaylist(id, (p) => ({ ...p, cover }));
-  const shuffleCover = () => {
-    let next = Math.floor(Math.random() * ART_COUNT);
-    if (next === designIndex(list)) next = (next + 97) % ART_COUNT;
-    setCover(`design:${next}`);
-  };
+  const shuffleCover = () => setCover(playlistArtCover(randomPoolArt(poolArtOf(list.cover))));
 
   return (
     <main className="page">
@@ -302,12 +306,12 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
           ) : (
             <h1>{list.name}</h1>
           )}
-          <p className="muted small">{metaLine(items)}{current && items.some((t) => t.song.slug === current) ? ' · Playing now' : ''}</p>
+          <p className="muted small">{metaLine(items)}{current && items.some((t) => t.song.slug === current) ? ' · Playing now' : ''}{own && list.visibility === 'private' ? ' · Private' : ''}{list.originBy ? ` · Originally by @${list.originBy}` : ''}</p>
           <div className="row wrap">
             <button className="btn on" disabled={!items.length} onClick={() => onPlay(playSlugs[0], playSlugs)}><Icon name="play" size={16} />Play</button>
             <button className="btn" disabled={items.length < 2} onClick={() => { const mixed = shuffled(playSlugs); onPlay(mixed[0], mixed); }}><Icon name="shuffle" size={16} />Shuffled</button>
             <button className="btn ghost" disabled={!items.length} aria-label="Add playlist to queue" onClick={queueAll}><Icon name="queue" size={16} />Queue</button>
-            {own && <button className="btn ghost" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Add songs</button>}
+            {own && <button className="btn ghost" onClick={() => { if (requireAccount()) setAdding(true); }}><Icon name="plus" size={16} />Add songs</button>}
             {items.length > 1 && (
               <button className={`btn ghost ${selecting ? 'on' : ''}`} aria-pressed={selecting} aria-label="Select songs" onClick={() => { setSelecting((s) => !s); setSelected([]); }}>
                 <Icon name="check" size={16} />Select
@@ -408,9 +412,27 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
                 <Icon name="copy" size={18} />Duplicate playlist
               </button>
             )}
-            {own && coverMode === 'design' && <button onClick={() => { setMenuOpen(false); shuffleCover(); }}><Icon name="shuffle" size={18} />New artwork</button>}
-            {own && <button onClick={() => { setCover(coverMode === 'collage' ? 'design' : 'collage'); setMenuOpen(false); }}><Icon name={coverMode === 'collage' ? 'check' : 'art'} size={18} />Collage cover</button>}
-            {own && <button onClick={() => { setCover(coverMode === 'first' ? 'design' : 'first'); setMenuOpen(false); }}><Icon name={coverMode === 'first' ? 'check' : 'play'} size={18} />First song cover</button>}
+            {own && coverMode === 'pool' && <button onClick={() => { setMenuOpen(false); shuffleCover(); }}><Icon name="shuffle" size={18} />New artwork</button>}
+            {own && <button onClick={() => { setCover(coverMode === 'collage' ? poolDefault : 'collage'); setMenuOpen(false); }}><Icon name={coverMode === 'collage' ? 'check' : 'art'} size={18} />Collage cover</button>}
+            {own && <button onClick={() => { setCover(coverMode === 'first' ? poolDefault : 'first'); setMenuOpen(false); }}><Icon name={coverMode === 'first' ? 'check' : 'play'} size={18} />First song cover</button>}
+            {own && (
+              <button onClick={() => {
+                const next = list.visibility === 'private' ? 'public' : 'private';
+                updatePlaylist(id, (p) => ({ ...p, visibility: next }));
+                setMenuOpen(false);
+                toast(next === 'private' ? 'Only you can see this playlist' : 'Public — anyone with the link can open it');
+              }}>
+                <Icon name={list.visibility === 'private' ? 'lock' : 'globe'} size={18} />{list.visibility === 'private' ? 'Make public' : 'Make private'}
+              </button>
+            )}
+            {own && list.visibility !== 'private' && list.pub && (
+              <button onClick={() => {
+                setMenuOpen(false);
+                void navigator.clipboard?.writeText(`${location.origin}/p/${list.pub}`).then(() => toast('Link copied')).catch(() => toast(`/p/${list.pub}`));
+              }}>
+                <Icon name="share" size={18} />Copy link
+              </button>
+            )}
             <button onClick={() => { setMenuOpen(false); downloadFile(`${safeName(list.name)}.json`, JSON.stringify({ app: 'quirky-chronicles', kind: 'playlist', name: list.name, slugs: list.slugs, cover: list.cover }, null, 2), 'application/json'); toast('Playlist file saved'); }}>
               <Icon name="download" size={18} />Export as file
             </button>

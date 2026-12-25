@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
+import { useMe } from '../lib/account';
 import { inApp, songPath, type Route } from '../lib/router';
+import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 
 export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: string | null; navigate: (path: string) => void }) {
+  const me = useMe();
   const items: { label: string; icon: IconName; path: string; on: boolean }[] = [
     { label: 'Home', icon: 'home', path: '/', on: route.page === 'home' },
     { label: 'Library', icon: 'library', path: '/library', on: route.page === 'library' },
     { label: 'Playlists', icon: 'playlist', path: '/playlists', on: route.page === 'playlists' || route.page === 'playlist' },
+    { label: 'Users', icon: 'users', path: '/users', on: route.page === 'users' || route.page === 'user' },
+    { label: 'Top', icon: 'trophy', path: '/top', on: route.page === 'top' },
     { label: 'Art', icon: 'art', path: '/art', on: route.page === 'art' },
     ...(nowSlug ? [{ label: 'Listening', icon: 'listen' as const, path: songPath(nowSlug), on: route.page === 'song' }] : []),
   ];
@@ -38,6 +43,17 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
           </a>
         ))}
       </nav>
+      {me ? (
+        <a className="nav-account" href={`/u/${me.username}`} aria-label={`Your profile, ${me.name}`}
+          onClick={(e) => inApp(e, () => navigate(`/u/${me.username}`))}>
+          <Avatar user={me} size={30} /><span>@{me.username}</span>
+        </a>
+      ) : (
+        <a className="nav-account" href="/login" aria-label="Log in"
+          onClick={(e) => inApp(e, () => navigate('/login'))}>
+          <Icon name="user" size={17} /><span>Log in</span>
+        </a>
+      )}
     </header>
   );
 }

@@ -11,6 +11,7 @@ import { activeLine, cuesFor, groupLines, lineLoop, LYRIC_MODES, withSections, t
 import { useMediaSession } from '../lib/media';
 import { nowPlaying } from '../lib/nowPlaying';
 import { savedAudio } from '../lib/offline';
+import { bumpLikeCache, recordPlay, requireAccount, songLikeCount } from '../lib/account';
 import { autoNext, readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong, session, lastHeard } from '../lib/prefs';
 import { cycleRepeat, getQueue, nextSlug, prevSlug, toggleShuffle, useQueue } from '../lib/queue';
 import { songPath } from '../lib/router';
@@ -114,6 +115,34 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   const cardLines = useMemo(() => groupLines(cuesFor('pure', data, song.paths, dataErrors)), [data, song.paths, dataErrors]);
   const pickMode = (next: LyricMode) => { writePref('mode', next); setMode(next); setLineMark(null); };
   const liked = useFavourites().has(song.slug);
+  // favourites belong to an account; taking one away is always allowed
+  const [likeCount, setLikeCount] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    void songLikeCount(song.slug).then((n) => { if (alive) setLikeCount(n); });
+    return () => { alive = false; };
+  }, [song.slug]);
+  const toggleFavouriteGuarded = () => {
+    if (!liked && !requireAccount()) return;
+    toggleFavourite(song.slug);
+    setLikeCount((n) => Math.max(0, n + (liked ? -1 : 1)));
+    bumpLikeCache(song.slug, liked ? -1 : 1);
+  };
+  // quietly note seconds actually listened (flushed as the song changes)
+  const engineRef = useRef(engine);
+  useEffect(() => { engineRef.current = engine; }, [engine]);
+  const heardRef = useRef(0);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (engineRef.current?.playing) heardRef.current += 5;
+      if (heardRef.current >= 30) { recordPlay(song.slug, heardRef.current); heardRef.current = 0; }
+    }, 5000);
+    return () => {
+      clearInterval(id);
+      if (heardRef.current >= 3) recordPlay(song.slug, heardRef.current);
+      heardRef.current = 0;
+    };
+  }, [song.slug]);
   const help = useRef<HTMLDialogElement>(null);
   const [ended, setEnded] = useState(false);
   const idle = useIdle(engine.playing);
@@ -307,7 +336,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
     else if (k === '.') goLine(1);
     else if (k === 'r') repeatLine();
     else if (k === 's') document.querySelector<HTMLButtonElement>('.sync')?.click();
-    else if (k === 'f') toggleFavourite(song.slug);
+    else if (k === 'f') toggleFavouriteGuarded();
     else if (k === '?') help.current?.showModal();
     else if (k === 'q') setPanel('queue');
     else if (k === 'v') toggleLiving();
@@ -418,7 +447,8 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
           <button className="icon back" onClick={onBack} aria-label="Back"><Icon name="down" /></button>
           <div className="who"><h1 className={song.title.length > 22 ? 'long' : ''} title={song.title}>{song.title}</h1><small>{credit(song)}</small></div>
           <div className="np-actions">
-            {iconButton('Favourite', liked ? 'heartFull' : 'heart', () => toggleFavourite(song.slug), liked)}
+            {iconButton('Favourite', liked ? 'heartFull' : 'heart', toggleFavouriteGuarded, liked)}
+            {likeCount > 0 && <span className="like-count" aria-label={`${likeCount} likes`}>{likeCount}</span>}
             {iconButton('Living artwork', 'live', toggleLiving, living)}
             {iconButton('Full screen', full ? 'shrink' : 'expand', () => { setFull(!full); setTab('lyrics'); }, full, 'wide')}
             {iconButton('More', 'more', more)}

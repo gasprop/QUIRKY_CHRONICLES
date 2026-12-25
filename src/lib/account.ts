@@ -1,0 +1,205 @@
+/**
+ * Accounts: who is signed in, and keeping this device's library in step with the
+ * server copy. Playlists, favourites and history live locally first (as they always
+ * have); when signed in, every change is pushed up and a fresh sign-in pulls the
+ * server copy down.
+ */
+import { useSyncExternalStore } from 'react';
+import { getFavourites, history, playlists, setFavourites, subscribeFavourites, type Playlist } from './prefs';
+import { authSheet } from './ui';
+
+export interface Me { username: string; name: string; isOfficial: boolean; avatar: number }
+
+let me: Me | null = null;
+let applying = false; // true while server data is being written locally, so it does not echo back up
+const subs = new Set<() => void>();
+const sub = (fn: () => void) => { subs.add(fn); return () => { subs.delete(fn); }; };
+function setMe(next: Me | null) { me = next; subs.forEach((f) => f()); }
+export const useMe = () => useSyncExternalStore(sub, () => me);
+export const signedIn = () => me;
+
+/** Shown once after a first sign-in that finds this device already holding playlists: move them? */
+let moveOfferValue = false;
+const moveSubs = new Set<() => void>();
+export const useMoveOffer = () => useSyncExternalStore(
+  (fn) => { moveSubs.add(fn); return () => { moveSubs.delete(fn); }; },
+  () => moveOfferValue,
+);
+function setMoveOffer(v: boolean) { moveOfferValue = v; moveSubs.forEach((f) => f()); }
+
+/** Must match avatarIndexFor in api/_db.js. The official account always wears the rhinoceros. */
+export function avatarIndexFor(username: string): number {
+  let h = 0;
+  for (const ch of username) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 29;
+}
+export const avatarUrl = (u: { username: string; avatar?: number; isOfficial?: boolean }) =>
+  u.isOfficial ? '/avatars/p29.jpg' : `/avatars/p${String((u.avatar ?? avatarIndexFor(u.username)) + 1).padStart(2, '0')}.jpg`;
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    ...init,
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data as T;
+}
+const post = <T>(path: string, body: unknown) => api<T>(path, { method: 'POST', body: JSON.stringify(body) });
+
+// ---------- sign-in flows ----------
+
+interface AuthResult { user: Me; code?: string }
+
+async function enter(result: AuthResult) {
+  setMe(result.user);
+  authSheet.set(false);
+  await syncFromServer();
+  return result;
+}
+
+export async function signUp(name: string, username: string, password: string) {
+  return enter(await post<AuthResult>('/api/auth', { action: 'signup', name, username, password }));
+}
+export async function logIn(username: string, password: string) {
+  return enter(await post<AuthResult>('/api/auth', { action: 'login', username, password }));
+}
+export async function logInByCode(code: string) {
+  return enter(await post<AuthResult>('/api/auth', { action: 'code', code }));
+}
+export async function regenerateCode(): Promise<string> {
+  const r = await post<{ code: string }>('/api/auth', { action: 'regenerate' });
+  return r.code;
+}
+export async function logOut() {
+  try { await post('/api/auth', { action: 'logout' }); } catch { /* signed out locally either way */ }
+  setMe(null);
+}
+
+/** True when signed in; otherwise opens the sign-in sheet and returns false. */
+export function requireAccount(): boolean {
+  if (me) return true;
+  authSheet.set(true);
+  return false;
+}
+
+// ---------- library sync ----------
+
+interface ServerLibrary {
+  playlists: (Playlist & { serverId?: string; likes?: number; views?: number; copies?: number })[];
+  favourites: string[];
+  history: string[];
+}
+
+const localHasData = () => playlists.get().length > 0 || getFavourites().size > 0 || history.get().length > 0;
+const serverIsEmpty = (lib: ServerLibrary) => !lib.playlists?.length && !lib.favourites?.length && !lib.history?.length;
+
+function applyLibrary(lib: ServerLibrary) {
+  applying = true;
+  try {
+    const fromServer = (lib.playlists ?? []).map((p) => ({
+      id: p.id, name: p.name, slugs: p.slugs ?? [], cover: p.cover,
+      visibility: p.visibility, pub: p.serverId, originBy: p.originBy ?? null,
+      updatedAt: p.updatedAt,
+    }));
+    const known = new Set(fromServer.map((p) => p.id));
+    const localOnly = playlists.get().filter((p) => !known.has(p.id));
+    playlists.set([...fromServer, ...localOnly]);
+
+    const favs = [...new Set([...(lib.favourites ?? []), ...getFavourites()])];
+    if (favs.join() !== [...getFavourites()].join()) setFavourites(favs);
+
+    const seen = [...(lib.history ?? [])];
+    for (const s of history.get()) if (!seen.includes(s)) seen.push(s);
+    history.set(seen.slice(0, 60));
+  } finally { applying = false; }
+}
+
+let pushTimer: ReturnType<typeof setTimeout> | undefined;
+export function pushLibraryNow() {
+  if (!me || applying) return Promise.resolve();
+  const body = {
+    playlists: playlists.get().map((p) => ({
+      id: p.id, name: p.name, slugs: p.slugs, cover: p.cover, visibility: p.visibility ?? 'public',
+    })),
+    favourites: [...getFavourites()],
+    history: history.get(),
+  };
+  return api<ServerLibrary>('/api/library', { method: 'PUT', body: JSON.stringify(body) })
+    .then((lib) => {
+      // adopt server ids and any fields the server settled, without echoing a push back
+      applying = true;
+      try {
+        const byId = new Map((lib.playlists ?? []).map((p) => [p.id, p]));
+        playlists.set(playlists.get().map((p) => {
+          const s = byId.get(p.id);
+          return s ? { ...p, pub: s.serverId, originBy: s.originBy ?? p.originBy ?? null, visibility: s.visibility ?? p.visibility } : p;
+        }));
+      } finally { applying = false; }
+    })
+    .catch(() => { /* offline or server hiccup: the next change pushes again */ });
+}
+function schedulePush() {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => { void pushLibraryNow(); }, 700);
+}
+
+/** Accept the offer: this device's playlists and favourites become the account's. */
+export async function acceptMoveOffer() {
+  setMoveOffer(false);
+  await pushLibraryNow();
+}
+export function declineMoveOffer() { setMoveOffer(false); }
+
+async function syncFromServer() {
+  try {
+    const lib = await api<ServerLibrary>('/api/library');
+    if (serverIsEmpty(lib) && localHasData()) { setMoveOffer(true); return; }
+    applyLibrary(lib);
+  } catch { /* not reachable in mock/dev: stay a local library */ }
+}
+
+/** One quiet check at startup, and change-watching while signed in. */
+export function bootAccount() {
+  playlists.subscribe(schedulePush);
+  history.subscribe(schedulePush);
+  subscribeFavourites(schedulePush);
+  void api<{ user: Me | null }>('/api/auth')
+    .then(async (r) => {
+      if (!r.user) return;
+      setMe(r.user);
+      await syncFromServer();
+    })
+    .catch(() => { /* local-only mode stays exactly as before */ });
+}
+
+bootAccount();
+
+// ---------- quiet listening records & song like counts ----------
+
+export function recordPlay(slug: string, seconds: number) {
+  if (seconds < 3) return;
+  try {
+    fetch('/api/play', {
+      method: 'POST', credentials: 'same-origin', keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug, seconds: Math.round(seconds) }),
+    }).catch(() => {});
+  } catch { /* listening never depends on the server */ }
+}
+
+const likeCache = new Map<string, number>();
+export async function songLikeCount(slug: string): Promise<number> {
+  if (likeCache.has(slug)) return likeCache.get(slug)!;
+  try {
+    const r = await api<{ counts: Record<string, number> }>(`/api/play?slugs=${encodeURIComponent(slug)}`);
+    const n = r.counts?.[slug] ?? 0;
+    likeCache.set(slug, n);
+    return n;
+  } catch { return 0; }
+}
+export function bumpLikeCache(slug: string, delta: number) {
+  if (likeCache.has(slug)) likeCache.set(slug, Math.max(0, likeCache.get(slug)! + delta));
+}
+export function clearLikeCache() { likeCache.clear(); }
