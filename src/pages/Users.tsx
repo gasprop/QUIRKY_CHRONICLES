@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { SongStatBar } from '../components/SongStat';
 import { loadSongStats, refreshMe, regenerateCode, requireAccount, useMe } from '../lib/account';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
 import { inApp } from '../lib/router';
 import { toast } from '../lib/ui';
-import type { Playlist } from '../lib/prefs';
+import { incognito, type Playlist } from '../lib/prefs';
 import type { Song } from '../lib/types';
 
 interface PublicUser { username: string; name: string; isOfficial: boolean; avatar: number; followers?: number; playlists?: number; createdAt?: string | null }
@@ -25,6 +25,7 @@ export function FounderBadge() {
   return <span className="badge-founder">Founder</span>;
 }
 
+const BADGE_ICONS: Record<string, IconName> = { listener: 'listen', maker: 'playlist', collector: 'heart' };
 const BADGE_TITLES: Record<string, string> = {
   founder: 'Founder',
   listener: 'Top listener',
@@ -38,8 +39,10 @@ export function ProfileBadges({ badges }: { badges: { id: string; label: string 
   return (
     <div className="row wrap profile-badges">
       {badges.map((b) => (
-        <span key={b.id} className={`badge${b.id === 'founder' ? ' badge-founder' : b.id === 'listener' ? ' badge-listener' : ''}`}
-          title={BADGE_TITLES[b.id] ?? b.label}>{b.label}</span>
+        <span key={b.id} className={`badge${b.id === 'founder' ? ' badge-founder' : b.id === 'listener' ? ' badge-listener' : b.id === 'maker' ? ' badge-maker' : b.id === 'collector' ? ' badge-collector' : ''}`}
+          title={BADGE_TITLES[b.id] ?? b.label}>
+          {BADGE_ICONS[b.id] && <Icon name={BADGE_ICONS[b.id]} size={11} />}{b.label}
+        </span>
       ))}
     </div>
   );
@@ -200,6 +203,7 @@ export function UserPage({ username, songs, navigate }: {
   if (!data) return <main className="page"><SkeletonRows n={3} /></main>;
 
   const { user, isMe, stats, playlists, badges } = data;
+  const privateListen = incognito.use();
   const followersList = data.followersList ?? [];
   const followingList = data.followingList ?? [];
   const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null;
@@ -259,6 +263,11 @@ export function UserPage({ username, songs, navigate }: {
                 </button>
                 <button type="button" className="btn ghost" onClick={() => navigate('/login')}>
                   <Icon name="out" size={16} />Account
+                </button>
+                <button type="button" className={`btn ghost private-toggle${privateListen ? ' on' : ''}`}
+                  aria-pressed={privateListen} title="Nothing you play is recorded while this is on"
+                  onClick={() => incognito.set(!privateListen)}>
+                  <Icon name={privateListen ? 'eyeOff' : 'eye'} size={16} />Private listening
                 </button>
               </>
             ) : (
