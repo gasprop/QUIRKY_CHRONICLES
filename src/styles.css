@@ -774,3 +774,9 @@ p.who { padding: 0 4px; }
 .pin-toggle:hover { opacity: 1; color: var(--ink); background: var(--solid); }
 .pin-toggle.on { opacity: 1; color: var(--ink); }
 .pin-toggle.on svg path { fill: currentColor; }
+
+/* phones: the account button is just the profile picture (or user icon when logged out) */
+@media (max-width: 560px) {
+  .nav-account { padding: 3px; min-width: 40px; min-height: 40px; justify-content: center; }
+  .nav-account-label { display: none; }
+}

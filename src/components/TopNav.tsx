@@ -54,13 +54,13 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
         <a className="nav-account" href={`/u/${me.username}`} aria-label={`Your profile, ${me.name}`}
           onMouseEnter={() => warm(`/u/${me.username}`)} onFocus={() => warm(`/u/${me.username}`)}
           onClick={(e) => inApp(e, () => navigate(`/u/${me.username}`))}>
-          <Avatar user={me} size={30} /><span>@{me.username}</span>
+          <Avatar user={me} size={30} /><span className="nav-account-label">@{me.username}</span>
           {unread > 0 && <span className="unread-dot" role="img" aria-label={`${unread} unread notes`} />}
         </a>
       ) : (
         <a className="nav-account" href="/login" aria-label="Log in"
           onClick={(e) => inApp(e, () => navigate('/login'))}>
-          <Icon name="user" size={17} /><span>Log in</span>
+          <Icon name="user" size={17} /><span className="nav-account-label">Log in</span>
         </a>
       )}
     </header>
