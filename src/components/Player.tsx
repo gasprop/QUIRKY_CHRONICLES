@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
 import { audioContext, audioDeck, unlockAudio } from '../audio/context';
 import { Engine } from '../audio/engine';
 import { loadStems } from '../audio/load';
@@ -34,6 +34,9 @@ import { Waveform } from './Waveform';
 
 const RATES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 const touch = () => matchMedia('(pointer: coarse)').matches;
+/** Where the song list was scrolled to. The player is rebuilt for every song, which used to
+ *  throw the list back to the first song; it is restored straight after each rebuild instead. */
+let sideScrollTop = 0;
 
 export interface PlayerProps {
   song: Song;
@@ -91,6 +94,8 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   const [tab, setTab] = useState<Tab>(() => (lastTab === 'video' && !(song.hasVideo && song.paths.video) ? 'lyrics' : lastTab));
   useEffect(() => { lastTab = tab; }, [tab]);
   const [find, setFind] = useState('');
+  const sideList = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => { if (sideList.current) sideList.current.scrollTop = sideScrollTop; }, []);
   useEngine(engine);
   const [data, setData] = useState<SongData>({ peaks: null, lyrics: [], checkpoints: [] });
   const [dataErrors, setDataErrors] = useState<string[]>([]);
@@ -397,7 +402,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
       <div className="shell" data-tab={tab} data-pane={pane} data-full={full || undefined} hidden={minimized} style={artStyle}>
         <nav className="side" aria-label="Songs">
           <input type="search" placeholder="Find a song" aria-label="Find a song" value={find} onChange={(e) => setFind(e.target.value)} />
-          <ul>
+          <ul ref={sideList} onScroll={(e) => { sideScrollTop = e.currentTarget.scrollTop; }}>
             {songs.map((s, i) => (
               <li key={s.slug} hidden={!!needle && !`${s.title} ${s.artist}`.toLowerCase().includes(needle)}>
                 <button className={s.slug === song.slug ? 'on' : ''} onClick={() => { if (s.slug !== song.slug) onSelect(s.slug, true); }}>

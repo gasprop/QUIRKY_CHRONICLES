@@ -32,6 +32,16 @@ const PATHS = {
   line: <path d="M4 8h16M4 13h7M16 14l3 3-3 3M19 17h-4a2 2 0 010-4" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   expand: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  check: <path d="M4 12.5l5 5L20 6.5" />,
+  search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /></>,
+  trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />,
+  grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth="3.4" />,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></>,
+  download: <path d="M12 3v11M7.5 10.5L12 15l4.5-4.5M4 19h16" />,
+  copy: <><path d="M9 9h11v11H9zM4 15V4h11" /></>,
+  up: <path d="M5 15l7-7 7 7" />,
+  edit: <path d="M4 20h4L19.5 8.5a2.1 2.1 0 00-3-3L5 17zM13.5 6.5l3 3" />,
 };
 
 export type IconName = keyof typeof PATHS;

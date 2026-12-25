@@ -50,12 +50,12 @@ next deploy (their pages work immediately).
 - **Words:** tap any word to jump to it; the word being sung fills up in time. Scrolling away shows a **Sync** button.
 - **Line by line:** previous / next line, repeat one line, A–B loop, sections. A countdown during instrumental breaks.
 - The song's artwork sits behind the words; **Living artwork** makes it move with the stems. **Lyric cards** turn a line into a shareable image. Full screen, four text sizes.
-- **Queue, shuffle, repeat, playlists, favourites.** Mix, speed and place are remembered per song.
+- **Queue, shuffle, repeat, playlists, favourites.** Playlists can be renamed inline, duplicated, exported/imported as files, and deleted or edited with Undo; songs reorder by dragging, are added many at a time from a picker, and each playlist carries its own artwork (or a collage/first-song cover). Favourites, Recently played and Downloaded fill themselves. Mix, speed and place are remembered per song.
 - **Instant play:** while the mix is untouched the finished MP3 plays, so a song starts before its stems have arrived.
 - **Locked screen:** phones silence Web Audio in the background, so playback moves to an `<audio>` element
   (for a custom mix, a copy rendered in memory). Lock-screen and headphone buttons work.
 - **Offline:** the site can be installed; "Save for offline" (in a song's ⋯ menu) keeps stems, MP3 and lyrics on the device.
-- Playlists, favourites and downloads live in this browser only; they do not sync between devices.
+- Playlists, favourites, history and downloads live in this browser only and do not sync between devices (export a playlist as a file to keep a backup); they do not survive clearing the browser's site data.
 
 Keys: `Space` play/pause · `←` `→` 5 s · `,` `.` previous/next line · `R` repeat line · `A` / `B` loop points · `L` loop · `S` sync lyrics · `F` favourite · `Q` queue · `V` living artwork · `Esc` leave full screen · `?` list · `/` search the library.
 

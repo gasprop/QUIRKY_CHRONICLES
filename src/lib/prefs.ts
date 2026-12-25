@@ -46,16 +46,51 @@ function store<T>(key: string, initial: T, valid: (v: unknown) => boolean) {
 /** Move on to the next song by itself, or wait to be asked. */
 export const autoNext = store<boolean>('autonext', true, (v) => typeof v === 'boolean');
 
-export interface Playlist { id: string; name: string; slugs: string[] }
+/**
+ * `cover` chooses the playlist's picture: `design:<artwork index>` for its own generated
+ * artwork, `collage` for the first four songs, `first` for the first song alone.
+ * Absent means a design derived from the id, so every playlist has a stable face.
+ */
+export interface Playlist { id: string; name: string; slugs: string[]; cover?: string; updatedAt?: number }
 export const playlists = store<Playlist[]>('playlists', [], Array.isArray);
 
 export function createPlaylist(name: string, slug?: string): string {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  playlists.set([...playlists.get(), { id, name: name.trim() || 'My playlist', slugs: slug ? [slug] : [] }]);
+  playlists.set([...playlists.get(), { id, name: name.trim() || 'My playlist', slugs: slug ? [slug] : [], updatedAt: Date.now() }]);
   return id;
 }
-export const updatePlaylist = (id: string, change: (p: Playlist) => Playlist) => playlists.set(playlists.get().map((p) => (p.id === id ? change(p) : p)));
+export const updatePlaylist = (id: string, change: (p: Playlist) => Playlist) =>
+  playlists.set(playlists.get().map((p) => (p.id === id ? { ...change(p), updatedAt: Date.now() } : p)));
 export const deletePlaylist = (id: string) => playlists.set(playlists.get().filter((p) => p.id !== id));
+
+/** Takes a playlist out and hands it back (with its place), so the UI can offer Undo. */
+export function removePlaylist(id: string): { playlist: Playlist; index: number } | null {
+  const list = playlists.get();
+  const index = list.findIndex((p) => p.id === id);
+  if (index < 0) return null;
+  playlists.set(list.filter((p) => p.id !== id));
+  return { playlist: list[index], index };
+}
+/** Puts a removed playlist back where it was, for Undo. */
+export function restorePlaylist(playlist: Playlist, index: number): void {
+  const list = playlists.get().filter((p) => p.id !== playlist.id);
+  list.splice(Math.min(index, list.length), 0, playlist);
+  playlists.set(list);
+}
+export function duplicatePlaylist(id: string): string | null {
+  const src = playlists.get().find((p) => p.id === id);
+  if (!src) return null;
+  const copy = createPlaylist(`${src.name} copy`);
+  updatePlaylist(copy, (p) => ({ ...p, slugs: [...src.slugs], cover: src.cover }));
+  return copy;
+}
+export const setPlaylistSlugs = (id: string, slugs: string[]) => updatePlaylist(id, (p) => ({ ...p, slugs }));
+
+/** Recently heard, most recent first — the “Recently played” list fills itself from this. */
+export const history = store<string[]>('history', [], Array.isArray);
+export function noteHeard(slug: string): void {
+  history.set([slug, ...history.get().filter((s) => s !== slug)].slice(0, 60));
+}
 
 /** Songs kept on this device: slug → the catalog version they were saved from. */
 export const saved = store<Record<string, string>>('saved', {}, (v) => !!v && typeof v === 'object');

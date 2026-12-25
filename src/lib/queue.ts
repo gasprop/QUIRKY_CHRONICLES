@@ -1,6 +1,6 @@
 /** What plays after this song: your queue first, then the list you started from (shuffled if you like). */
 import { useSyncExternalStore } from 'react';
-import { readPref, writePref } from './prefs';
+import { noteHeard, readPref, writePref } from './prefs';
 
 export type Repeat = 'off' | 'all' | 'one';
 export interface Queue {
@@ -76,6 +76,7 @@ export function prevSlug(q: Queue, current: string, all: string[]): string {
 
 /** Call when playback moves to a song, to use up its queue entry or remember the place in the list. */
 export function arrived(slug: string) {
+  noteHeard(slug);
   const i = state.upNext.indexOf(slug);
   if (i === 0) set({ upNext: state.upNext.slice(1) });
   else set({ anchor: slug });

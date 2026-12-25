@@ -364,6 +364,34 @@ await main.getByRole('link', { name: 'Playlists' }).click();
 await page.getByRole('link', { name: /Road trip/ }).click();
 check('playlist has the song', (await page.locator('.track').count()) === 1);
 await shot('playlist');
+// listening list: tapping a song lower down must not throw the list back to its first line
+// (the mock catalog has 3 songs, so the list is squeezed short to make it scrollable at all)
+await page.locator('.track').first().click();
+await page.waitForTimeout(900);
+await page.addStyleTag({ content: '.side ul { height: 100px !important; }' });
+const sideBefore = await page.locator('.side ul').evaluate((el) => { el.scrollTop = 60; return el.scrollTop; });
+await page.waitForTimeout(300);
+await page.evaluate(() => { document.querySelectorAll('.side li button')[2]?.click(); });
+await page.waitForTimeout(1500);
+const sideAfter = await page.locator('.side ul').evaluate((el) => el.scrollTop);
+check('song list keeps its scroll place when the song changes', sideBefore > 30 && sideAfter === sideBefore, `${sideBefore} -> ${sideAfter}`);
+// playlist upgrades: running time, bulk add, inline rename, undoable remove
+await main.getByRole('link', { name: 'Playlists' }).click();
+await page.getByRole('link', { name: /Road trip/ }).click();
+check('playlist shows its running time', (await page.locator('.playlist-head').innerText()).includes('min'));
+await page.getByRole('button', { name: 'Add songs' }).click();
+await page.locator('.pick-row input').first().check();
+await page.getByRole('button', { name: /Add 1 song/ }).click();
+check('songs can be added in bulk from the playlist', (await page.locator('.track').count()) === 2);
+await page.getByRole('button', { name: 'Playlist options' }).click();
+await page.getByRole('button', { name: 'Rename' }).click();
+await page.getByRole('textbox', { name: 'Playlist name' }).fill('Road trip II');
+await page.getByRole('textbox', { name: 'Playlist name' }).press('Enter');
+check('playlist renames inline', (await page.locator('.playlist-titles h1').innerText()).toLowerCase() === 'road trip ii');
+await page.locator('button[aria-label^="Remove "]').first().click();
+check('removing a song offers undo', (await page.locator('.toast.global').innerText()).toLowerCase().includes('undo'));
+await page.locator('.toast-action').click();
+check('undo brings the song back', (await page.locator('.track').count()) === 2);
 await main.getByRole('link', { name: 'Library' }).click();
 await page.getByRole('button', { name: 'Downloaded' }).click();
 check('downloaded filter', (await page.locator('.song').count()) === 1);

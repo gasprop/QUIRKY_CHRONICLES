@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { positionAt, stemGain } from '../src/audio/math';
 import { downloadUrl, mediaUrl, parseCatalog } from '../src/lib/catalog';
 import { activeCue, groupLines } from '../src/lib/lyrics';
+import { createPlaylist, duplicatePlaylist, history, noteHeard, playlists, removePlaylist, restorePlaylist, setPlaylistSlugs } from '../src/lib/prefs';
 
 describe('transport position', () => {
   it('advances by rate and clamps at the end', () => {
@@ -89,6 +90,31 @@ describe('lyric modes', () => {
   it('formats timestamps like the practice files', () => {
     expect(stamp(48680)).toBe('00:48.68');
     expect(stamp(119999)).toBe('02:00.00');
+  });
+});
+
+describe('playlists', () => {
+  it('creates, duplicates with its songs, and restores a removed playlist in place (undo)', () => {
+    const a = createPlaylist('A', 'one');
+    const b = createPlaylist('B');
+    setPlaylistSlugs(b, ['two', 'three']);
+    const copy = duplicatePlaylist(b)!;
+    const dup = playlists.get().find((p) => p.id === copy)!;
+    expect(dup.name).toBe('B copy');
+    expect(dup.slugs).toEqual(['two', 'three']);
+    const removed = removePlaylist(b)!;
+    expect(removed.index).toBe(1);
+    expect(playlists.get().map((p) => p.id)).toEqual([a, copy]);
+    restorePlaylist(removed.playlist, removed.index);
+    expect(playlists.get().map((p) => p.id)).toEqual([a, b, copy]);
+  });
+
+  it('remembers recently heard songs, newest first, without repeats', () => {
+    noteHeard('x-one');
+    noteHeard('x-two');
+    noteHeard('x-one');
+    expect(history.get().slice(0, 2)).toEqual(['x-one', 'x-two']);
+    expect(new Set(history.get()).size).toBe(history.get().length);
   });
 });
 

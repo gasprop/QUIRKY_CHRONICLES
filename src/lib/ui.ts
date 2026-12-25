@@ -19,12 +19,14 @@ export interface MenuItem { label: string; icon: IconName; run: () => void }
 export const menu = signal<{ slug: string; extras: MenuItem[]; at?: () => number } | null>(null);
 export const openMenu = (slug: string, extras: MenuItem[] = [], at?: () => number) => menu.set({ slug, extras, at });
 
-export const toastText = signal('');
+export interface Toast { text: string; actionLabel?: string; onAction?: () => void }
+export const toastText = signal<Toast | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
-export function toast(message: string) {
+/** A short message; with an action it stays a little longer (Undo after a deletion, say). */
+export function toast(message: string, action?: { label: string; run: () => void }) {
   clearTimeout(timer);
-  toastText.set(message);
-  timer = setTimeout(() => toastText.set(''), 2600);
+  toastText.set({ text: message, actionLabel: action?.label, onAction: action?.run });
+  timer = setTimeout(() => toastText.set(null), action ? 6000 : 2600);
 }
 
 /** Phone share sheet where there is one, otherwise the link goes to the clipboard. */

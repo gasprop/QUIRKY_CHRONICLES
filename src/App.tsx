@@ -32,7 +32,7 @@ export function App() {
   const autoplay = useRef(false);
   const [jump, setJump] = useState<{ slug: string; at: number } | null>(null);
   const onJumped = useCallback(() => setJump(null), []);
-  const message = toastText.use();
+  const toastView = toastText.use();
 
   const refresh = useCallback(async () => {
     try {
@@ -151,7 +151,7 @@ export function App() {
   } else if (route.page === 'playlists') {
     page = listed(<Playlists songs={songs} navigate={navigate} />);
   } else if (route.page === 'playlist') {
-    page = listed(<PlaylistPage id={route.id} songs={songs} onPlay={open} navigate={navigate} />);
+    page = listed(<PlaylistPage id={route.id} songs={songs} onPlay={open} current={now?.slug ?? null} navigate={navigate} />);
   } else if (route.page === 'art') {
     page = listed(<ArtPage songs={songs} />);
   } else if (route.page === 'song') {
@@ -177,7 +177,14 @@ export function App() {
       )}
       {page}
       {state.status === 'ok' && <SongMenu songs={songs} updatedAt={state.catalog.updatedAt} />}
-      {message && <div className="toast global" role="status">{message}</div>}
+      {toastView && (
+        <div className="toast global" role="status">
+          <span>{toastView.text}</span>
+          {toastView.onAction && (
+            <button className="toast-action" onClick={() => { toastView.onAction?.(); toastText.set(null); }}>{toastView.actionLabel}</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
