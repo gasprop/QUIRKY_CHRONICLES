@@ -5,12 +5,12 @@ import { Icon } from '../components/Icon';
 import { logOut, pushLibraryNow, refreshUnread, requireAccount, useMe } from '../lib/account';
 import { songArt } from '../lib/art';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
-import { playlists, type Playlist } from '../lib/prefs';
+import { incognito, playlists, type Playlist } from '../lib/prefs';
 import { inApp } from '../lib/router';
 import { toast } from '../lib/ui';
 import type { Song } from '../lib/types';
 import { AuthForm } from '../components/AuthForm';
-import { OfficialBadge } from './Users';
+import { FounderBadge } from './Users';
 
 interface SharedData {
   playlist: {
@@ -131,7 +131,7 @@ export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
               by <a href={`/u/${owner.username}`} onClick={(e) => inApp(e, () => navigate(`/u/${owner.username}`))}>
                 <Avatar user={owner} size={18} /> @{owner.username}
               </a>
-              {owner.isOfficial && <> <OfficialBadge /></>}
+              {owner.isOfficial && <> <FounderBadge /></>}
               {playlist.originBy && playlist.originBy !== owner.username ? <> · Copied from <a href={`/u/${playlist.originBy}`} onClick={(e) => inApp(e, () => navigate(`/u/${playlist.originBy}`))}>@{playlist.originBy}</a></> : null}
             </p>
           )}
@@ -212,6 +212,7 @@ function Notifications() {
 
 export function LoginPage({ navigate }: { navigate: (path: string) => void }) {
   const me = useMe();
+  const privateListen = incognito.use();
   return (
     <main className="page auth-page">
       {me ? (
@@ -220,7 +221,7 @@ export function LoginPage({ navigate }: { navigate: (path: string) => void }) {
           <div className="user-row static">
             <Avatar user={me} size={56} />
             <span className="who">
-              <strong>{me.name} {me.isOfficial && <OfficialBadge />}</strong>
+              <strong>{me.name} {me.isOfficial && <FounderBadge />}</strong>
               <small>@{me.username}</small>
             </span>
           </div>
@@ -230,6 +231,15 @@ export function LoginPage({ navigate }: { navigate: (path: string) => void }) {
               <Icon name="out" size={16} />Log out
             </button>
           </div>
+          <label className="private-row">
+            <Icon name="eyeOff" size={18} />
+            <span className="who">
+              <strong>Private listening</strong>
+              <small className="muted">Nothing you play is recorded or shown.</small>
+            </span>
+            <input type="checkbox" checked={privateListen} onChange={(e) => incognito.set(e.target.checked)} />
+            <span className="switch" aria-hidden="true" />
+          </label>
           <Notifications />
         </>
       ) : (

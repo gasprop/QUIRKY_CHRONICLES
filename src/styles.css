@@ -704,7 +704,31 @@ p.who { padding: 0 4px; }
 .nav-account:hover { border-color: var(--ink); }
 .nav-account .avatar { border-radius: 50%; }
 .avatar { border-radius: 50%; object-fit: cover; background: var(--panel); flex: none; }
-.badge-official { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--cream); background: var(--forest); border-radius: 99px; padding: 2px 8px 3px; margin-left: 6px; }
+/* The founder's mark — the one loud badge: warm gradient, slow sheen. */
+.badge-founder {
+  display: inline-flex; align-items: center; vertical-align: middle;
+  margin-left: 6px; padding: 3px 9px 4px; border-radius: 99px;
+  font-size: .66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  color: #2a1600; white-space: nowrap;
+  background: linear-gradient(100deg, #ffd479, #ffb02e 24%, #ff5f3d 58%, #ffd479 92%);
+  background-size: 260% 100%;
+  box-shadow: inset 0 0 0 1px #ffffff59, 0 2px 10px #ff7a3d4d;
+  animation: founder-sheen 7s linear infinite;
+}
+@keyframes founder-sheen { to { background-position: 260% 0; } }
+@media (prefers-reduced-motion: reduce) { .badge-founder { animation: none; } }
+
+/* Earned marks on a profile: quiet chips, with the founder and listener ones louder. */
+.profile-badges { gap: 6px; margin: 8px 0 2px; }
+.profile-badges .badge:not(.badge-founder) {
+  display: inline-flex; align-items: center; padding: 3px 9px 4px; border-radius: 99px;
+  font-size: .66rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--muted); border: 1px solid var(--line); white-space: nowrap;
+}
+.profile-badges .badge-listener { color: var(--red); border-color: #d1553e55; }
+
+/* The founder's face carries a thin warm ring. */
+.avatar.is-founder { box-shadow: 0 0 0 2px #ffb02e, 0 0 14px #ff7a3d55; }
 .like-count { font-size: .8rem; font-weight: 700; color: var(--red); align-self: center; margin-left: -4px; }
 .origin { color: var(--muted); font-weight: 400; }
 
@@ -824,3 +848,26 @@ p.who { padding: 0 4px; }
   .song-stats { gap: 0; }
 }
 .eye-inline { display: inline-flex; vertical-align: -2px; margin-right: 2px; opacity: .85; }
+
+/* Who saved a copy — shown to the playlist's owner only. */
+.saved-by { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 8px; }
+.saved-by-who { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--muted); text-decoration: none; }
+.saved-by-who:hover { color: var(--ink, var(--muted)); text-decoration: underline; }
+
+/* Private listening, in Account. */
+.private-row { display: flex; align-items: center; gap: 12px; padding: 12px 2px; margin: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer; }
+.private-row .who { flex: 1; }
+.private-row input { position: absolute; opacity: 0; width: 0; height: 0; }
+.private-row .switch { position: relative; flex: none; width: 42px; height: 24px; border-radius: 99px; background: #1c2b2926; transition: background .18s ease; }
+.private-row .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 99px; background: var(--solid); box-shadow: 0 1px 3px #0002; transition: transform .18s ease; }
+.private-row input:checked ~ .switch { background: var(--red); }
+.private-row input:checked ~ .switch::after { transform: translateX(18px); }
+.private-row input:focus-visible ~ .switch { outline: 2px solid var(--red); outline-offset: 2px; }
+
+/* A quiet reminder in the nav that nothing is being recorded. */
+.nav-private { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 0; border-radius: 99px; background: none; color: var(--muted); cursor: pointer; }
+.nav-private:hover { color: var(--red); background: #1c2b2912; }
+.nav-private:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+/* Top listeners figures stay on one line. */
+.listener-figure { white-space: nowrap; padding-left: 8px; text-align: right; }

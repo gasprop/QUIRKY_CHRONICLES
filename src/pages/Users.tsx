@@ -4,7 +4,7 @@ import { Cover } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { SongStatBar } from '../components/SongStat';
-import { loadSongStats, refreshMe, regenerateCode, requireAccount } from '../lib/account';
+import { loadSongStats, refreshMe, regenerateCode, requireAccount, useMe } from '../lib/account';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
 import { inApp } from '../lib/router';
 import { toast } from '../lib/ui';
@@ -20,8 +20,29 @@ async function getJson<T>(path: string): Promise<T> {
   return data as T;
 }
 
-export function OfficialBadge() {
-  return <span className="badge-official"><Icon name="check" size={12} />Official</span>;
+/** The founder's mark: the one badge that is meant to be loud. */
+export function FounderBadge() {
+  return <span className="badge-founder">Founder</span>;
+}
+
+const BADGE_TITLES: Record<string, string> = {
+  founder: 'Founder',
+  listener: 'Top listener',
+  maker: 'Playlist maker',
+  collector: 'Collector',
+};
+
+/** Earned marks on a profile — the founder chip glows, the others stay quiet. */
+export function ProfileBadges({ badges }: { badges: { id: string; label: string }[] }) {
+  if (!badges.length) return null;
+  return (
+    <div className="row wrap profile-badges">
+      {badges.map((b) => (
+        <span key={b.id} className={`badge${b.id === 'founder' ? ' badge-founder' : b.id === 'listener' ? ' badge-listener' : ''}`}
+          title={BADGE_TITLES[b.id] ?? b.label}>{b.label}</span>
+      ))}
+    </div>
+  );
 }
 
 function SkeletonRows({ n = 5 }: { n?: number }) {
@@ -71,7 +92,7 @@ export function UsersSection({ navigate }: { navigate: (path: string) => void })
                 <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
                   <Avatar user={u} size={48} />
                   <span className="who">
-                    <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
+                    <strong>{u.name} {u.isOfficial && <FounderBadge />}</strong>
                     <small>@{u.username} · {u.followers ?? 0} followers · {u.playlists ?? 0} public playlists</small>
                   </span>
                 </a>
@@ -97,6 +118,7 @@ interface ProfileData {
   stats: { followers: number; following: number; plays: number; seconds: number; bySlug: Record<string, number> };
   followersList: PublicUser[];
   followingList: PublicUser[];
+  badges: { id: string; label: string }[];
   playlists: (Playlist & { serverId?: string; likes?: number; views?: number; copies?: number })[];
 }
 
@@ -177,7 +199,7 @@ export function UserPage({ username, songs, navigate }: {
   if (failed) return <main className="page notice"><h2>That profile isn’t here</h2><button className="btn" onClick={() => navigate('/discover')}>Discover people</button></main>;
   if (!data) return <main className="page"><SkeletonRows n={3} /></main>;
 
-  const { user, isMe, stats, playlists } = data;
+  const { user, isMe, stats, playlists, badges } = data;
   const followersList = data.followersList ?? [];
   const followingList = data.followingList ?? [];
   const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null;
@@ -215,8 +237,9 @@ export function UserPage({ username, songs, navigate }: {
       <div className="profile-head">
         <Avatar user={user} size={104} />
         <div>
-          <h1>{user.name} {user.isOfficial && <OfficialBadge />}</h1>
+          <h1>{user.name} {user.isOfficial && <FounderBadge />}</h1>
           <p className="muted">@{user.username}{since ? ` · Joined ${since}` : ''}</p>
+          <ProfileBadges badges={badges ?? []} />
           <p className="muted small">
             <button type="button" className="stat-btn" aria-expanded={openList === 'followers'}
               onClick={() => setOpenList(openList === 'followers' ? null : 'followers')}>{followers} followers</button>
@@ -261,7 +284,7 @@ export function UserPage({ username, songs, navigate }: {
               <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
                 <Avatar user={u} size={40} />
                 <span className="who">
-                  <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
+                  <strong>{u.name} {u.isOfficial && <FounderBadge />}</strong>
                   <small>@{u.username}</small>
                 </span>
               </a>
@@ -311,13 +334,25 @@ export function UserPage({ username, songs, navigate }: {
   );
 }
 
+interface ListenerRow extends PublicUser { plays: number; seconds: number }
 interface TopData {
   topPlaylists: { id: string; name: string; owner: string | null; cover: string | null; songs: number; likes: number; views: number; copies: number }[];
   topSongs: { slug: string; plays: number; likes: number }[];
   topUsers: (PublicUser & { followers: number })[];
+  topListeners?: ListenerRow[];
 }
 
-type DiscoverTab = 'songs' | 'playlists' | 'users';
+type DiscoverTab = 'songs' | 'playlists' | 'users' | 'listeners';
+
+/** How far back Top listeners counts, in hours; 0 is all time. */
+const LISTEN_RANGES: { key: string; label: string }[] = [
+  { key: '24h', label: '24h' },
+  { key: '7d', label: '7 days' },
+  { key: '1m', label: '1 month' },
+  { key: '3m', label: '3 months' },
+  { key: '1y', label: '1 year' },
+  { key: 'all', label: 'All time' },
+];
 
 export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
   songs: Song[]; navigate: (path: string) => void;
@@ -328,9 +363,27 @@ export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
   useEffect(() => { setTab(initialTab); }, [initialTab]);
   const [data, setData] = useState<TopData | null>(null);
   const [failed, setFailed] = useState(false);
+  const [range, setRange] = useState('7d');
+  const [listeners, setListeners] = useState<Record<string, ListenerRow[]>>({});
+  const [listenersFailed, setListenersFailed] = useState(false);
+  const me = useMe();
 
   useEffect(() => {
-    if (tab === 'users') return; // the people list fetches itself
+    if (tab !== 'listeners' || listeners[range]) return;
+    let alive = true;
+    getJson<TopData>(`/api/top?range=${range}`)
+      .then((r) => {
+        if (!alive) return;
+        if (!Array.isArray(r.topListeners)) throw new Error('bad listeners');
+        setListeners((prev) => ({ ...prev, [range]: r.topListeners ?? [] }));
+        setListenersFailed(false);
+      })
+      .catch(() => { if (alive) setListenersFailed(true); });
+    return () => { alive = false; };
+  }, [tab, range, listeners]);
+
+  useEffect(() => {
+    if (tab === 'users' || tab === 'listeners') return; // these fetch themselves
     let alive = true;
     getJson<TopData>('/api/top')
       .then((r) => { if (!alive) return; if (!Array.isArray(r.topPlaylists)) throw new Error('bad top'); setData(r); })
@@ -355,10 +408,40 @@ export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
       <div className="row wrap pills" role="tablist" aria-label="Discover">
         {pill('songs', 'Top songs')}
         {pill('playlists', 'Top playlists')}
+        {pill('listeners', 'Top listeners')}
         {pill('users', 'Users')}
       </div>
 
-      {tab === 'users' ? <UsersSection navigate={navigate} /> : failed ? (
+      {tab === 'listeners' && (
+        <div className="row wrap pills" role="tablist" aria-label="Listening period">
+          {LISTEN_RANGES.map((r) => (
+            <button key={r.key} type="button" className={`btn ${range === r.key ? 'on' : ''}`}
+              aria-pressed={range === r.key} onClick={() => setRange(r.key)}>{r.label}</button>
+          ))}
+        </div>
+      )}
+
+      {tab === 'users' ? <UsersSection navigate={navigate} /> : tab === 'listeners' ? (
+        listenersFailed ? <p className="muted">Couldn’t be loaded.</p>
+          : !listeners[range] ? <SkeletonRows />
+            : !listeners[range].length ? <p className="muted">Nobody has listened in this period yet.</p>
+              : (
+                <ul className="user-list">
+                  {listeners[range].map((u) => (
+                    <li key={u.username} className="user-row static">
+                      <a className="who-link" href={`/u/${u.username}`} onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
+                        <Avatar user={u} size={44} />
+                        <span className="who">
+                          <strong>{u.name} {u.isOfficial && <FounderBadge />}</strong>
+                          <small>@{u.username}{me?.username === u.username ? ' · You' : ''}</small>
+                        </span>
+                      </a>
+                      <span className="muted small listener-figure">{u.plays} plays · {fmtHours(u.seconds)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )
+      ) : failed ? (
         <p className="muted">Couldn’t be loaded.</p>
       ) : !data ? <SkeletonRows /> : tab === 'songs' ? (
         !data.topSongs.some((t) => songOf(t.slug)) ? <p className="muted">Nothing heard yet.</p> : (
@@ -367,7 +450,8 @@ export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
               const song = songOf(t.slug)!;
               return (
                 <li key={t.slug}>
-                  <button type="button" className="track" onClick={() => onPlay(song.slug, songs.map((s) => s.slug))}>
+                  <button type="button" className="track"
+                    onClick={() => onPlay(song.slug, data.topSongs.filter((x) => songOf(x.slug)).map((x) => x.slug))}>
                     <Cover slug={song.slug} index={songs.indexOf(song)} />
                     <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
                   </button>

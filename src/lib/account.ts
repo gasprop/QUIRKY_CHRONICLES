@@ -5,7 +5,7 @@
  * server copy down.
  */
 import { useSyncExternalStore } from 'react';
-import { getFavourites, history, playlists, setFavourites, subscribeFavourites, type Playlist } from './prefs';
+import { getFavourites, history, incognito, playlists, setFavourites, subscribeFavourites, type Playlist } from './prefs';
 import { authSheet } from './ui';
 
 export interface Me { username: string; name: string; isOfficial: boolean; avatar: number }
@@ -230,7 +230,7 @@ bootAccount();
 // ---------- quiet listening records & song like counts ----------
 
 export function recordPlay(slug: string, seconds: number) {
-  if (seconds < 3) return;
+  if (seconds < 3 || incognito.get()) return;
   try {
     fetch('/api/play', {
       method: 'POST', credentials: 'same-origin', keepalive: true,

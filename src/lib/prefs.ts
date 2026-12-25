@@ -119,6 +119,9 @@ export function noteHeard(slug: string): void {
   history.set([slug, ...history.get().filter((s) => s !== slug)].slice(0, 60));
 }
 
+/** Private listening: while on, nothing played is recorded — no history, no plays, no feeds. */
+export const incognito = store<boolean>('incognito', false, (v) => typeof v === 'boolean');
+
 /** Songs kept on this device: slug → the catalog version they were saved from. */
 export const saved = store<Record<string, string>>('saved', {}, (v) => !!v && typeof v === 'object');
 

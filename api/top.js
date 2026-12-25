@@ -2,11 +2,23 @@
 // among Top Users; everything else ranks by score.
 import { ObjectId, db, send, handler, officialUsername, publicUser, cacheable } from './_db.js';
 
+/** The range picker's choices, in hours; 0 means all time. */
+const RANGES = { '24h': 24, '7d': 168, '1m': 720, '3m': 2160, '1y': 8760, all: 0 };
+
 export default handler(async (req, res) => {
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
   const d = await db();
 
-  const [playlists, playCounts, favCounts, followCounts] = await Promise.all([
+  const asked = new URL(req.url || '/', 'http://x').searchParams.get('range') || '7d';
+  const range = Object.hasOwn(RANGES, asked) ? asked : '7d';
+  const hours = RANGES[range];
+  const listenMatch = {
+    userId: { $type: 'objectId' },
+    seconds: { $gte: 10 },
+    ...(hours ? { ts: { $gte: new Date(Date.now() - hours * 3600e3) } } : {}),
+  };
+
+  const [playlists, playCounts, favCounts, followCounts, listenerRows] = await Promise.all([
     d.collection('playlists').aggregate([
       { $match: { visibility: 'public' } },
       { $addFields: { score: { $add: [{ $multiply: [{ $size: { $ifNull: ['$likes', []] } }, 3] }, { $ifNull: ['$views', 0] }, { $multiply: [{ $ifNull: ['$copies', 0] }, 5] }] } } },
@@ -24,6 +36,13 @@ export default handler(async (req, res) => {
     d.collection('follows').aggregate([
       { $group: { _id: '$followee', n: { $sum: 1 } } },
       { $sort: { n: -1 } },
+      { $limit: 10 },
+    ]).toArray(),
+    // who has actually been listening in this window
+    d.collection('plays').aggregate([
+      { $match: listenMatch },
+      { $group: { _id: '$userId', plays: { $sum: 1 }, seconds: { $sum: '$seconds' } } },
+      { $sort: { plays: -1 } },
       { $limit: 10 },
     ]).toArray(),
   ]);
@@ -74,6 +93,15 @@ export default handler(async (req, res) => {
     }
   }
 
+  const listenerDocs = listenerRows.length
+    ? await d.collection('users').find({ _id: { $in: listenerRows.map((r) => r._id) } }).toArray()
+    : [];
+  const listenerById = new Map(listenerDocs.map((u) => [String(u._id), u]));
+  const topListeners = listenerRows.map((r) => {
+    const u = listenerById.get(String(r._id));
+    return u ? { ...publicUser(u), plays: r.plays, seconds: r.seconds } : null;
+  }).filter(Boolean);
+
   cacheable(res, 30);
-  return send(res, 200, { topPlaylists, topSongs, topUsers });
+  return send(res, 200, { topPlaylists, topSongs, topUsers, topListeners, range });
 });

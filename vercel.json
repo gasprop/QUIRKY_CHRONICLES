@@ -5,6 +5,17 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/p/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Twitterbot|twitterbot|WhatsApp|TelegramBot|Slackbot|Discordbot|LinkedInBot|Pinterest|redditbot|Googlebot|bingbot|Applebot|vkShare|Iframely|Embedly).*"
+        }
+      ],
+      "destination": "/api/share?id=:id"
+    },
+    {
       "source": "/((?!assets/|art/|art-thumb/|avatars/|playlist-art/|api/).*)",
       "destination": "/index.html"
     }

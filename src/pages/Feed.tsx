@@ -10,7 +10,7 @@ import { history } from '../lib/prefs';
 import { inApp } from '../lib/router';
 import { toast } from '../lib/ui';
 import type { Song } from '../lib/types';
-import { OfficialBadge } from './Users';
+import { FounderBadge } from './Users';
 
 interface FeedPerson { username: string; name: string; isOfficial: boolean; avatar: number }
 interface SuggestedUser extends FeedPerson { followers?: number; playlists?: number }
@@ -185,7 +185,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
           <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
             <Avatar user={u} size={44} />
             <span className="who">
-              <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
+              <strong>{u.name} {u.isOfficial && <FounderBadge />}</strong>
               <small>@{u.username}</small>
             </span>
           </a>
@@ -248,7 +248,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
                           <span className="feed-owner">
                             <Avatar user={p.owner} size={18} />
                             <span className="feed-owner-name">@{p.owner.username}</span>
-                            {p.owner.isOfficial && <OfficialBadge />}
+                            {p.owner.isOfficial && <FounderBadge />}
                           </span>
                         )}
                         <span className="muted small">
@@ -273,7 +273,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
                   const ago = timeAgo(s.ts);
                   return (
                     <li key={s.slug}>
-                      <button type="button" className="track" onClick={() => onPlay(song.slug, songs.map((x) => x.slug))}>
+                      <button type="button" className="track" onClick={() => onPlay(song.slug, topSongs.map((x) => x.slug))}>
                         <Cover slug={song.slug} index={songs.indexOf(song)} />
                         <span className="who">
                           <strong>{song.title}</strong>
@@ -304,7 +304,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
                   const ago = timeAgo(l.ts);
                   return (
                     <li key={`${l.slug}-${i}`}>
-                      <button type="button" className="track" onClick={() => onPlay(song.slug, songs.map((s) => s.slug))}>
+                      <button type="button" className="track" onClick={() => onPlay(song.slug, listens.map((l) => l.slug))}>
                         <Cover slug={song.slug} index={songs.indexOf(song)} />
                         <span className="who">
                           <strong>{song.title}</strong>
@@ -384,7 +384,7 @@ function Suggested({ navigate, exclude, onFollowed }: {
             <a href={`/u/${u.username}`} className="who-link" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
               <Avatar user={u} size={44} />
               <span className="who">
-                <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
+                <strong>{u.name} {u.isOfficial && <FounderBadge />}</strong>
                 <small>@{u.username} · {u.followers ?? 0} followers</small>
               </span>
             </a>

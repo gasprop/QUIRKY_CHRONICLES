@@ -60,7 +60,7 @@ export default handler(async (req, res) => {
 
   const isMe = !!me && String(me._id) === String(user._id);
   const follows = d.collection('follows');
-  const [followers, followingCount, isFollowing, playlists, playAgg, followerDocs, followingDocs] = await Promise.all([
+  const [followers, followingCount, isFollowing, playlists, playAgg, followerDocs, followingDocs, listenLeaders] = await Promise.all([
     follows.countDocuments({ followee: user._id }),
     follows.countDocuments({ follower: user._id }),
     me ? follows.findOne({ follower: me._id, followee: user._id }) : null,
@@ -74,6 +74,13 @@ export default handler(async (req, res) => {
     ]).toArray(),
     follows.find({ followee: user._id }).sort({ ts: -1 }).limit(100).toArray(),
     follows.find({ follower: user._id }).sort({ ts: -1 }).limit(100).toArray(),
+    // all-time listening leaders, only to answer "is this profile one of them?"
+    d.collection('plays').aggregate([
+      { $match: { userId: { $type: 'objectId' }, seconds: { $gte: 10 } } },
+      { $group: { _id: '$userId', plays: { $sum: 1 } } },
+      { $sort: { plays: -1 } },
+      { $limit: 10 },
+    ]).toArray(),
   ]);
 
   const bySlug = {};
@@ -90,11 +97,20 @@ export default handler(async (req, res) => {
   const followersList = followerDocs.map((f) => personById.get(String(f.follower))).filter(Boolean);
   const followingList = followingDocs.map((f) => personById.get(String(f.followee))).filter(Boolean);
 
+  // small earned marks; the founder one is the loud one, the rest stay quiet
+  const badges = [];
+  const identity = publicUser(user);
+  if (identity.isOfficial) badges.push({ id: 'founder', label: 'Founder' });
+  if (listenLeaders.some((r) => String(r._id) === String(user._id))) badges.push({ id: 'listener', label: 'Top listener' });
+  if (playlists.filter((p) => p.visibility !== 'private').length >= 5) badges.push({ id: 'maker', label: 'Playlist maker' });
+  if (Array.isArray(user.favourites) && user.favourites.length >= 25) badges.push({ id: 'collector', label: 'Collector' });
+
   // anonymous profile reads are identical for everyone — let them ride the edge cache
   if (!req.headers.cookie) cacheable(res, 30);
 
   return send(res, 200, {
-    user: publicUser(user),
+    user: identity,
+    badges,
     isMe,
     isFollowing: !!isFollowing,
     stats: { followers, following: followingCount, plays, seconds, bySlug },

@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
@@ -189,7 +190,21 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
   const [adding, setAdding] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // who saved a copy — the server only answers this for the playlist's owner
+  const [copiedBy, setCopiedBy] = useState<{ username: string; name: string; avatar: number; isOfficial: boolean }[]>([]);
   const drag = useRef<{ slug: string; startY: number; lastY: number; rowH: number; row: HTMLElement } | null>(null);
+
+  const pubId = list?.pub;
+  useEffect(() => {
+    setCopiedBy([]);
+    if (!pubId) return;
+    let alive = true;
+    fetch(`/api/playlist?id=${encodeURIComponent(pubId)}`, { credentials: 'same-origin' })
+      .then((r) => r.json().catch(() => ({})))
+      .then((r) => { if (alive && Array.isArray(r.copiedBy)) setCopiedBy(r.copiedBy); })
+      .catch(() => { /* the credit line simply stays hidden */ });
+    return () => { alive = false; };
+  }, [pubId]);
   if (!list) {
     return (
       <main className="page notice">
@@ -352,6 +367,18 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
             </span>
           )}
           <p className="muted small">{metaLine(items)}{current && items.some((t) => t.song.slug === current) ? ' · Playing now' : ''}{own && list.visibility === 'private' ? ' · Private' : ''}{list.originBy ? <> · Copied from <a href={`/u/${list.originBy}`} onClick={(e) => inApp(e, () => navigate(`/u/${list.originBy}`))}>@{list.originBy}</a></> : ''}</p>
+          {copiedBy.length > 0 && (
+            <div className="saved-by">
+              <span className="muted small">Saved by</span>
+              {copiedBy.slice(0, 5).map((u) => (
+                <a key={u.username} className="saved-by-who" href={`/u/${u.username}`}
+                  onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
+                  <Avatar user={u} size={22} />@{u.username}
+                </a>
+              ))}
+              {copiedBy.length > 5 && <span className="muted small">+{copiedBy.length - 5}</span>}
+            </div>
+          )}
           <div className="row wrap">
             <button className="btn on" disabled={!items.length} onClick={() => onPlay(playSlugs[0], playSlugs)}><Icon name="play" size={16} />Play</button>
             <button className="btn" disabled={items.length < 2} onClick={() => { const mixed = shuffled(playSlugs); onPlay(mixed[0], mixed); }}><Icon name="shuffle" size={16} />Shuffled</button>

@@ -6,7 +6,8 @@ export function Avatar({ user, size = 40 }: {
   size?: number;
 }) {
   return (
-    <img className="avatar" src={avatarUrl(user)} alt={user.name ? `${user.name}’s avatar` : ''}
+    <img className={`avatar${user.isOfficial ? ' is-founder' : ''}`} src={avatarUrl(user)}
+      alt={user.name ? `${user.name}’s avatar` : ''}
       width={size} height={size} style={{ width: size, height: size }} loading="lazy" />
   );
 }

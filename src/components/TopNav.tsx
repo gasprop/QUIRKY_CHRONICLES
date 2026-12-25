@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { prefetch, useMe, useUnread } from '../lib/account';
+import { incognito } from '../lib/prefs';
 import { inApp, songPath, type Route } from '../lib/router';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
@@ -7,6 +8,7 @@ import { Icon, type IconName } from './Icon';
 export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: string | null; navigate: (path: string) => void }) {
   const me = useMe();
   const unread = useUnread();
+  const privateListen = incognito.use();
   const warm = (path: string) => {
     if (path === '/discover') prefetch('/api/top');
     else if (path === '/feed') prefetch('/api/feed');
@@ -50,6 +52,12 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
           </a>
         ))}
       </nav>
+      {me && privateListen && (
+        <button type="button" className="nav-private" title="Private listening is on — nothing is recorded"
+          aria-label="Private listening is on, turn it off" onClick={() => incognito.set(false)}>
+          <Icon name="eyeOff" size={16} />
+        </button>
+      )}
       {me ? (
         <a className="nav-account" href={`/u/${me.username}`} aria-label={`Your profile, ${me.name}`}
           onMouseEnter={() => warm(`/u/${me.username}`)} onFocus={() => warm(`/u/${me.username}`)}

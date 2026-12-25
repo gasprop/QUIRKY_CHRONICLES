@@ -11,6 +11,25 @@ async function load(d, id, meId) {
   const mine = !!meId && String(doc.ownerId) === String(meId);
   if (doc.visibility === 'private' && !mine) return null;
   const owner = await d.collection('users').findOne({ _id: doc.ownerId }, { projection: { passHash: 0, code: 0, favourites: 0, history: 0 } });
+  // Only the owner learns who saved a copy — it is their playlist's story, not public data.
+  let copiedBy = [];
+  if (mine && owner) {
+    const copies = await d.collection('playlists')
+      .find({ originBy: owner.username }).sort({ updatedAt: -1 }).limit(50).toArray();
+    const copyIds = [...new Set(copies.map((c) => String(c.ownerId)))]
+      .filter((id) => /^[0-9a-fA-F]{24}$/.test(id)).map((id) => new ObjectId(id));
+    if (copyIds.length) {
+      const copiers = await d.collection('users').find({ _id: { $in: copyIds } }).toArray();
+      const byId = new Map(copiers.map((u) => [String(u._id), publicUser(u)]));
+      const seen = new Set();
+      for (const c of copies) {
+        const who = byId.get(String(c.ownerId));
+        if (!who || seen.has(who.username)) continue;
+        seen.add(who.username);
+        copiedBy.push(who);
+      }
+    }
+  }
   return {
     doc,
     view: {
@@ -27,6 +46,7 @@ async function load(d, id, meId) {
     },
     owner: owner ? publicUser(owner) : null,
     mine,
+    copiedBy,
   };
 }
 
@@ -40,7 +60,10 @@ export default handler(async (req, res) => {
     const found = await load(d, url.searchParams.get('id'), me?._id);
     if (!found) return send(res, 404, { error: 'That playlist isn’t public (or doesn’t exist)' });
     if (!req.headers.cookie) cacheable(res, 20);
-    return send(res, 200, { playlist: found.view, owner: found.owner, mine: found.mine });
+    return send(res, 200, {
+      playlist: found.view, owner: found.owner, mine: found.mine,
+      ...(found.mine ? { copiedBy: found.copiedBy } : {}),
+    });
   }
 
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
