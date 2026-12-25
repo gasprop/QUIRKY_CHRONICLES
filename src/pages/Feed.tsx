@@ -1,18 +1,37 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { requireAccount, useMe } from '../lib/account';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
 import { inApp } from '../lib/router';
+import { toast } from '../lib/ui';
 import type { Song } from '../lib/types';
 import { OfficialBadge } from './Users';
 
 interface FeedPerson { username: string; name: string; isOfficial: boolean; avatar: number }
+interface SuggestedUser extends FeedPerson { followers?: number; playlists?: number }
+interface FeedPlaylist {
+  id: string; name: string; cover: string | null; songs: number; likes: number; views: number;
+  owner: FeedPerson | null; updatedAt: string | null;
+}
 interface FeedData {
   following: FeedPerson[];
-  playlists: { id: string; name: string; cover: string | null; songs: number; likes: number; views: number; owner: FeedPerson | null }[];
+  playlists: FeedPlaylist[];
   listens: { slug: string; seconds: number; ts: string | null; by: FeedPerson | null }[];
+}
+type FeedTab = 'playlists' | 'listens' | 'following';
+
+/** "just now", "5m ago", "3h ago", "2d ago"… from an ISO timestamp. */
+function timeAgo(iso: string | null): string {
+  if (!iso) return '';
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 604800) return `${Math.floor(s / 86400)}d ago`;
+  if (s < 2592000) return `${Math.floor(s / 604800)}w ago`;
+  return `${Math.floor(s / 2592000)}mo ago`;
 }
 
 export function FeedPage({ songs, navigate, onPlay }: {
@@ -21,20 +40,26 @@ export function FeedPage({ songs, navigate, onPlay }: {
   const me = useMe();
   const [data, setData] = useState<FeedData | null>(null);
   const [denied, setDenied] = useState(false);
+  const [tab, setTab] = useState<FeedTab>('playlists');
 
+  const loadFeed = useCallback(async () => {
+    try {
+      const res = await fetch('/api/feed', { credentials: 'same-origin' });
+      if (res.status === 401) { setDenied(true); return; }
+      const r = (await res.json().catch(() => ({}))) as FeedData;
+      if (r && Array.isArray(r.playlists) && Array.isArray(r.listens) && Array.isArray(r.following)) setData(r);
+    } catch { /* keep whatever is on screen */ }
+  }, []);
+
+  useEffect(() => { if (me) void loadFeed(); }, [me, loadFeed]);
+
+  const songOf = useCallback((slug: string) => songs.find((s) => s.slug === slug), [songs]);
+
+  // land on Listening when there are no playlists to show but listening exists
   useEffect(() => {
-    if (!me) return;
-    let alive = true;
-    fetch('/api/feed', { credentials: 'same-origin' })
-      .then(async (res) => {
-        if (res.status === 401) { if (alive) setDenied(true); return null; }
-        const r = (await res.json().catch(() => ({}))) as FeedData;
-        if (alive && r && Array.isArray(r.playlists)) setData(r);
-        return r;
-      })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [me]);
+    if (!data) return;
+    if (tab === 'playlists' && !data.playlists.length && data.listens.some((l) => songOf(l.slug))) setTab('listens');
+  }, [data, tab, songOf]);
 
   if (!me || denied) {
     return (
@@ -56,26 +81,63 @@ export function FeedPage({ songs, navigate, onPlay }: {
     );
   }
 
-  const songOf = (slug: string) => songs.find((s) => s.slug === slug);
+  const listens = data.listens.filter((l) => songOf(l.slug));
+  const quiet = !data.playlists.length && !listens.length;
+  const exclude = new Set([...data.following.map((u) => u.username), me.username]);
+  const pill = (value: FeedTab, label: string) => (
+    <button type="button" className={`btn ${tab === value ? 'on' : ''}`} aria-pressed={tab === value}
+      onClick={() => setTab(value)}>{label}</button>
+  );
+
+  const followingList = (
+    <ul className="user-list">
+      {data.following.map((u) => (
+        <li key={u.username}>
+          <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
+            <Avatar user={u} size={44} />
+            <span className="who">
+              <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
+              <small>@{u.username}</small>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+
+  const suggested = <Suggested navigate={navigate} exclude={exclude} onFollowed={() => void loadFeed()} />;
 
   return (
     <main className="page">
-      <div className="page-head"><h1>Feed</h1><small>{data.following.length} following</small></div>
+      <div className="page-head"><h1>Feed</h1></div>
 
       {!data.following.length ? (
         <>
-          <p className="muted">You’re not following anyone yet.</p>
-          <button type="button" className="btn on" onClick={() => navigate('/users')}>Find people</button>
+          <p className="muted">Follow people to fill your feed with their playlists and listening.</p>
+          {suggested}
+        </>
+      ) : quiet ? (
+        <>
+          <p className="muted">Quiet so far — nothing new from people you follow yet.</p>
+          {suggested}
+          <h2>Following</h2>
+          {followingList}
         </>
       ) : (
         <>
-          {!!data.playlists.length && (
-            <section>
-              <h2>From people you follow</h2>
+          <div className="row wrap pills" role="tablist" aria-label="Feed">
+            {pill('playlists', 'Playlists')}
+            {pill('listens', 'Listening')}
+            {pill('following', 'Following')}
+          </div>
+
+          {tab === 'playlists' && (
+            !data.playlists.length ? <p className="muted">No public playlists from people you follow yet.</p> : (
               <ul className="songs">
                 {data.playlists.map((p) => {
                   const path = `/p/${p.id}`;
                   const art = poolArtOf(p.cover);
+                  const ago = timeAgo(p.updatedAt);
                   return (
                     <li key={p.id}>
                       <a className="song" href={path} onClick={(e) => inApp(e, () => navigate(path))}>
@@ -84,62 +146,118 @@ export function FeedPage({ songs, navigate, onPlay }: {
                             : <span className="cover playlist-cover empty-cover"><Icon name="playlist" size={40} /></span>}
                         </span>
                         <strong>{p.name}</strong>
+                        {p.owner && (
+                          <span className="feed-owner">
+                            <Avatar user={p.owner} size={18} />
+                            <span className="feed-owner-name">@{p.owner.username}</span>
+                            {p.owner.isOfficial && <OfficialBadge />}
+                          </span>
+                        )}
                         <span className="muted small">
-                          {p.owner ? `@${p.owner.username} · ` : ''}{p.songs} songs{p.likes ? ` · ${p.likes} likes` : ''}{p.views ? ` · ${p.views} views` : ''}
+                          {p.songs} songs{p.likes ? ` · ${p.likes} likes` : ''}{ago ? ` · ${ago}` : ''}
                         </span>
                       </a>
                     </li>
                   );
                 })}
               </ul>
-            </section>
+            )
           )}
 
-          {!!data.listens.filter((l) => songOf(l.slug)).length && (
-            <section>
-              <h2>Recently listened</h2>
+          {tab === 'listens' && (
+            !listens.length ? <p className="muted">Nothing listened to yet.</p> : (
               <ul className="rows">
-                {data.listens.filter((l) => songOf(l.slug)).map((l, i) => {
+                {listens.map((l, i) => {
                   const song = songOf(l.slug)!;
+                  const ago = timeAgo(l.ts);
                   return (
                     <li key={`${l.slug}-${i}`}>
                       <button type="button" className="track" onClick={() => onPlay(song.slug, songs.map((s) => s.slug))}>
                         <Cover slug={song.slug} index={songs.indexOf(song)} />
                         <span className="who">
                           <strong>{song.title}</strong>
-                          <small>{song.artist}{l.by ? ` · listened by @${l.by.username}` : ''}</small>
+                          <small>{song.artist}</small>
+                          {(l.by || ago) && (
+                            <small className="feed-byline">
+                              {l.by && <><Avatar user={l.by} size={18} />@{l.by.username}</>}
+                              {ago ? `${l.by ? ' · ' : ''}${ago}` : ''}
+                            </small>
+                          )}
                         </span>
                       </button>
-                      {l.by && <Avatar user={l.by} size={26} />}
                     </li>
                   );
                 })}
               </ul>
-            </section>
+            )
           )}
 
-          {!data.playlists.length && !data.listens.length && (
-            <p className="muted">Quiet so far — playlists and listens from people you follow will gather here.</p>
-          )}
-
-          <section>
-            <h2>Following</h2>
-            <ul className="user-list">
-              {data.following.map((u) => (
-                <li key={u.username}>
-                  <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
-                    <Avatar user={u} size={44} />
-                    <span className="who">
-                      <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
-                      <small>@{u.username}</small>
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {tab === 'following' && followingList}
         </>
       )}
     </main>
+  );
+}
+
+/** People worth following — the official account first (the server pins it), then the rest. */
+function Suggested({ navigate, exclude, onFollowed }: {
+  navigate: (path: string) => void;
+  exclude: Set<string>;
+  onFollowed: () => void;
+}) {
+  const [users, setUsers] = useState<SuggestedUser[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/users', { credentials: 'same-origin' })
+      .then((r) => r.json().catch(() => ({})))
+      .then((r) => { if (alive && Array.isArray(r.users)) setUsers(r.users); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const follow = async (u: SuggestedUser) => {
+    if (busy) return;
+    setBusy(u.username);
+    try {
+      const res = await fetch('/api/user', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'follow', username: u.username }),
+      });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(r.error || 'Couldn’t follow');
+      toast(`Following @${u.username}`);
+      onFollowed();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const shown = (users ?? []).filter((u) => !exclude.has(u.username)).slice(0, 6);
+  if (users === null) return null;
+  if (!shown.length) return null;
+
+  return (
+    <section>
+      <h2>Suggested</h2>
+      <ul className="user-list">
+        {shown.map((u) => (
+          <li key={u.username} className="user-row static suggest-row">
+            <a href={`/u/${u.username}`} className="who-link" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
+              <Avatar user={u} size={44} />
+              <span className="who">
+                <strong>{u.name} {u.isOfficial && <OfficialBadge />}</strong>
+                <small>@{u.username} · {u.followers ?? 0} followers</small>
+              </span>
+            </a>
+            <button type="button" className="btn on" disabled={busy === u.username}
+              onClick={() => void follow(u)}>{busy === u.username ? '…' : 'Follow'}</button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

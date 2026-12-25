@@ -780,3 +780,10 @@ p.who { padding: 0 4px; }
   .nav-account { padding: 3px; min-width: 40px; min-height: 40px; justify-content: center; }
   .nav-account-label { display: none; }
 }
+
+/* feed: playlist owner lines, listen bylines, suggested people */
+.feed-owner { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: .78rem; font-weight: 600; }
+.feed-owner-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed-byline { display: inline-flex; align-items: center; gap: 5px; }
+.user-row.suggest-row { margin-bottom: 0; }
+.who-link { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
