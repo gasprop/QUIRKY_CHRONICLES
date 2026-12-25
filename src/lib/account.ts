@@ -18,6 +18,19 @@ function setMe(next: Me | null) { me = next; subs.forEach((f) => f()); }
 export const useMe = () => useSyncExternalStore(sub, () => me);
 export const signedIn = () => me;
 
+/** False until the startup session check has answered, so pages do not guess "guest". */
+let sessionReady = false;
+const readySubs = new Set<() => void>();
+export const useSessionReady = () => useSyncExternalStore(
+  (fn) => { readySubs.add(fn); return () => { readySubs.delete(fn); }; },
+  () => sessionReady,
+);
+function setSessionReady() {
+  if (sessionReady) return;
+  sessionReady = true;
+  readySubs.forEach((f) => f());
+}
+
 /** Shown once after a first sign-in that finds this device already holding playlists: move them? */
 let moveOfferValue = false;
 const moveSubs = new Set<() => void>();
@@ -204,11 +217,12 @@ export function bootAccount() {
   subscribeFavourites(schedulePush);
   void api<{ user: Me | null }>('/api/auth')
     .then(async (r) => {
-      if (!r.user) return;
+      if (!r.user) { setSessionReady(); return; }
       setMe(r.user);
+      setSessionReady();
       await syncFromServer();
     })
-    .catch(() => { /* local-only mode stays exactly as before */ });
+    .catch(() => { setSessionReady(); /* local-only mode stays exactly as before */ });
 }
 
 bootAccount();

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
 import { Icon } from '../components/Icon';
-import { requireAccount, useMe } from '../lib/account';
+import { requireAccount, signedIn, useMe, useSessionReady } from '../lib/account';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
 import { inApp } from '../lib/router';
 import { toast } from '../lib/ui';
@@ -48,8 +48,9 @@ export function FeedPage({ songs, navigate, onPlay }: {
   songs: Song[]; navigate: (path: string) => void; onPlay: (slug: string, context: string[]) => void;
 }) {
   const me = useMe();
+  const ready = useSessionReady();
+  const [wantFollowing, setWantFollowing] = useState(false);
   const [feeds, setFeeds] = useState<Record<FeedScope, FeedData | null>>({ foryou: null, following: null });
-  const [denied, setDenied] = useState(false);
   const [failed, setFailed] = useState<Record<FeedScope, boolean>>({ foryou: false, following: false });
   const [scope, setScope] = useState<FeedScope>('foryou');
   const [tab, setTab] = useState<FeedTab>('playlists');
@@ -57,7 +58,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
   const loadFeed = useCallback(async (s: FeedScope) => {
     try {
       const res = await fetch(s === 'foryou' ? '/api/feed?scope=foryou' : '/api/feed', { credentials: 'same-origin' });
-      if (res.status === 401) { setDenied(true); return; }
+      if (res.status === 401) { setScope('foryou'); requireAccount(); return; }
       if (!res.ok) throw new Error('bad feed');
       const r = (await res.json().catch(() => ({}))) as FeedData;
       if (!r || !Array.isArray(r.playlists) || !Array.isArray(r.listens) || !Array.isArray(r.following)) throw new Error('bad feed');
@@ -69,7 +70,12 @@ export function FeedPage({ songs, navigate, onPlay }: {
     }
   }, []);
 
-  useEffect(() => { if (me) void loadFeed('foryou'); }, [me, loadFeed]);
+  // For you is public, so it loads for guests too — once the session check has answered
+  useEffect(() => { if (ready) void loadFeed('foryou'); }, [ready, me?.username, loadFeed]);
+  // a guest who tapped Following gets taken there as soon as they sign in
+  useEffect(() => {
+    if (me && wantFollowing) { setScope('following'); setWantFollowing(false); }
+  }, [me, wantFollowing]);
   useEffect(() => {
     if (me && scope === 'following' && !feeds.following) void loadFeed('following');
   }, [me, scope, feeds.following, loadFeed]);
@@ -85,15 +91,6 @@ export function FeedPage({ songs, navigate, onPlay }: {
     if (activeTab === 'playlists' && !data.playlists.length && data.listens.some((l) => songOf(l.slug))) setTab('listens');
   }, [data, activeTab, songOf]);
 
-  if (!me || denied) {
-    return (
-      <main className="page notice">
-        <h2>Your feed</h2>
-        <p className="muted">Playlists and listening from people you follow — and from everyone else.</p>
-        <button type="button" className="btn on" onClick={() => requireAccount()}>Sign in</button>
-      </main>
-    );
-  }
   if (!data && failed[scope]) {
     return (
       <main className="page">
@@ -125,10 +122,13 @@ export function FeedPage({ songs, navigate, onPlay }: {
   const topSongs = (data.songs ?? []).filter((s) => songOf(s.slug));
   const quiet = !data.playlists.length && !listens.length && !topSongs.length;
   const followingPeople = feeds.following?.following ?? feeds.foryou?.following ?? [];
-  const exclude = new Set([...followingPeople.map((u) => u.username), me.username]);
+  const exclude = new Set([...followingPeople.map((u) => u.username), ...(me ? [me.username] : [])]);
   const scopePill = (value: FeedScope, label: string) => (
     <button type="button" className={`btn ${scope === value ? 'on' : ''}`} aria-pressed={scope === value}
-      onClick={() => setScope(value)}>{label}</button>
+      onClick={() => {
+        if (value === 'following' && !me) { setWantFollowing(true); requireAccount(); return; }
+        setScope(value);
+      }}>{label}</button>
   );
   const pill = (value: FeedTab, label: string) => (
     <button type="button" className={`btn ${activeTab === value ? 'on' : ''}`} aria-pressed={activeTab === value}
@@ -309,6 +309,7 @@ function Suggested({ navigate, exclude, onFollowed }: {
   }, []);
 
   const follow = async (u: SuggestedUser) => {
+    if (!signedIn()) { requireAccount(); return; }
     if (busy) return;
     setBusy(u.username);
     try {

@@ -5,23 +5,28 @@ import { db, send, handler, currentUser, publicUser, ObjectId, listenWindowHours
 export default handler(async (req, res) => {
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
   const me = await currentUser(req);
-  if (!me) return send(res, 401, { error: 'Sign in first' });
-  const d = await db();
   const scope = new URL(req.url || '/', 'http://localhost').searchParams.get('scope');
+  // For you is public, so visitors can browse it; Following needs an account.
+  if (scope !== 'foryou' && !me) {
+    return send(res, 401, { error: 'Sign in to see the people you follow' });
+  }
+  const forYou = scope === 'foryou';
+  const d = await db();
 
-  const followed = await d.collection('follows').find({ follower: me._id }).toArray();
+  const followed = me ? await d.collection('follows').find({ follower: me._id }).toArray() : [];
   const ids = followed.map((f) => f.followee);
   const following = ids.length
     ? await d.collection('users').find({ _id: { $in: ids } }).toArray()
     : [];
 
-  const forYou = scope === 'foryou';
   if (!forYou && !ids.length) {
     return send(res, 200, { following: [], playlists: [], listens: [], songs: [] });
   }
   // the people the feed is about: everyone but you (For you), or only people you follow.
   // $type guard: guest listens are stored with userId null, and $nin would match those too
-  const peopleFilter = forYou ? { $nin: [me._id], $type: 'objectId' } : { $in: ids };
+  const peopleFilter = forYou
+    ? { ...(me ? { $nin: [me._id] } : {}), $type: 'objectId' }
+    : { $in: ids };
 
   const listenCutoff = new Date(Date.now() - listenWindowHours() * 3600e3);
   const [playlists, listens, songRows] = await Promise.all([
