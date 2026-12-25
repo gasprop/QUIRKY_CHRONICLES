@@ -6,6 +6,7 @@ import { positionAt, stemGain } from '../src/audio/math';
 import { downloadUrl, mediaUrl, parseCatalog } from '../src/lib/catalog';
 import { activeCue, groupLines } from '../src/lib/lyrics';
 import { createPlaylist, duplicatePlaylist, history, noteHeard, playlists, removePlaylist, restorePlaylist, setPlaylistSlugs } from '../src/lib/prefs';
+import { compact } from '../src/lib/format';
 
 describe('transport position', () => {
   it('advances by rate and clamps at the end', () => {
@@ -121,5 +122,19 @@ describe('playlists', () => {
 describe('pitch lock', () => {
   it('shifts back exactly what the speed shifts', () => {
     for (const rate of [0.5, 0.75, 1, 1.25, 1.5]) expect(rate * 2 ** (correction(rate) / 12)).toBeCloseTo(1, 10);
+  });
+});
+
+describe('compact counters', () => {
+  it('keeps counts to one short token', () => {
+    expect(compact(0)).toBe('0');
+    expect(compact(999)).toBe('999');
+    expect(compact(1000)).toBe('1k');
+    expect(compact(1200)).toBe('1.2k');
+    expect(compact(12400)).toBe('12k');
+    expect(compact(999999)).toBe('1000k');
+    expect(compact(1e6)).toBe('1m');
+    expect(compact(3400000)).toBe('3.4m');
+    expect(compact(-5)).toBe('0');
   });
 });

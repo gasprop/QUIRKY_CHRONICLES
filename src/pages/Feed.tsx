@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
 import { Icon } from '../components/Icon';
-import { requireAccount, signedIn, useMe, useSessionReady } from '../lib/account';
+import { SongStatBar } from '../components/SongStat';
+import { compact } from '../lib/format';
+import { loadSongStats, requireAccount, signedIn, useMe, useSessionReady } from '../lib/account';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
+import { history } from '../lib/prefs';
 import { inApp } from '../lib/router';
 import { toast } from '../lib/ui';
 import type { Song } from '../lib/types';
@@ -23,7 +26,7 @@ interface FeedData {
   songs?: { slug: string; plays: number; ts: string | null; by: FeedPerson | null }[];
 }
 type FeedTab = 'playlists' | 'songs' | 'listens' | 'following';
-type FeedScope = 'foryou' | 'following';
+type FeedScope = 'foryou' | 'following' | 'history';
 
 /** "just now", "5m ago", "3h ago", "2d ago"… from an ISO timestamp. */
 function timeAgo(iso: string | null): string {
@@ -50,8 +53,8 @@ export function FeedPage({ songs, navigate, onPlay }: {
   const me = useMe();
   const ready = useSessionReady();
   const [wantFollowing, setWantFollowing] = useState(false);
-  const [feeds, setFeeds] = useState<Record<FeedScope, FeedData | null>>({ foryou: null, following: null });
-  const [failed, setFailed] = useState<Record<FeedScope, boolean>>({ foryou: false, following: false });
+  const [feeds, setFeeds] = useState<Record<FeedScope, FeedData | null>>({ foryou: null, following: null, history: null });
+  const [failed, setFailed] = useState<Record<FeedScope, boolean>>({ foryou: false, following: false, history: false });
   const [scope, setScope] = useState<FeedScope>('foryou');
   const [tab, setTab] = useState<FeedTab>('playlists');
 
@@ -81,9 +84,38 @@ export function FeedPage({ songs, navigate, onPlay }: {
   }, [me, scope, feeds.following, loadFeed]);
 
   const songOf = useCallback((slug: string) => songs.find((s) => s.slug === slug), [songs]);
-  const data = feeds[scope];
+  // History is this device's own listening, so it works signed out too
+  const heard = history.use();
+  const heardSongs = useMemo(
+    () => heard.map((slug) => songOf(slug)).filter((s): s is Song => !!s).slice(0, 30),
+    [heard, songOf],
+  );
+  const data = scope === 'history' ? null : feeds[scope];
   // the Following content pill only exists in the Following scope
   const activeTab: FeedTab = scope === 'foryou' && tab === 'following' ? 'playlists' : tab;
+
+  const scopePill = (value: FeedScope, label: string) => (
+    <button type="button" className={`btn ${scope === value ? 'on' : ''}`} aria-pressed={scope === value}
+      onClick={() => {
+        if (value === 'following' && !me) { setWantFollowing(true); requireAccount(); return; }
+        setScope(value);
+      }}>{label}</button>
+  );
+  const scopeRow = (
+    <div className="row wrap pills" role="tablist" aria-label="Feed scope">
+      {scopePill('foryou', 'For you')}
+      {scopePill('following', 'Following')}
+      {scopePill('history', 'History')}
+    </div>
+  );
+
+  // counts for the rows on screen: one request, cached across pages
+  const statSlugs = useMemo(() => {
+    if (scope === 'history') return heardSongs.map((s) => s.slug);
+    if (!data) return [];
+    return [...(data.songs ?? []).map((s) => s.slug), ...data.listens.map((l) => l.slug)];
+  }, [scope, heardSongs, data]);
+  useEffect(() => { if (statSlugs.length) void loadSongStats(statSlugs); }, [statSlugs]);
 
   // land on Listening when there are no playlists to show but listening exists
   useEffect(() => {
@@ -91,16 +123,34 @@ export function FeedPage({ songs, navigate, onPlay }: {
     if (activeTab === 'playlists' && !data.playlists.length && data.listens.some((l) => songOf(l.slug))) setTab('listens');
   }, [data, activeTab, songOf]);
 
+  if (scope === 'history') {
+    return (
+      <main className="page">
+        <div className="page-head"><h1>Feed</h1></div>
+        {scopeRow}
+        {!heardSongs.length ? (
+          <p className="muted">Nothing played on this device yet.</p>
+        ) : (
+          <ul className="rows">
+            {heardSongs.map((song) => (
+              <li key={song.slug}>
+                <button type="button" className="track" onClick={() => onPlay(song.slug, heardSongs.map((s) => s.slug))}>
+                  <Cover slug={song.slug} index={songs.indexOf(song)} />
+                  <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
+                </button>
+                <SongStatBar slug={song.slug} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+    );
+  }
   if (!data && failed[scope]) {
     return (
       <main className="page">
         <div className="page-head"><h1>Feed</h1></div>
-        <div className="row wrap pills" role="tablist" aria-label="Feed scope">
-          <button type="button" className={`btn ${scope === 'foryou' ? 'on' : ''}`} aria-pressed={scope === 'foryou'}
-            onClick={() => setScope('foryou')}>For you</button>
-          <button type="button" className={`btn ${scope === 'following' ? 'on' : ''}`} aria-pressed={scope === 'following'}
-            onClick={() => setScope('following')}>Following</button>
-        </div>
+        {scopeRow}
         <p className="muted">Couldn't be loaded.</p>
         <button type="button" className="btn on"
           onClick={() => { setFailed((prev) => ({ ...prev, [scope]: false })); void loadFeed(scope); }}>Retry</button>
@@ -123,13 +173,6 @@ export function FeedPage({ songs, navigate, onPlay }: {
   const quiet = !data.playlists.length && !listens.length && !topSongs.length;
   const followingPeople = feeds.following?.following ?? feeds.foryou?.following ?? [];
   const exclude = new Set([...followingPeople.map((u) => u.username), ...(me ? [me.username] : [])]);
-  const scopePill = (value: FeedScope, label: string) => (
-    <button type="button" className={`btn ${scope === value ? 'on' : ''}`} aria-pressed={scope === value}
-      onClick={() => {
-        if (value === 'following' && !me) { setWantFollowing(true); requireAccount(); return; }
-        setScope(value);
-      }}>{label}</button>
-  );
   const pill = (value: FeedTab, label: string) => (
     <button type="button" className={`btn ${activeTab === value ? 'on' : ''}`} aria-pressed={activeTab === value}
       onClick={() => setTab(value)}>{label}</button>
@@ -158,10 +201,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
   return (
     <main className="page">
       <div className="page-head"><h1>Feed</h1></div>
-      <div className="row wrap pills" role="tablist" aria-label="Feed scope">
-        {scopePill('foryou', 'For you')}
-        {scopePill('following', 'Following')}
-      </div>
+      {scopeRow}
 
       {scope === 'following' && !data.following.length ? (
         <>
@@ -212,7 +252,9 @@ export function FeedPage({ songs, navigate, onPlay }: {
                           </span>
                         )}
                         <span className="muted small">
-                          {p.songs} songs{p.likes ? ` · ${p.likes} likes` : ''}{ago ? ` · ${ago}` : ''}
+                          {p.songs} songs{p.likes ? ` · ${p.likes} likes` : ''}
+                          {p.views ? <> · <span className="eye-inline"><Icon name="eye" size={12} /></span>{compact(p.views)}</> : ''}
+                          {ago ? ` · ${ago}` : ''}
                         </span>
                       </a>
                     </li>
@@ -224,7 +266,6 @@ export function FeedPage({ songs, navigate, onPlay }: {
 
           {activeTab === 'songs' && (
             <>
-              <p className="muted small feed-window">{windowLabel(data.windowHours ?? 168)}</p>
               {!topSongs.length ? <p className="muted">No songs played yet.</p> : (
                 <ul className="rows">
                 {topSongs.map((s) => {
@@ -237,13 +278,14 @@ export function FeedPage({ songs, navigate, onPlay }: {
                         <span className="who">
                           <strong>{song.title}</strong>
                           <small>{song.artist}</small>
-                          <small className="feed-byline">
-                            {s.plays} play{s.plays === 1 ? '' : 's'}
-                            {s.by && <>{' · '}<Avatar user={s.by} size={18} />@{s.by.username}</>}
-                            {ago ? ` · ${ago}` : ''}
-                          </small>
+                          {s.by && (
+                            <small className="feed-byline">
+                              <Avatar user={s.by} size={18} />@{s.by.username}{ago ? ` · ${ago}` : ''}
+                            </small>
+                          )}
                         </span>
                       </button>
+                      <SongStatBar slug={s.slug} />
                     </li>
                   );
                 })}
@@ -275,6 +317,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
                           )}
                         </span>
                       </button>
+                      <SongStatBar slug={l.slug} />
                     </li>
                   );
                 })}

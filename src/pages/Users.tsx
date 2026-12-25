@@ -3,7 +3,8 @@ import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
-import { refreshMe, regenerateCode, requireAccount } from '../lib/account';
+import { SongStatBar } from '../components/SongStat';
+import { loadSongStats, refreshMe, regenerateCode, requireAccount } from '../lib/account';
 import { playlistArtUrl, poolArtOf } from '../lib/playlistArt';
 import { inApp } from '../lib/router';
 import { toast } from '../lib/ui';
@@ -337,6 +338,11 @@ export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
     return () => { alive = false; };
   }, [tab]);
 
+  // counts for the leaderboard rows, one request
+  useEffect(() => {
+    if (data && tab === 'songs') void loadSongStats(data.topSongs.map((t) => t.slug));
+  }, [data, tab]);
+
   const songOf = (slug: string) => songs.find((s) => s.slug === slug);
   const pill = (value: DiscoverTab, label: string) => (
     <button type="button" className={`btn ${tab === value ? 'on' : ''}`} aria-pressed={tab === value}
@@ -365,7 +371,7 @@ export function DiscoverPage({ songs, navigate, onPlay, tab: initialTab }: {
                     <Cover slug={song.slug} index={songs.indexOf(song)} />
                     <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
                   </button>
-                  <span className="muted small">{t.plays} plays{t.likes ? ` · ${t.likes} likes` : ''}</span>
+                  <SongStatBar slug={t.slug} />
                 </li>
               );
             })}

@@ -240,17 +240,40 @@ export function recordPlay(slug: string, seconds: number) {
   } catch { /* listening never depends on the server */ }
 }
 
-const likeCache = new Map<string, number>();
-export async function songLikeCount(slug: string): Promise<number> {
-  if (likeCache.has(slug)) return likeCache.get(slug)!;
+/** Likes and views for a song, shared by every row that shows them. */
+export interface SongStats { likes: number; views: number }
+
+const statsCache = new Map<string, SongStats>();
+let statsTick = 0;
+const statsSubs = new Set<() => void>();
+const subStats = (fn: () => void) => { statsSubs.add(fn); return () => { statsSubs.delete(fn); }; };
+/** Ticks whenever a count changes, so rows re-render without refetching. */
+export const useStatsVersion = () => useSyncExternalStore(subStats, () => statsTick);
+export const songStatsOf = (slug: string): SongStats | undefined => statsCache.get(slug);
+function noteStats() { statsTick += 1; statsSubs.forEach((f) => f()); }
+
+/** Fetch counts for songs not seen yet — one request for a whole row list. */
+export async function loadSongStats(slugs: readonly string[]): Promise<void> {
+  const missing = [...new Set(slugs)].filter((s) => s && !statsCache.has(s)).slice(0, 50);
+  if (!missing.length) return;
   try {
-    const r = await api<{ counts: Record<string, number> }>(`/api/play?slugs=${encodeURIComponent(slug)}`);
-    const n = r.counts?.[slug] ?? 0;
-    likeCache.set(slug, n);
-    return n;
-  } catch { return 0; }
+    const r = await api<{ counts?: Record<string, number>; views?: Record<string, number> }>(
+      `/api/play?slugs=${encodeURIComponent(missing.join(','))}`,
+    );
+    for (const s of missing) statsCache.set(s, { likes: r.counts?.[s] ?? 0, views: r.views?.[s] ?? 0 });
+    noteStats();
+  } catch { /* counts are a courtesy, never a blocker */ }
 }
+
+export async function songLikeCount(slug: string): Promise<number> {
+  if (!statsCache.has(slug)) await loadSongStats([slug]);
+  return statsCache.get(slug)?.likes ?? 0;
+}
+/** Keep the shared counts honest after liking or unliking. */
 export function bumpLikeCache(slug: string, delta: number) {
-  if (likeCache.has(slug)) likeCache.set(slug, Math.max(0, likeCache.get(slug)! + delta));
+  const s = statsCache.get(slug);
+  if (!s) return;
+  s.likes = Math.max(0, s.likes + delta);
+  noteStats();
 }
-export function clearLikeCache() { likeCache.clear(); }
+export function clearLikeCache() { statsCache.clear(); noteStats(); }

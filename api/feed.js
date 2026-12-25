@@ -36,19 +36,24 @@ export default handler(async (req, res) => {
     d.collection('plays')
       .find({ userId: peopleFilter, seconds: { $gte: 10 }, ts: { $gte: listenCutoff } })
       .sort({ ts: -1 }).limit(24).toArray(),
-    // most-played songs in the window, most plays first
+    // Song leaderboard: all-time plays, so a visitor's plays count too. "For you" is
+    // everyone, guests included; Following counts only the people you follow.
     d.collection('plays').aggregate([
-      { $match: { userId: peopleFilter, seconds: { $gte: 10 }, ts: { $gte: listenCutoff } } },
+      { $match: forYou ? { seconds: { $gte: 10 } } : { userId: { $in: ids }, seconds: { $gte: 10 } } },
       { $group: { _id: '$slug', plays: { $sum: 1 }, lastTs: { $max: '$ts' } } },
       { $sort: { plays: -1, lastTs: -1 } },
       { $limit: 24 },
     ]).toArray(),
   ]);
-  // latest listener per top song, for the byline
+  // latest listener per top song, for the byline — only accounts have a name to show
   const latestBy = new Map();
   if (songRows.length) {
     const recent = await d.collection('plays')
-      .find({ slug: { $in: songRows.map((r) => r._id) }, userId: peopleFilter, seconds: { $gte: 10 }, ts: { $gte: listenCutoff } })
+      .find({
+        slug: { $in: songRows.map((r) => r._id) },
+        ...(forYou ? { userId: { $type: 'objectId' } } : { userId: { $in: ids } }),
+        seconds: { $gte: 10 },
+      })
       .sort({ ts: -1 }).limit(100).toArray();
     for (const p of recent) {
       if (!latestBy.has(p.slug)) latestBy.set(p.slug, String(p.userId));

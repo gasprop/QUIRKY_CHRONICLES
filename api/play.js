@@ -1,6 +1,6 @@
 // Listening records and song like counts.
 // POST /api/play { slug, seconds } — record seconds listened (sign-in optional)
-// GET  /api/play?slugs=a,b,c     — favourite counts per song ({ slug: count })
+// GET  /api/play?slugs=a,b,c     — likes ({ counts }) and all-time views ({ views }) per song
 import { db, send, body, handler, currentUser } from './_db.js';
 
 export default handler(async (req, res) => {
@@ -9,15 +9,24 @@ export default handler(async (req, res) => {
   if (req.method === 'GET') {
     const url = new URL(req.url, 'http://x');
     const slugs = String(url.searchParams.get('slugs') || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 50);
-    if (!slugs.length) return send(res, 200, { counts: {} });
-    const rows = await d.collection('users').aggregate([
-      { $unwind: { path: '$favourites', preserveNullAndEmptyArrays: false } },
-      { $match: { favourites: { $in: slugs } } },
-      { $group: { _id: '$favourites', n: { $sum: 1 } } },
-    ]).toArray();
+    if (!slugs.length) return send(res, 200, { counts: {}, views: {} });
+    const [favRows, viewRows] = await Promise.all([
+      d.collection('users').aggregate([
+        { $unwind: { path: '$favourites', preserveNullAndEmptyArrays: false } },
+        { $match: { favourites: { $in: slugs } } },
+        { $group: { _id: '$favourites', n: { $sum: 1 } } },
+      ]).toArray(),
+      // views = plays, guests included; same 10-second floor the leaderboards use
+      d.collection('plays').aggregate([
+        { $match: { slug: { $in: slugs }, seconds: { $gte: 10 } } },
+        { $group: { _id: '$slug', n: { $sum: 1 } } },
+      ]).toArray(),
+    ]);
     const counts = {};
-    for (const r of rows) counts[r._id] = r.n;
-    return send(res, 200, { counts });
+    for (const r of favRows) counts[r._id] = r.n;
+    const views = {};
+    for (const r of viewRows) views[r._id] = r.n;
+    return send(res, 200, { counts, views });
   }
 
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
