@@ -71,7 +71,7 @@ export function Home({ songs, loaded, onOpen, onLoad, goLibrary }: { songs: Song
       </section>
       {top && (
         <>
-          <Tapes songs={latest} onOpen={onOpen} />
+          <Tapes songs={latest.slice(0, 24)} onOpen={onOpen} />
 
           <SpinStage key={top.s.slug} song={top.s} onLoad={onLoad} art={{ '--art': songArt(top.s.slug, top.i).image } as CSSProperties}
             eyebrow={<><span className="when-playing">Now spinning</span><span className="when-still">{spun ? 'Last played' : 'Just added'}</span></>}>

@@ -1,5 +1,5 @@
-import type { CSSProperties } from 'react';
-import { songArt } from '../lib/art';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { paletteFor, songArt } from '../lib/art';
 
 /** Title size in % of the cover width, so short names are big and long names still fit. */
 export function titleSize(title: string): number {
@@ -11,8 +11,26 @@ export function titleSize(title: string): number {
 }
 
 export function Cover({ slug, index, title }: { slug: string; index: number; title?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [warm, setWarm] = useState(false);
+  // the artwork is generated only when the tile scrolls near the screen: a library of thousands
+  // must not build (and rasterize) every cover up front. Until then the cover's own palette
+  // colour stands in, which costs nothing to draw.
+  useEffect(() => {
+    if (warm) return;
+    const el = ref.current;
+    if (!el) return;
+    const seen = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { setWarm(true); seen.disconnect(); }
+    }, { rootMargin: '600px' });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [warm]);
+  const style: CSSProperties = warm
+    ? ({ '--art': songArt(slug, index).image } as CSSProperties)
+    : ({ '--art': 'none', backgroundColor: paletteFor(index).deep } as CSSProperties);
   return (
-    <span className="cover" style={{ '--art': songArt(slug, index).image } as CSSProperties}>
+    <span ref={ref} className="cover" style={style}>
       {title && <span className="cover-title" style={{ fontSize: `${titleSize(title)}cqw` }}><span>{title}</span></span>}
     </span>
   );

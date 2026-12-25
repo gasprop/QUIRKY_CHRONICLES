@@ -27,7 +27,7 @@ next deploy (their pages work immediately).
 
 - **Phone:** now-playing screen with bottom tabs (Lyrics, Video, Mixer, Practice, Downloads); a mini player on the library page.
 - **900 px and up:** lyrics in the middle, video and mixer on the right, player bar with waveform at the bottom; from 1200 px a song list on the left.
-- Each song gets its own cover and colours, drawn in code: 112 designs (`src/lib/art.ts`, `src/lib/designs.ts`).
+- Each song gets its own cover and colours: 362 designs drawn in code (`src/lib/art.ts`, `src/lib/designs.ts`, `src/lib/designs-more/`), then the Ink Atlas set — 3,900 SVG files in `public/art/`, listed in `src/lib/inkManifest.ts` (regenerate with `node scripts/import-ink-atlas.mjs <unzipped-backup-dir>`). Artwork files are fetched only when their tile scrolls into view; library and gallery pages likewise render in batches as you scroll.
 
 ## Behaviour to know
 

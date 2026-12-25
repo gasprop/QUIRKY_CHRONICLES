@@ -16,6 +16,7 @@ import { cycleRepeat, getQueue, nextSlug, prevSlug, toggleShuffle, useQueue } fr
 import { songPath } from '../lib/router';
 import type { Song } from '../lib/types';
 import { openMenu } from '../lib/ui';
+import { Cover } from './Cover';
 import { Downloads } from './Downloads';
 import { EndCard } from './EndCard';
 import { Icon, type IconName } from './Icon';
@@ -400,7 +401,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
             {songs.map((s, i) => (
               <li key={s.slug} hidden={!!needle && !`${s.title} ${s.artist}`.toLowerCase().includes(needle)}>
                 <button className={s.slug === song.slug ? 'on' : ''} onClick={() => { if (s.slug !== song.slug) onSelect(s.slug, true); }}>
-                  <span className="cover" style={{ '--art': songArt(s.slug, i).image } as CSSProperties} />
+                  <Cover slug={s.slug} index={i} />
                   <span className="who"><strong>{s.title}</strong><small>{s.artist}</small></span>
                 </button>
               </li>

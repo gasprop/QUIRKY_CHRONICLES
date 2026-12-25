@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" width="720" height="720" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A vermilion mountain tram climbs a diagonal railway on a warm parchment ground">
+<defs><filter id="paper-grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .5 -.17"/></filter></defs>
+<rect width="720" height="720" fill="#F0E2C8"/>
+<g transform="translate(360 360) rotate(-20)">
+<!-- Broad embankment and the working railway form a deliberate rising diagonal. -->
+<path d="M-700 168H700V900H-700Z" fill="#253D3B"/>
+<path d="M-700 168H700V195H-700Z" fill="#D5A04F"/>
+<path d="M-700 132H700V143H-700Z" fill="#253D3B"/>
+<path d="M-700 156H700V167H-700Z" fill="#253D3B"/>
+<g fill="#253D3B">
+<rect x="-495" y="131" width="16" height="37"/><rect x="-426" y="131" width="16" height="37"/><rect x="-357" y="131" width="16" height="37"/><rect x="-288" y="131" width="16" height="37"/><rect x="-219" y="131" width="16" height="37"/><rect x="-150" y="131" width="16" height="37"/><rect x="-81" y="131" width="16" height="37"/><rect x="-12" y="131" width="16" height="37"/><rect x="57" y="131" width="16" height="37"/><rect x="126" y="131" width="16" height="37"/><rect x="195" y="131" width="16" height="37"/><rect x="264" y="131" width="16" height="37"/><rect x="333" y="131" width="16" height="37"/><rect x="402" y="131" width="16" height="37"/>
+</g>
+<!-- Overhead running wire and a well-defined diamond pantograph. -->
+<path d="M-700 -209H700" stroke="#253D3B" stroke-width="7"/>
+<path d="M-42 -120L-84 -165L0 -208L84 -165L42 -120M-84 -165H84" stroke="#253D3B" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<rect x="-52" y="-214" width="104" height="10" rx="5" fill="#253D3B"/>
+<!-- Running gear, coach body and large windows. -->
+<rect x="-249" y="87" width="498" height="31" rx="12" fill="#253D3B"/>
+<g fill="#253D3B"><circle cx="-159" cy="107" r="36"/><circle cx="159" cy="107" r="36"/></g>
+<g fill="#D5A04F"><circle cx="-159" cy="107" r="15"/><circle cx="159" cy="107" r="15"/></g>
+<path d="M-224 -117H198Q252 -117 268 -61V53Q268 89 230 96H-235Q-270 96 -270 58V-70Q-270 -117 -224 -117Z" fill="#B75542"/>
+<path d="M-226 -139H205Q245 -139 266 -115H-266Q-253 -139 -226 -139Z" fill="#253D3B"/>
+<path d="M-236 -89H-125V1H-236Z M-104 -89H7V1H-104Z M28 -89H139V1H28Z M160 -89H198Q227 -89 239 -57V1H160Z" fill="#F0E2C8"/>
+<path d="M-236 -89H-218V1H-236Z M-104 -89H-86V1H-104Z M28 -89H46V1H28Z M160 -89H178V1H160Z" fill="#D5A04F"/>
+<rect x="-270" y="21" width="538" height="12" fill="#F0E2C8"/>
+<path d="M-245 67h45M201 67h42" stroke="#253D3B" stroke-width="10" stroke-linecap="round"/>
+<circle cx="244" cy="57" r="13" fill="#D5A04F"/>
+</g>
+<rect width="720" height="720" filter="url(#paper-grain)" opacity=".55"/>
+</svg>

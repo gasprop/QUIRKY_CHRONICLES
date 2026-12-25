@@ -1,5 +1,10 @@
-/** Code-drawn artwork: every song in the catalog gets its own design (no repeats for the first 312 songs). */
+/** Code-drawn artwork for the first TOTAL songs, then Ink Atlas files (public/art/<id>.svg) after that. */
 import { DESIGNS, type Rand, type Style } from './designs';
+import { INK_IDS } from './inkManifest';
+
+export { INK_IDS };
+/** Ink Atlas artworks, served as static files and fetched only when a tile scrolls into view. */
+export const INK_TOTAL = INK_IDS.length;
 
 const PALETTES = [
   { deep: '#21382c', mid: '#3f6b4c', accent: '#d9a23c', light: '#efe6cf' }, // forest
@@ -109,12 +114,27 @@ export const paletteFor = (index: number) => {
 
 export interface Art { deep: string; accent: string; light: string; image: string; url: string; /** without the paper grain: cheap to draw, for things that move */ flat: string }
 
+/** Bounded, least-recently-used: a long scroll through a big library must not pin every cover in memory. */
+const CACHE_MAX = 240;
 const cache = new Map<string, Art>();
+
+const remember = (key: string, art: Art): Art => {
+  cache.set(key, art);
+  while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+  return art;
+};
 
 export function songArt(slug: string, index: number): Art {
   const key = `${slug}:${index}`;
   const hit = cache.get(key);
-  if (hit) return hit;
+  if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
+  // past the generated set, covers are Ink Atlas files: the browser fetches one only when
+  // something actually shows it (a mostly-empty cache entry here is just the address)
+  if (index >= TOTAL && INK_IDS.length) {
+    const p = paletteFor(index);
+    const url = `${typeof location !== 'undefined' ? location.origin : ''}/art/${INK_IDS[(index - TOTAL) % INK_IDS.length]}.svg`;
+    return remember(key, { deep: p.deep, accent: p.accent, light: p.light, url, image: `url("${url}")`, flat: `url("${url}")` });
+  }
   let seed = 2166136261;
   for (const ch of slug) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
   const n: Rand = (min, max) => {
@@ -130,6 +150,5 @@ export function songArt(slug: string, index: number): Art {
   const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   const plain = svg.slice(0, svg.lastIndexOf('<filter id="g">')) + '</svg>';
   const art = { deep: p.deep, accent: p.accent, light: p.light, url, image: `url("${url}")`, flat: `url("data:image/svg+xml,${encodeURIComponent(plain)}")` };
-  cache.set(key, art);
-  return art;
+  return remember(key, art);
 }

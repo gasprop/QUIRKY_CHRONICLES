@@ -1,8 +1,13 @@
 // After `vite build`: list the built files in the service worker, so the app opens offline.
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 
-const files = ['/', ...readdirSync('dist/assets').map((f) => `/assets/${f}`),
+// Huge assets (an artwork bundle, say) are loaded on demand instead: precaching one would make
+// installing the service worker download tens of megabytes before anything can work offline.
+const PRECACHE_MAX = 1_500_000;
+const assets = readdirSync('dist/assets').filter((f) => statSync(`dist/assets/${f}`).size <= PRECACHE_MAX).map((f) => `/assets/${f}`);
+
+const files = ['/', ...assets,
   '/manifest.webmanifest', '/favicon.svg', '/character.webp', '/listener.webp', '/icon-192.png', '/icon-512.png'];
 const version = createHash('sha1').update(files.join()).digest('hex').slice(0, 8);
 const source = readFileSync('dist/sw.js', 'utf8')

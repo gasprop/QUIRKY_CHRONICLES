@@ -71,8 +71,14 @@ function LyricResults({ songs, updatedAt, query, onOpenAt }: Omit<Props, 'onOpen
   );
 }
 
+const PAGE = 72;
+
 export function Library({ songs, updatedAt, onOpen, onOpenAt }: Props) {
   const [view, setView] = useState(remembered);
+  const [visible, setVisible] = useState(PAGE);
+  const sentinel = useRef<HTMLDivElement>(null);
+  // a new search starts from the top of the list again
+  useEffect(() => setVisible(PAGE), [view.query, view.filter, view.sort, view.by]);
   const favourites = useFavourites();
   const downloaded = saved.use();
   const search = useRef<HTMLInputElement>(null);
@@ -97,6 +103,16 @@ export function Library({ songs, updatedAt, onOpen, onOpenAt }: Props) {
         : view.sort === 'artist' ? a.song.artist.localeCompare(b.song.artist)
           : view.sort === 'short' ? a.song.durationMs - b.song.durationMs
             : b.index - a.index);
+
+  // more songs join the page only as the reader scrolls towards them, so a library of
+  // thousands never builds thousands of cards (and covers) up front
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || visible >= shown.length) return;
+    const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting) setVisible((v) => v + PAGE); }, { rootMargin: '900px' });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [visible, shown.length]);
 
   return (
     <main className="page library">
@@ -127,10 +143,11 @@ export function Library({ songs, updatedAt, onOpen, onOpenAt }: Props) {
               </select>
             </label>
           </div>
-          <p className="muted small" role="status">{shown.length} of {songs.length} songs</p>
+          <p className="muted small" role="status">{shown.length} of {songs.length} songs{visible < shown.length ? ` · showing ${visible}` : ''}</p>
           <ul className="songs">
-            {shown.map(({ song, index }) => <li key={song.slug}><SongCard song={song} index={index} onOpen={(slug) => onOpen(slug, shown.map((x) => x.song.slug))} /></li>)}
+            {shown.slice(0, visible).map(({ song, index }) => <li key={song.slug}><SongCard song={song} index={index} onOpen={(slug) => onOpen(slug, shown.map((x) => x.song.slug))} /></li>)}
           </ul>
+          {visible < shown.length && <div ref={sentinel} aria-hidden="true" />}
           {!shown.length && (
             <div className="notice">
               <p>{view.filter === 'fav' && !favourites.size ? 'No favourites yet. Tap the heart while a song is open.'

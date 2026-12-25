@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadAllStyles, songArt, STYLES, TOTAL } from './art';
+import { INK_IDS, INK_TOTAL, loadAllStyles, songArt, STYLES, TOTAL } from './art';
 
 describe('artwork', () => {
   it('has 362 designs, each its own picture, none with a broken number or a repeated attribute', async () => {
@@ -17,5 +17,17 @@ describe('artwork', () => {
       seen.add(svg.replace(/^.*?<rect[^>]*>/, ''));
     });
     expect(seen.size).toBe(STYLES.length);
+  });
+
+  it('serves Ink Atlas files after the generated set, in manifest order', () => {
+    expect(INK_TOTAL).toBe(3900);
+    expect(INK_IDS).toHaveLength(INK_TOTAL);
+    expect(new Set(INK_IDS).size).toBe(INK_TOTAL);
+    expect(songArt('art-test', TOTAL).url.endsWith(`/art/${INK_IDS[0]}.svg`)).toBe(true);
+    expect(songArt('art-test', TOTAL + 1).url.endsWith(`/art/${INK_IDS[1]}.svg`)).toBe(true);
+    // wrapping past the end of the atlas repeats from its first artwork
+    expect(songArt('art-test', TOTAL + INK_TOTAL).url.endsWith(`/art/${INK_IDS[0]}.svg`)).toBe(true);
+    // generated covers are untouched data URIs
+    expect(songArt('art-test', TOTAL - 1).url.startsWith('data:image/svg+xml,')).toBe(true);
   });
 });
