@@ -17,27 +17,45 @@ export default handler(async (req, res) => {
 
   const forYou = scope === 'foryou';
   if (!forYou && !ids.length) {
-    return send(res, 200, { following: [], playlists: [], listens: [] });
+    return send(res, 200, { following: [], playlists: [], listens: [], songs: [] });
   }
   // the people the feed is about: everyone but you (For you), or only people you follow.
   // $type guard: guest listens are stored with userId null, and $nin would match those too
   const peopleFilter = forYou ? { $nin: [me._id], $type: 'objectId' } : { $in: ids };
 
   const listenCutoff = new Date(Date.now() - listenWindowHours() * 3600e3);
-  const [playlists, listens] = await Promise.all([
+  const [playlists, listens, songRows] = await Promise.all([
     d.collection('playlists')
       .find({ ownerId: peopleFilter, visibility: 'public' })
       .sort({ updatedAt: -1 }).limit(20).toArray(),
     d.collection('plays')
       .find({ userId: peopleFilter, seconds: { $gte: 10 }, ts: { $gte: listenCutoff } })
       .sort({ ts: -1 }).limit(24).toArray(),
+    // most-played songs in the window, most plays first
+    d.collection('plays').aggregate([
+      { $match: { userId: peopleFilter, seconds: { $gte: 10 }, ts: { $gte: listenCutoff } } },
+      { $group: { _id: '$slug', plays: { $sum: 1 }, lastTs: { $max: '$ts' } } },
+      { $sort: { plays: -1, lastTs: -1 } },
+      { $limit: 24 },
+    ]).toArray(),
   ]);
+  // latest listener per top song, for the byline
+  const latestBy = new Map();
+  if (songRows.length) {
+    const recent = await d.collection('plays')
+      .find({ slug: { $in: songRows.map((r) => r._id) }, userId: peopleFilter, seconds: { $gte: 10 }, ts: { $gte: listenCutoff } })
+      .sort({ ts: -1 }).limit(100).toArray();
+    for (const p of recent) {
+      if (!latestBy.has(p.slug)) latestBy.set(p.slug, String(p.userId));
+    }
+  }
 
   const personById = new Map(following.map((u) => [String(u._id), publicUser(u)]));
   if (forYou) {
     const otherIds = [...new Set([
       ...playlists.map((p) => String(p.ownerId)),
       ...listens.map((l) => String(l.userId)),
+      ...latestBy.values(),
     ])].filter((id) => /^[0-9a-fA-F]{24}$/.test(id)).map((id) => new ObjectId(id));
     if (otherIds.length) {
       const others = await d.collection('users').find({ _id: { $in: otherIds } }).toArray();
@@ -57,6 +75,12 @@ export default handler(async (req, res) => {
       views: p.views || 0,
       owner: personById.get(String(p.ownerId)) || null,
       updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString() : null,
+    })),
+    songs: songRows.map((s) => ({
+      slug: s._id,
+      plays: s.plays,
+      ts: s.lastTs ? new Date(s.lastTs).toISOString() : null,
+      by: personById.get(latestBy.get(s._id)) || null,
     })),
     listens: listens.map((l) => ({
       slug: l.slug,

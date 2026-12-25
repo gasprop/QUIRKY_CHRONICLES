@@ -20,8 +20,9 @@ interface FeedData {
   following: FeedPerson[];
   playlists: FeedPlaylist[];
   listens: { slug: string; seconds: number; ts: string | null; by: FeedPerson | null }[];
+  songs?: { slug: string; plays: number; ts: string | null; by: FeedPerson | null }[];
 }
-type FeedTab = 'playlists' | 'listens' | 'following';
+type FeedTab = 'playlists' | 'songs' | 'listens' | 'following';
 type FeedScope = 'foryou' | 'following';
 
 /** "just now", "5m ago", "3h ago", "2d ago"… from an ISO timestamp. */
@@ -60,6 +61,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
       if (!res.ok) throw new Error('bad feed');
       const r = (await res.json().catch(() => ({}))) as FeedData;
       if (!r || !Array.isArray(r.playlists) || !Array.isArray(r.listens) || !Array.isArray(r.following)) throw new Error('bad feed');
+      if (!Array.isArray(r.songs)) r.songs = [];
       setFeeds((prev) => ({ ...prev, [s]: r }));
       setFailed((prev) => (prev[s] ? { ...prev, [s]: false } : prev));
     } catch {
@@ -120,7 +122,8 @@ export function FeedPage({ songs, navigate, onPlay }: {
   }
 
   const listens = data.listens.filter((l) => songOf(l.slug));
-  const quiet = !data.playlists.length && !listens.length;
+  const topSongs = (data.songs ?? []).filter((s) => songOf(s.slug));
+  const quiet = !data.playlists.length && !listens.length && !topSongs.length;
   const followingPeople = feeds.following?.following ?? feeds.foryou?.following ?? [];
   const exclude = new Set([...followingPeople.map((u) => u.username), me.username]);
   const scopePill = (value: FeedScope, label: string) => (
@@ -179,6 +182,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
         <>
           <div className="row wrap pills" role="tablist" aria-label="Feed">
             {pill('playlists', 'Playlists')}
+            {pill('songs', 'Songs')}
             {pill('listens', 'Listening')}
             {scope === 'following' && pill('following', 'Following')}
           </div>
@@ -216,6 +220,36 @@ export function FeedPage({ songs, navigate, onPlay }: {
                 })}
               </ul>
             )
+          )}
+
+          {activeTab === 'songs' && (
+            <>
+              <p className="muted small feed-window">{windowLabel(data.windowHours ?? 168)}</p>
+              {!topSongs.length ? <p className="muted">No songs played yet.</p> : (
+                <ul className="rows">
+                {topSongs.map((s) => {
+                  const song = songOf(s.slug)!;
+                  const ago = timeAgo(s.ts);
+                  return (
+                    <li key={s.slug}>
+                      <button type="button" className="track" onClick={() => onPlay(song.slug, songs.map((x) => x.slug))}>
+                        <Cover slug={song.slug} index={songs.indexOf(song)} />
+                        <span className="who">
+                          <strong>{song.title}</strong>
+                          <small>{song.artist}</small>
+                          <small className="feed-byline">
+                            {s.plays} play{s.plays === 1 ? '' : 's'}
+                            {s.by && <>{' · '}<Avatar user={s.by} size={18} />@{s.by.username}</>}
+                            {ago ? ` · ${ago}` : ''}
+                          </small>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+                </ul>
+              )}
+            </>
           )}
 
           {activeTab === 'listens' && (
