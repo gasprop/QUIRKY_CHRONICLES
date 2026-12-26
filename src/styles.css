@@ -877,6 +877,21 @@ p.who { padding: 0 4px; }
 .songs.playlist-grid .art { margin-bottom: 14px; }
 .playlist-cover-wrap { aspect-ratio: 1; }
 .create-row { margin-bottom: 18px; }
+/* the trash: deleted playlists, kept whole and restorable. A quiet panel at the foot of the
+   page — nothing a listener needs unless they are looking for something they lost. */
+.trash { margin-top: 36px; padding-top: 18px; border-top: 1.5px solid var(--line); }
+.trash-head { margin-bottom: 6px; }
+.trash-head h2 { margin: 0; font-size: 1.1rem; }
+.trash-head .grow { flex: 1; }
+.trash .rows li { padding: 10px 2px; gap: 12px; }
+.trash-row .who { flex: 1; gap: 2px; }
+.trash-row .who strong { font-weight: 700; }
+.trash-actions { flex: none; gap: 6px; }
+@media (max-width: 560px) {
+  /* one line stays one line: the name ellipsizes before the buttons wrap under it */
+  .trash-row .who { flex: 1 1 auto; }
+  .trash-actions .btn { padding: 6px 10px; }
+}
 .songs li.own-row .song { padding-right: 0; }
 .songs li.own-row .song > strong, .songs li.own-row .song > .small { padding-right: 48px; }
 .feed-window { margin: 0 0 12px; }

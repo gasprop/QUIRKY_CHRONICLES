@@ -10,14 +10,26 @@ const strList = (v, maxItems, maxLen) =>
     .map((x) => x.slice(0, maxLen))
     .slice(0, maxItems);
 
+/** A deleted playlist, kept so it can be brought back: a name and a handful of slugs. */
+const TRASH_LIMIT = 100;
+const trashEntry = (p) => ({
+  id: String(p.id || '').slice(0, 40),
+  name: String(p.name || 'Playlist').trim().slice(0, 60) || 'Playlist',
+  slugs: strList(p.slugs, 1000, 160),
+  cover: typeof p.cover === 'string' ? p.cover.slice(0, 60) : undefined,
+  visibility: p.visibility === 'private' ? 'private' : 'public',
+  deletedAt: Number.isFinite(p.deletedAt) && p.deletedAt > 0 ? Math.floor(p.deletedAt) : Date.now(),
+});
+
 async function loadLibrary(d, userId) {
   const playlists = await d.collection('playlists')
     .find({ ownerId: userId }).sort({ ord: 1, createdAt: 1 }).toArray();
-  const user = await d.collection('users').findOne({ _id: userId }, { projection: { favourites: 1, history: 1 } });
+  const user = await d.collection('users').findOne({ _id: userId }, { projection: { favourites: 1, history: 1, trash: 1 } });
   return {
     playlists: playlists.map(clientPlaylist),
     favourites: Array.isArray(user?.favourites) ? user.favourites : [],
     history: Array.isArray(user?.history) ? user.history : [],
+    trash: Array.isArray(user?.trash) ? user.trash : [],
   };
 }
 
@@ -69,10 +81,16 @@ export default handler(async (req, res) => {
   // playlists deleted on the device leave the server too (copies someone else made keep their own documents)
   await col.deleteMany({ ownerId: me._id, clientId: { $nin: [...keepIds] } });
 
+  // The trash is the account's record of what it deleted: kept whole (name, songs, cover) so a
+  // playlist can come back, and used by the client as the tombstone that stops a stale copy of
+  // a deleted playlist from being restored by the next pull.
+  const trash = (Array.isArray(b.trash) ? b.trash : []).slice(0, TRASH_LIMIT).map(trashEntry).filter((t) => t.id);
+
   await d.collection('users').updateOne({ _id: me._id }, {
     $set: {
       favourites: strList(b.favourites, 5000, 160),
       history: strList(b.history, 60, 160),
+      trash,
     },
   });
 

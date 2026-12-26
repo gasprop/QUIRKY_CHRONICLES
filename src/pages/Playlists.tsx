@@ -6,8 +6,9 @@ import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { INK_TOTAL, TOTAL, songArt } from '../lib/art';
 import {
-  createPlaylist, duplicatePlaylist, history, playlists, removePlaylist, restorePlaylist, saved,
-  setPlaylistPinned, setPlaylistSlugs, toggleFavourite, updatePlaylist, useFavourites, type Playlist,
+  createPlaylist, duplicatePlaylist, emptyTrash, history, playlists, purgeTrash, removePlaylist,
+  restoreFromTrash, restorePlaylist, saved, setPlaylistPinned, setPlaylistSlugs, toggleFavourite,
+  trash, updatePlaylist, useFavourites, type Playlist,
 } from '../lib/prefs';
 import { requireAccount } from '../lib/account';
 import { PLAYLIST_ART, playlistArtCover, playlistArtUrl, poolArtOf, poolIndexFor, randomPoolArt } from '../lib/playlistArt';
@@ -179,7 +180,63 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
           );
         })}
       </ul>
+      <TrashSection />
     </main>
+  );
+}
+
+/**
+ * Deleted playlists wait here instead of vanishing: a playlist is a name and a handful of song
+ * slugs, so keeping every one of them costs almost nothing and a wrong tap costs nothing at all.
+ */
+function TrashSection() {
+  const gone = trash.use();
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+  if (!gone.length) return null;
+  const ago = (ts: number) => {
+    const days = Math.floor((Date.now() - ts) / 86400000);
+    if (days <= 0) return 'today';
+    return days === 1 ? 'yesterday' : `${days} days ago`;
+  };
+  return (
+    <section className="trash">
+      <div className="row wrap trash-head">
+        <h2>Trash</h2>
+        <small className="muted">{gone.length} {gone.length === 1 ? 'playlist' : 'playlists'} · restorable</small>
+        <span className="grow" />
+        {confirmEmpty ? (
+          <span className="row">
+            <button type="button" className="btn ghost" onClick={() => setConfirmEmpty(false)}>Keep them</button>
+            <button type="button" className="btn" onClick={() => { emptyTrash(); setConfirmEmpty(false); toast('Trash emptied'); }}>
+              <Icon name="trash" size={15} />Empty the trash
+            </button>
+          </span>
+        ) : (
+          <button type="button" className="btn ghost" onClick={() => setConfirmEmpty(true)}>Empty the trash</button>
+        )}
+      </div>
+      <ul className="rows">
+        {gone.map((p) => (
+          <li key={p.id} className="trash-row">
+            <span className="who">
+              <strong>{p.name}</strong>
+              <small className="muted">
+                {p.slugs.length} {p.slugs.length === 1 ? 'song' : 'songs'} · deleted {ago(p.deletedAt)}
+              </small>
+            </span>
+            <span className="row trash-actions">
+              <button type="button" className="btn ghost" onClick={() => { restoreFromTrash(p.id); toast(`Restored “${p.name}”`); }}>
+                <Icon name="back" size={15} />Restore
+              </button>
+              <button type="button" className="btn ghost" aria-label={`Delete ${p.name} for good`}
+                onClick={() => { purgeTrash(p.id); toast('Deleted for good'); }}>
+                <Icon name="trash" size={15} />
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -212,10 +269,29 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
     return () => { alive = false; };
   }, [pubId]);
   if (!list) {
+    const inTrash = trash.get().find((t) => t.id === id);
     return (
       <main className="page notice">
-        <h2>That playlist isn’t on this device</h2>
-        <button className="btn" onClick={() => navigate('/playlists')}>Go to playlists</button>
+        {inTrash ? (
+          <>
+            <h2>“{inTrash.name}” is in the trash</h2>
+            <p className="muted">
+              {inTrash.slugs.length} {inTrash.slugs.length === 1 ? 'song' : 'songs'} · deleted
+              {' '}{new Date(inTrash.deletedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+            </p>
+            <div className="row wrap">
+              <button className="btn on" onClick={() => { restoreFromTrash(inTrash.id); toast(`Restored “${inTrash.name}”`); }}>
+                <Icon name="back" size={16} />Restore it
+              </button>
+              <button className="btn ghost" onClick={() => navigate('/playlists')}>Go to playlists</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2>That playlist isn’t on this device</h2>
+            <button className="btn" onClick={() => navigate('/playlists')}>Go to playlists</button>
+          </>
+        )}
       </main>
     );
   }

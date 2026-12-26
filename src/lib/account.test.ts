@@ -71,6 +71,25 @@ describe('library sync', () => {
     ]);
   });
 
+  it('does not bring back a playlist that is in the trash', () => {
+    // the reported bug: delete a playlist, reload, and the account's copy puts it back
+    const merged = mergeLibraryPlaylists(
+      [],
+      [server({ id: 'a', name: 'Night drive', updatedAt: 2000 }), server({ id: 'b', name: 'Kept' })],
+      ['a'],
+    );
+    expect(merged.map((p) => p.id)).toEqual(['b']);
+  });
+
+  it('keeps a playlist the account has never seen, even with a trash beside it', () => {
+    const merged = mergeLibraryPlaylists(
+      local({ id: 'c', name: 'Made here' }),
+      [server({ id: 'a', updatedAt: 2000 })],
+      ['a'],
+    );
+    expect(merged.map((p) => p.id)).toEqual(['c']);
+  });
+
   it('marks what it adopted as in step, so the next pull is quiet', () => {
     const [adopted] = mergeLibraryPlaylists(inStep({ id: 'a' }), [server({ id: 'a', updatedAt: 2000 })]);
     expect(adopted.synced).toBe(playlistFingerprint(adopted));

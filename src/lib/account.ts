@@ -6,8 +6,9 @@
  */
 import { useSyncExternalStore } from 'react';
 import {
-  getFavourites, history, incognito, playlists, playlistFingerprint, readPref, setFavourites,
-  subscribeFavourites, type Playlist,
+  adoptGuestLibrary, currentLibraryOwner, getFavourites, guestLibrary, history, incognito,
+  playlists, playlistFingerprint, readPref, setFavourites, setLibraryOwner, subscribeFavourites,
+  trash, type Playlist, type TrashedPlaylist,
 } from './prefs';
 import { authSheet } from './ui';
 
@@ -105,6 +106,7 @@ const post = <T>(path: string, body: unknown) => api<T>(path, { method: 'POST', 
 interface AuthResult { user: Me; code?: string }
 
 async function enter(result: AuthResult) {
+  useLibraryOf(result.user.username);
   setMe(result.user);
   authSheet.set(false);
   void refreshUnread();
@@ -130,6 +132,9 @@ export async function logOut() {
   setMe(null);
   unreadCount = 0;
   unreadSubs.forEach((f) => f());
+  // the account's playlists stay on the device, under its own name; the page goes back to the
+  // device's own library, so the next person does not inherit anyone else's
+  useLibraryOf(null);
 }
 
 /** True when signed in; otherwise opens the sign-in sheet and returns false. */
@@ -145,9 +150,16 @@ interface ServerLibrary {
   playlists: (Playlist & { serverId?: string; likes?: number; views?: number; copies?: number })[];
   favourites: string[];
   history: string[];
+  trash?: TrashedPlaylist[];
 }
 
-const localHasData = () => sharedLibrary().length > 0 || getFavourites().size > 0 || history.get().length > 0;
+/** True when this device holds an unsigned-in library worth offering to the account. */
+const guestHasData = () => {
+  const guest = guestLibrary();
+  return (Array.isArray(guest.playlists) && guest.playlists.length > 0)
+    || (Array.isArray(guest.favourites) && guest.favourites.length > 0)
+    || (Array.isArray(guest.history) && guest.history.length > 0);
+};
 const serverIsEmpty = (lib: ServerLibrary) => !lib.playlists?.length && !lib.favourites?.length && !lib.history?.length;
 
 /**
@@ -159,9 +171,13 @@ const serverIsEmpty = (lib: ServerLibrary) => !lib.playlists?.length && !lib.fav
 export function mergeLibraryPlaylists(
   local: Playlist[],
   fromServer: (Playlist & { serverId?: string })[],
+  trashedIds: readonly string[] = [],
 ): Playlist[] {
   const mine = new Map(local.map((p) => [p.id, p]));
-  const merged = fromServer.map((p) => {
+  // A playlist in the trash is deleted everywhere: the account's copy must not come back the
+  // next time a page loads. The trash is the deletion record, not an absence to be re-filled.
+  const gone = new Set(trashedIds);
+  const merged = fromServer.filter((p) => !gone.has(p.id)).map((p) => {
     // Which copy wins is not a question of whose clock is ahead: two devices and a server need
     // not agree on the time, and a window that was never allowed to push leaves no timestamp at
     // all. Content answers it — a copy that no longer matches the version this device last
@@ -194,14 +210,29 @@ export function mergeLibraryPlaylists(
  * been open for hours cannot answer with the list it loaded and overwrite the other window.
  */
 function sharedLibrary(): Playlist[] {
-  const disk = readPref<unknown>('playlists', null);
+  const disk = readPref<unknown>(libraryName('playlists'), null);
   return Array.isArray(disk) ? (disk as Playlist[]) : playlists.get();
+}
+/** The key this account's library lives under (the store in prefs.ts does the same). */
+function libraryName(name: string): string {
+  const owner = currentLibraryOwner();
+  return owner ? `${name}@${owner}` : name;
 }
 
 function applyLibrary(lib: ServerLibrary) {
   applying = true;
   try {
-    const merged = mergeLibraryPlaylists(sharedLibrary(), lib.playlists ?? []);
+    if (Array.isArray(lib.trash)) {
+      const here = trash.get();
+      const byId = new Map<string, TrashedPlaylist>();
+      for (const t of [...here, ...lib.trash]) if (t && typeof t.id === 'string') byId.set(t.id, t);
+      const next = [...byId.values()].sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0)).slice(0, 100);
+      // drops the trash entry of anything that is live again on either side
+      const live = new Set([...sharedLibrary().map((p) => p.id), ...(lib.playlists ?? []).map((p) => p.id)]);
+      const kept = next.filter((t) => !live.has(t.id));
+      if (JSON.stringify(kept) !== JSON.stringify(here)) trash.set(kept);
+    }
+    const merged = mergeLibraryPlaylists(sharedLibrary(), lib.playlists ?? [], trash.get().map((t) => t.id));
     // Only write when something actually changed: the write is what wakes the other windows.
     if (JSON.stringify(merged) !== JSON.stringify(playlists.get())) playlists.set(merged);
 
@@ -216,8 +247,16 @@ function applyLibrary(lib: ServerLibrary) {
 }
 
 let pushTimer: ReturnType<typeof setTimeout> | undefined;
-export function pushLibraryNow() {
+/**
+ * The account whose library has been pulled into this device. A push before that has landed
+ * would send this device's (possibly empty) list as the truth, and the server deletes whatever
+ * it is not sent — which is how a library can vanish.
+ */
+let pulledFor: string | null = null;
+
+export function pushLibraryNow(force = false) {
   if (!me || applying) return Promise.resolve();
+  if (!force && pulledFor !== me.username) return Promise.resolve();
   const sending = sharedLibrary();
   // What each copy looked like as it left, so the answer can tell which ones are now in step.
   const sent = new Map(sending.map((p) => [p.id, playlistFingerprint(p)]));
@@ -228,8 +267,16 @@ export function pushLibraryNow() {
     })),
     favourites: [...getFavourites()],
     history: history.get(),
+    trash: trash.get().map((t) => ({
+      id: t.id, name: t.name, slugs: t.slugs, cover: t.cover,
+      visibility: t.visibility ?? 'public', deletedAt: t.deletedAt,
+    })),
   };
-  return api<ServerLibrary>('/api/library', { method: 'PUT', body: JSON.stringify(body) })
+  const payload = JSON.stringify(body);
+  // keepalive: a delete followed by a refresh must still reach the server, and a request that
+  // dies with the page is exactly how "I deleted it and it came back" happens. Large libraries
+  // go without it — the browser caps a keepalive body at 64 KB and would drop the request.
+  return api<ServerLibrary>('/api/library', { method: 'PUT', body: payload, ...(payload.length < 60000 ? { keepalive: true } : {}) })
     .then((lib) => {
       // adopt server ids and any fields the server settled, without echoing a push back
       applying = true;
@@ -252,6 +299,12 @@ export function pushLibraryNow() {
     })
     .catch(() => { /* offline or server hiccup: the next change pushes again */ });
 }
+/** Pick a library by the account it belongs to, or the device's own when signed out. Nothing
+ *  has been pulled for it yet, so nothing may be pushed from it either. */
+function useLibraryOf(owner: string | null): void {
+  pulledFor = null;
+  setLibraryOwner(owner);
+}
 function schedulePush() {
   clearTimeout(pushTimer);
   pushTimer = setTimeout(() => { pushTimer = undefined; void pushLibraryNow(); }, 700);
@@ -272,26 +325,33 @@ if (typeof document !== 'undefined') {
 /** Accept the offer: this device's playlists and favourites become the account's. */
 export async function acceptMoveOffer() {
   setMoveOffer(false);
+  adoptGuestLibrary();
   await pushLibraryNow();
 }
 export function declineMoveOffer() { setMoveOffer(false); }
 
 async function syncFromServer() {
+  const who = me?.username ?? null;
   try {
     const lib = await api<ServerLibrary>('/api/library');
-    if (serverIsEmpty(lib) && localHasData()) { setMoveOffer(true); return; }
     applyLibrary(lib);
+    pulledFor = who;
+    if (serverIsEmpty(lib) && guestHasData()) setMoveOffer(true);
+    // a copy that was changed while the account was unreachable travels up now
+    if (playlists.get().some((p) => p.synced !== playlistFingerprint(p))) schedulePush();
   } catch { /* not reachable in mock/dev: stay a local library */ }
 }
 
 /** One quiet check at startup, and change-watching while signed in. */
 export function bootAccount() {
   playlists.subscribe(schedulePush);
+  trash.subscribe(schedulePush);
   history.subscribe(schedulePush);
   subscribeFavourites(schedulePush);
   void api<{ user: Me | null }>('/api/auth')
     .then(async (r) => {
       if (!r.user) { setSessionReady(); return; }
+      useLibraryOf(r.user.username);
       setMe(r.user);
       setSessionReady();
       await syncFromServer();
