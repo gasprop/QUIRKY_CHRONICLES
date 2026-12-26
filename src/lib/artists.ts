@@ -21,6 +21,7 @@ export const ARTIST_ART = [
   'tulsi-kumar', 'neeti-mohan', 'jonita-gandhi',
   'anirudh-ravichander', 'armaan-malik', 'vishal-mishra', 'jasleen-royal',
   'guru-randhawa', 'yo-yo-honey-singh', 'honey-singh', 'ap-dhillon',
+  'sid-sriram', 'javed-ali', 'sachet-tandon', 'santhosh-narayanan',
 ] as const;
 
 /**
@@ -43,7 +44,7 @@ export function artistSlug(name: string): string {
 }
 
 /** Bump when the portraits are replaced — images are cached as immutable for a year. */
-const ARTIST_ART_VERSION = 9;
+const ARTIST_ART_VERSION = 10;
 
 export function artistArtUrl(name: string): string | null {
   const slug = artistSlug(name);
