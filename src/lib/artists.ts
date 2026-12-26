@@ -6,6 +6,8 @@
 export const ARTIST_ART = [
   'arijit-singh', 'mohit-chauhan', 'sonu-nigam', 'atif-aslam', 'pritam',
   'alisha-chinai', 'caralisa-monterio', 'krishnakali-saha', 'vishal-shekhar', 'sachin-jigar',
+  'amit-trivedi', 'shreya-ghoshal', 'kk', 'jubin-nautiyal', 'mustafa-zahid',
+  'gajendra-verma', 'mohammed-irfan', 'akhil-sachdeva', 'zak-azoury', 'tame-impala',
 ] as const;
 
 /**
@@ -28,7 +30,7 @@ export function artistSlug(name: string): string {
 }
 
 /** Bump when the portraits are replaced — images are cached as immutable for a year. */
-const ARTIST_ART_VERSION = 2;
+const ARTIST_ART_VERSION = 3;
 
 export function artistArtUrl(name: string): string | null {
   const slug = artistSlug(name);
