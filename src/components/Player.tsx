@@ -462,7 +462,7 @@ function PlayerView({ engine, song, songs, minimized, jump, onJumped, onSelect, 
           </div>
         </header>
 
-        <section className={`stage ${living ? 'is-living' : ''}`} aria-label="Lyrics">
+        <section className={`stage ${living ? 'is-living' : ''}`} aria-label="Lyrics" data-idle={idle || undefined}>
           {living && <LivingArt engine={engine} art={art} peaks={data.peaks?.peaks ?? null} />}
           <div className="modes" role="group" aria-label="Lyrics mode">
             {(Object.keys(LYRIC_MODES) as LyricMode[]).map((m) => (
