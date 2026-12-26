@@ -9,6 +9,8 @@ import type { Catalog, Song } from '../lib/types';
 function song(slug: string, title: string, seconds: number, stems: string[]): Song {
   return {
     slug, title, artist: 'Mock fixture', year: 2000, album: 'Single', durationMs: seconds * 1000, hasVideo: false, stems,
+    // the fixture's stems are always separated; `mock-partial` below stands for one that is not
+    stem: stems.length ? 'yes' : 'partial',
     paths: {
       stems: Object.fromEntries(stems.map((s) => [s, `songs/${slug}/stems/${s}.m4a`])),
       video: null,
@@ -32,6 +34,8 @@ export const mockCatalog: Catalog = {
     song('mock-four-stems', 'Demo Track A', 48, ['vocals', 'drums', 'bass', 'other']),
     song('mock-six-stems', 'Demo Track B', 32, ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other']),
     song('mock-long-title', "Demo C With An Extraordinarily Long Placeholder Name (Someone's Introduction, Extended)", 20, ['vocals', 'drums']),
+    // the full mix plays; the stems are still being separated
+    song('mock-partial', 'Demo Track D (Stems Pending)', 26, []),
   ],
 };
 
@@ -85,6 +89,12 @@ export function mockBuffers(ctx: BaseAudioContext, s: Song): Record<string, Audi
 /** Stands in for full.mp3: the stems added together, built in memory. */
 export function mockMix(ctx: BaseAudioContext, s: Song): Blob {
   const stems = Object.values(mockBuffers(ctx, s));
+  if (!stems.length) { // a song with no stems still has a full mix to play
+    const rate = ctx.sampleRate;
+    const sum = new Float32Array(Math.round((s.durationMs / 1000) * rate));
+    for (let i = 0; i < sum.length; i++) sum[i] = 0.05 * Math.sin((2 * Math.PI * 220 * i) / rate);
+    return encodeWav([sum], rate);
+  }
   const sum = new Float32Array(stems[0].length);
   for (const b of stems) b.getChannelData(0).forEach((v, i) => { sum[i] += v; });
   return encodeWav([sum], stems[0].sampleRate);

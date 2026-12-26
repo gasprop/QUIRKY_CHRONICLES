@@ -1,4 +1,5 @@
-/** IndexedDB cache of encoded stem bytes, keyed <slug>:<updatedAt>:<stem>. Every failure is non-fatal. */
+/** IndexedDB cache of encoded stem bytes, keyed <slug>:<version>:<stem> — one song's version, not
+ * the catalogue's (see `songVersion`). Every failure is non-fatal. */
 const DB = 'stem-vault';
 const STORE = 'stems';
 

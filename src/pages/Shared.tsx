@@ -162,7 +162,7 @@ export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
           {items.map(({ song, index }) => (
             <li key={song.slug} className={current === song.slug ? 'playing' : undefined}>
               <button type="button" className="track" onClick={() => onPlay(song.slug, items.map((t) => t.song.slug))}>
-                <Cover slug={song.slug} index={index} />
+                <Cover slug={song.slug} index={index} stem={song.stem} />
                 <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
               </button>
               {current === song.slug && <span className="eq" aria-label="Playing now"><i /><i /><i /></span>}

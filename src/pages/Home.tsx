@@ -52,6 +52,8 @@ export function Home({ songs, loaded, onOpen, onLoad, goLibrary }: { songs: Song
   // the record shows what is playing, else what was heard last, else the newest song
   const spun = latest.find(({ s }) => s.slug === heard);
   const top = spun ?? latest[0];
+  // the record stage needs a band: a song whose stems are still pending would spin an empty deck
+  const stage = top && top.s.stems.length ? top : latest.find(({ s }) => s.stems.length > 0) ?? top;
   const minutes = Math.round(songs.reduce((sum, s) => sum + s.durationMs, 0) / 60000);
   const numbers: [number, string][] = [
     [songs.length, 'songs'],
@@ -81,9 +83,9 @@ export function Home({ songs, loaded, onOpen, onLoad, goLibrary }: { songs: Song
         <>
           <Tapes songs={latest.slice(0, 24)} onOpen={onOpen} />
 
-          <SpinStage key={top.s.slug} song={top.s} onLoad={onLoad} art={{ '--art': songArt(top.s.slug, top.i).image } as CSSProperties}
+          <SpinStage key={stage.s.slug} song={stage.s} onLoad={onLoad} art={{ '--art': songArt(stage.s.slug, stage.i).image } as CSSProperties}
             eyebrow={<><span className="when-playing">Now spinning</span><span className="when-still">{spun ? 'Last played' : 'Just added'}</span></>}>
-            <a className="cta flat" href={songPath(top.s.slug)} onClick={(e) => inApp(e, () => onOpen(top.s.slug))}>{loaded === top.s.slug ? 'Open player' : 'Lyrics & mixer'} <span aria-hidden="true">↗</span></a>
+            <a className="cta flat" href={songPath(stage.s.slug)} onClick={(e) => inApp(e, () => onOpen(stage.s.slug))}>{loaded === stage.s.slug ? 'Open player' : 'Lyrics & mixer'} <span aria-hidden="true">↗</span></a>
           </SpinStage>
 
           <FeatureCards slug={top.s.slug} onOpen={onOpen} />

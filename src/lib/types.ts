@@ -11,6 +11,7 @@ export interface SongPaths {
   lyricsPure?: string | null;
   lyricsPractice?: string | null;
   srtPure?: string | null;
+  lyricsLines?: string | null;
 }
 export interface Song {
   slug: string;
@@ -23,6 +24,15 @@ export interface Song {
   hasVideo: boolean;
   stems: string[];
   paths: SongPaths;
+  /**
+   * How far the separation got: `yes` = all six stems are separate, `partial` = the full mix
+   * plays but the stems are still being made. Older entries predate the field and count as `yes`.
+   */
+  stem?: 'yes' | 'partial';
+  /** Which model made the stems — shown in the Downloads tab, not used for playback. */
+  stemEngine?: string;
+  /** When this one song changed. The cache key for its audio is built from it (see songVersion). */
+  updatedAt?: string;
 }
 export interface Catalog {
   version: number;

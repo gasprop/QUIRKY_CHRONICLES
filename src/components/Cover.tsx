@@ -10,7 +10,11 @@ export function titleSize(title: string): number {
   return Math.max(7.5, /[^\u0000-\u024f\u2000-\u206f]/.test(title) ? size * 0.75 : size);
 }
 
-export function Cover({ slug, index, title }: { slug: string; index: number; title?: string }) {
+/**
+ * `stem` is the catalogue's word on the separation: `yes` earns the STEM ✓ mark on the
+ * artwork, `partial` gets none (its mixer says the stems are pending instead).
+ */
+export function Cover({ slug, index, title, stem }: { slug: string; index: number; title?: string; stem?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [warm, setWarm] = useState(false);
   // the artwork is generated only when the tile scrolls near the screen: a library of thousands
@@ -34,6 +38,7 @@ export function Cover({ slug, index, title }: { slug: string; index: number; tit
   return (
     <span ref={ref} className="cover" style={style}>
       {title && <span className="cover-title" style={{ fontSize: `${titleSize(title)}cqw` }}><span>{title}</span></span>}
+      {stem === 'yes' && <span className="cover-stem" title="All six stems separated" aria-label="All six stems separated">STEM ✓</span>}
     </span>
   );
 }

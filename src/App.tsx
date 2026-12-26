@@ -79,10 +79,10 @@ export function App() {
 
   // A new upload changes the catalog's date. The song being listened to must not restart because of that:
   // it keeps the version it was opened with unless its own entry changed.
-  const pinned = useRef<{ key: string; song: Song; updatedAt: string } | null>(null);
+  const pinned = useRef<{ key: string; song: Song } | null>(null);
   if (now && state.status === 'ok') {
     const key = JSON.stringify(now);
-    if (pinned.current?.key !== key) pinned.current = { key, song: now, updatedAt: state.catalog.updatedAt };
+    if (pinned.current?.key !== key) pinned.current = { key, song: now };
   }
   const playing = now ? pinned.current : null;
 
@@ -148,7 +148,7 @@ export function App() {
   if (route.page === 'home') {
     page = <><Home songs={songs} loaded={now?.slug ?? null} onOpen={open} onLoad={(next) => { autoplay.current = true; setLastSlug(next); }} goLibrary={() => navigate('/library')} />{gate}</>;
   } else if (route.page === 'library') {
-    page = listed(<Library songs={songs} updatedAt={state.status === 'ok' ? state.catalog.updatedAt : ''} onOpen={open} onOpenAt={openAt} />);
+    page = listed(<Library songs={songs} onOpen={open} onOpenAt={openAt} />);
   } else if (route.page === 'playlists') {
     page = listed(<Playlists songs={songs} navigate={navigate} />);
   } else if (route.page === 'playlist') {
@@ -181,7 +181,7 @@ export function App() {
       <TopNav route={route} nowSlug={now?.slug ?? null} navigate={navigate} />
       {playing && state.status === 'ok' && (
         <Player
-          key={playing.key} song={playing.song} songs={songs} updatedAt={playing.updatedAt}
+          key={playing.key} song={playing.song} songs={songs}
           minimized={!onSong} autoplay={autoplay} jump={jump} onJumped={onJumped}
           onSelect={select} onClose={close} onBack={back} onExpand={() => navigate(songPath(playing.song.slug))}
         />
@@ -189,7 +189,7 @@ export function App() {
       {page}
       <AuthSheetHost />
       <MoveOfferHost />
-      {state.status === 'ok' && <SongMenu songs={songs} updatedAt={state.catalog.updatedAt} />}
+      {state.status === 'ok' && <SongMenu songs={songs} />}
       {toastView && (
         <div className="toast global" role="status">
           <span>{toastView.text}</span>

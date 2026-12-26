@@ -49,7 +49,7 @@ export function ArtistsSection({ songs, artist, navigate, onPlay }: {
           {chosen.songs.map((song) => (
             <li key={song.slug}>
               <button type="button" className="track" onClick={() => onPlay(song.slug, slugs)}>
-                <Cover slug={song.slug} index={songs.indexOf(song)} />
+                <Cover slug={song.slug} index={songs.indexOf(song)} stem={song.stem} />
                 <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
               </button>
             </li>

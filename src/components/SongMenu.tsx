@@ -8,7 +8,7 @@ import { menu, shareSong, toast } from '../lib/ui';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 
-export function SongMenu({ songs, updatedAt }: { songs: Song[]; updatedAt: string }) {
+export function SongMenu({ songs }: { songs: Song[] }) {
   const open = menu.use();
   const lists = playlists.use();
   const kept = saved.use();
@@ -23,7 +23,7 @@ export function SongMenu({ songs, updatedAt }: { songs: Song[]; updatedAt: strin
     if (kept[song.slug]) { await removeOffline(song.slug); toast('Removed from this device'); return; }
     setProgress({ slug: song.slug, done: 0 });
     try {
-      await saveOffline(song, updatedAt, (done) => setProgress({ slug: song.slug, done }));
+      await saveOffline(song, (done) => setProgress({ slug: song.slug, done }));
       toast(`Saved “${song.title}” for offline`);
     } catch (e) {
       toast(`Couldn’t save it: ${(e as Error).message}`);

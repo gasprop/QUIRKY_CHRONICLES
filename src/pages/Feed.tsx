@@ -136,7 +136,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
             {heardSongs.map((song) => (
               <li key={song.slug}>
                 <button type="button" className="track" onClick={() => onPlay(song.slug, heardSongs.map((s) => s.slug))}>
-                  <Cover slug={song.slug} index={songs.indexOf(song)} />
+                  <Cover slug={song.slug} index={songs.indexOf(song)} stem={song.stem} />
                   <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
                 </button>
                 <SongStatBar slug={song.slug} />
@@ -276,7 +276,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
                   return (
                     <li key={s.slug}>
                       <button type="button" className="track" onClick={() => onPlay(song.slug, topSongs.map((x) => x.slug))}>
-                        <Cover slug={song.slug} index={songs.indexOf(song)} />
+                        <Cover slug={song.slug} index={songs.indexOf(song)} stem={song.stem} />
                         <span className="who">
                           <strong>{song.title}</strong>
                           <small>{song.artist}</small>
@@ -307,7 +307,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
                   return (
                     <li key={`${l.slug}-${i}`}>
                       <button type="button" className="track" onClick={() => onPlay(song.slug, listens.map((l) => l.slug))}>
-                        <Cover slug={song.slug} index={songs.indexOf(song)} />
+                        <Cover slug={song.slug} index={songs.indexOf(song)} stem={song.stem} />
                         <span className="who">
                           <strong>{song.title}</strong>
                           <small>{song.artist}</small>

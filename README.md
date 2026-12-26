@@ -13,8 +13,17 @@ The site reads `catalog.json` from the dataset **at runtime** (`cache: 'no-store
 Upload songs and update `catalog.json`; no commit or redeploy is needed.
 
 - A page load or returning to the tab re-reads the catalog; an empty vault is re-checked every 30 s.
-- **Bump `updatedAt` on every change**, including a replaced video or MP3 (it is part of their address). It is also the cache key for stems in IndexedDB
-  (`<slug>:<updatedAt>:<stem>`), so a bump also means stems are downloaded again on the next visit.
+- **Cached audio is keyed per song.** The stems, MP3, words and peaks for one song live under
+  `<slug>:<version>:…` in IndexedDB, where `<version>` is that song's own entry (`songVersion()` in
+  `src/lib/offline.ts`): its files, stem names, length and stem state. Adding or editing one song
+  therefore re-downloads that song alone — it no longer wipes what every other song already cached.
+- **Replacing media under the same name:** give that song its own `"updatedAt"` in `catalog.json`
+  (an ISO stamp). It is folded into the version, so only that song refreshes. The top-level
+  `updatedAt` still dates the catalogue as a whole and no longer takes the cache with it.
+- **`"stem"` on each song** says how far the separation got: `"yes"` (all six stems, wears the
+  STEM ✓ mark on its artwork) or `"partial"` (the full mix plays, the mixer shows
+  "Full mix · Stems pending"). A song with `stem: "partial"` and no `stems` array is listed and
+  playable — upload its MP3 and data files first, then flip it to `"yes"` when the stems land.
 - Upload the media first and `catalog.json` last, so listed songs are always complete.
 
 ## Pages

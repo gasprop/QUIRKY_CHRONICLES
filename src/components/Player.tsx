@@ -10,7 +10,7 @@ import { fmt, credit } from '../lib/format';
 import { activeLine, cuesFor, groupLines, lineLoop, LYRIC_MODES, withSections, type LyricMode } from '../lib/lyrics';
 import { useMediaSession } from '../lib/media';
 import { nowPlaying } from '../lib/nowPlaying';
-import { savedAudio } from '../lib/offline';
+import { savedAudio, versionFor } from '../lib/offline';
 import { bumpLikeCache, recordPlay, requireAccount, songLikeCount } from '../lib/account';
 import { autoNext, readPref, readSong, saved, toggleFavourite, useFavourites, writePref, writeSong, session, lastHeard } from '../lib/prefs';
 import { cycleRepeat, getQueue, nextSlug, prevSlug, toggleShuffle, useQueue } from '../lib/queue';
@@ -42,7 +42,6 @@ let sideScrollTop = 0;
 export interface PlayerProps {
   song: Song;
   songs: Song[];
-  updatedAt: string;
   minimized: boolean;
   /** true when the listener picked this song by tapping it, so it should start by itself */
   autoplay: MutableRefObject<boolean>;
@@ -56,7 +55,7 @@ export interface PlayerProps {
 }
 
 export function Player(props: PlayerProps) {
-  const { song, autoplay, updatedAt } = props;
+  const { song, autoplay } = props;
   const [engine, setEngine] = useState<Engine | null>(null);
   useEffect(() => {
     const e = new Engine(audioContext(), audioDeck());
@@ -77,21 +76,21 @@ export function Player(props: PlayerProps) {
     const urls: string[] = [];
     const local = (url: string) => { urls.push(url); if (!gone) e.setOriginal(url); };
     if (USE_MOCK) void import('../mock/mock').then((m) => local(URL.createObjectURL(m.mockMix(e.ctx, song))));
-    else if (saved.get()[song.slug]) void savedAudio(song, readSong(song.slug).version ?? saved.get()[song.slug]).then((url) => {
-      if (url) local(url); else if (!gone && song.paths.mp3) e.setOriginal(freshUrl(song.paths.mp3, updatedAt));
+    else if (saved.get()[song.slug]) void savedAudio(song).then((url) => {
+      if (url) local(url); else if (!gone && song.paths.mp3) e.setOriginal(freshUrl(song.paths.mp3, versionFor(song)));
     });
-    else if (song.paths.mp3) e.setOriginal(freshUrl(song.paths.mp3, updatedAt));
+    else if (song.paths.mp3) e.setOriginal(freshUrl(song.paths.mp3, versionFor(song)));
     if (autoplay.current) e.play();
     setEngine(e);
     return () => { gone = true; e.dispose(); urls.forEach((u) => URL.revokeObjectURL(u)); };
-  }, [song, autoplay]); // updatedAt is pinned together with the song
+  }, [song, autoplay]); // the song object carries its own version (see songVersion)
   return engine ? <PlayerView engine={engine} {...props} /> : null;
 }
 
 type Tab = 'lyrics' | 'video' | 'mixer' | 'practice' | 'files';
 let lastTab: Tab = 'lyrics'; // the open tab stays put when the song changes
 
-function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped, onSelect, onBack, onExpand, onClose }: PlayerProps & { engine: Engine }) {
+function PlayerView({ engine, song, songs, minimized, jump, onJumped, onSelect, onBack, onExpand, onClose }: PlayerProps & { engine: Engine }) {
   const [tab, setTab] = useState<Tab>(() => (lastTab === 'video' && !(song.hasVideo && song.paths.video) ? 'lyrics' : lastTab));
   useEffect(() => { lastTab = tab; }, [tab]);
   const [find, setFind] = useState('');
@@ -105,6 +104,8 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
   const [mark, setMark] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
   const timeRef = useRef<HTMLSpanElement>(null);
   const duration = engine.duration || song.durationMs / 1000;
+  /** The full mix is here; the stems are still being made, so there is nothing to separate. */
+  const stemsPending = song.stem === 'partial' || song.stems.length === 0;
   const looping = !!engine.loop;
   const [mode, setMode] = useState<LyricMode>(() => { const m = readPref<LyricMode>('mode', 'pure'); return m in LYRIC_MODES ? m : 'pure'; });
   const raw = cuesFor(mode, data, song.paths, dataErrors);
@@ -235,19 +236,25 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
 
   useEffect(() => {
     let alive = true;
-    void loadSongData(song, (part) => { if (alive) setData((d) => ({ ...d, ...part })); }, updatedAt)
+    void loadSongData(song, (part) => { if (alive) setData((d) => ({ ...d, ...part })); })
       .then((f) => { if (alive) setDataErrors(f); });
     return () => { alive = false; };
-  }, [song, updatedAt]);
+  }, [song]);
 
   useEffect(() => {
     const abort = new AbortController();
+    // a partial song has no stems to fetch: the MP3 is the whole song, and the rest of the
+    // page (words, waveform, loops, video) does not need them
+    if (song.stem === 'partial' || song.stems.length === 0) {
+      setLoad({ progress: 1 });
+      return () => abort.abort();
+    }
     setLoad({ progress: 0 });
-    loadStems(engine.ctx, song, updatedAt, abort.signal, (progress) => setLoad({ progress }))
+    loadStems(engine.ctx, song, abort.signal, (progress) => setLoad({ progress }))
       .then(({ buffers, fromCache }) => {
         if (abort.signal.aborted) return;
         engine.setBuffers(buffers);
-        writeSong(song.slug, { version: updatedAt });
+        writeSong(song.slug, { version: versionFor(song) });
         setLoad({ progress: 1, fromCache });
       })
       .catch((e) => {
@@ -256,7 +263,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
         setLoad({ progress: 0, error: e instanceof Error ? e.message : String(e) });
       });
     return () => abort.abort();
-  }, [engine, song, updatedAt, attempt]);
+  }, [engine, song, attempt]);
 
   const toggle = () => {
     unlockAudio();
@@ -411,7 +418,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
         <div className="mini" style={artStyle} data-idle={idle || undefined}>
           <div className="mini-row">
           <button className="mini-open" onClick={onExpand} aria-label={`Open ${song.title}`}>
-            <span className="cover">{!engine.ready && !load.error && <Listener mini progress={load.progress} />}</span>
+            <span className="cover">{!engine.ready && !stemsPending && !load.error && <Listener mini progress={load.progress} />}</span>
             <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
           </button>
           <button className="icon mini-skip" onClick={previous} aria-label="Previous song"><Icon name="prev" /></button>
@@ -435,7 +442,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
             {songs.map((s, i) => (
               <li key={s.slug} hidden={!!needle && !`${s.title} ${s.artist}`.toLowerCase().includes(needle)}>
                 <button className={s.slug === song.slug ? 'on' : ''} onClick={() => { if (s.slug !== song.slug) onSelect(s.slug, true); }}>
-                  <Cover slug={s.slug} index={i} />
+                  <Cover slug={s.slug} index={i} stem={s.stem} />
                   <span className="who"><strong>{s.title}</strong><small>{s.artist}</small></span>
                 </button>
               </li>
@@ -473,10 +480,14 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
         </section>
 
         <aside className="aside">
-          {hasVideo && <Video engine={engine} path={song.paths.video!} version={updatedAt} onToggle={toggle}
-            loading={load.progress} ready={engine.ready || !!load.error} />}
+          {hasVideo && <Video engine={engine} path={song.paths.video!} version={versionFor(song)} onToggle={toggle}
+            loading={load.progress} ready={engine.ready || stemsPending || !!load.error} />}
           <div className="side-tabs">{tabs.filter(([id]) => id !== 'lyrics' && id !== 'video').map((t) => tabButton(t, pane === t[0]))}</div>
-          <div className="pane pane-mixer"><Mixer engine={engine} stems={song.stems} /></div>
+          <div className="pane pane-mixer">
+            {stemsPending
+              ? <p className="stems-pending">Full mix · Stems pending</p>
+              : <Mixer engine={engine} stems={song.stems} />}
+          </div>
           <div className="pane pane-practice">
             <section aria-label="A-B loop">
               <h2>A–B loop</h2>
@@ -510,7 +521,7 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
               </div>
             </section>
           </div>
-          <div className="pane pane-files"><Downloads song={song} version={updatedAt} /></div>
+          <div className="pane pane-files"><Downloads song={song} /></div>
         </aside>
 
         <footer className="bar" data-idle={idle || undefined}>
@@ -550,8 +561,10 @@ function PlayerView({ engine, song, songs, updatedAt, minimized, jump, onJumped,
             {iconButton('Repeat this line', 'line', repeatLine, repeatingLine)}
             {iconButton('Queue', 'queue', () => setPanel('queue'))}
           </div>
-          <div className={`status ${engine.ready && !load.error && !dataErrors.length ? 'sr' : ''}`} role="status">
-            {load.error ? (
+          <div className={`status ${(engine.ready || stemsPending) && !load.error && !dataErrors.length ? 'sr' : ''}`} role="status">
+            {stemsPending ? (
+              <span>Full mix · Stems pending</span>
+            ) : load.error ? (
               <>Couldn’t load the stems ({load.error}). <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Retry</button></>
             ) : !engine.ready ? (
               <><Listener mini progress={load.progress} /><progress value={load.progress} max={1} /> {engine.output === 'deck' ? 'Playing the full mix · loading stems' : 'Loading stems…'} {Math.round(load.progress * 100)}%</>

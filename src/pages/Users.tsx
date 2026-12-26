@@ -493,7 +493,7 @@ export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange, 
                 <li key={t.slug}>
                   <button type="button" className="track"
                     onClick={() => onPlay(song.slug, data.topSongs.filter((x) => songOf(x.slug)).map((x) => x.slug))}>
-                    <Cover slug={song.slug} index={songs.indexOf(song)} />
+                    <Cover slug={song.slug} index={songs.indexOf(song)} stem={song.stem} />
                     <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
                   </button>
                   <SongStatBar slug={t.slug} />

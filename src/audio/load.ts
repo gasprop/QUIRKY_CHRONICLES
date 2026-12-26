@@ -6,7 +6,7 @@ import { download } from './downloads';
 export interface LoadResult { buffers: Record<string, AudioBuffer>; fromCache: number }
 
 export async function loadStems(
-  ctx: BaseAudioContext, song: Song, updatedAt: string, signal: AbortSignal, onProgress: (frac: number) => void,
+  ctx: BaseAudioContext, song: Song, signal: AbortSignal, onProgress: (frac: number) => void,
 ): Promise<LoadResult> {
   if (import.meta.env.VITE_USE_MOCK === '1') {
     const slow = (window as { __stemMs?: number }).__stemMs ?? 0;
@@ -17,10 +17,10 @@ export async function loadStems(
     signal.throwIfAborted();
     return { buffers: (await import('../mock/mock')).mockBuffers(ctx, song), fromCache: 0 };
   }
-  updatedAt = versionFor(song.slug, updatedAt);
-  if (navigator.onLine) void cachePrune(song.slug, updatedAt);
+  const version = versionFor(song);
+  if (navigator.onLine) void cachePrune(song.slug, version);
   // the download is nine tenths of the bar, unpacking the rest
-  const { bytes, fromCache } = await download(song, updatedAt, signal, (f) => onProgress(f * 0.9));
+  const { bytes, fromCache } = await download(song, version, signal, (f) => onProgress(f * 0.9));
   let decoded = 0;
   const entries = await Promise.all(
     song.stems.map(async (name, i) => {

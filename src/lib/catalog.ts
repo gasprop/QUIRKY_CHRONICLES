@@ -1,6 +1,6 @@
 import { BASE_URL } from '../config';
 import { cacheGet } from './cache';
-import { fileKey, versionFor } from './offline';
+import { fileKey, songVersion, versionFor } from './offline';
 import { readPref, writePref } from './prefs';
 import type { Catalog, Checkpoint, LyricCue, Peaks, Song } from './types';
 
@@ -18,16 +18,26 @@ export function freshUrl(path: string, version: string): string {
   return version ? `${mediaUrl(path)}?v=${encodeURIComponent(version)}` : mediaUrl(path);
 }
 
-/** Keeps well-formed songs only, so one half-uploaded entry cannot break the whole list. */
+/** True when the entry has every stem it claims, so the mixer can be offered. */
+export function hasStems(song: Song): boolean {
+  return song.stems.length > 0 && song.stems.every((n) => typeof song.paths.stems?.[n] === 'string');
+}
+
+/**
+ * Keeps well-formed songs only, so one half-uploaded entry cannot break the whole list.
+ * A song whose stems are still being separated (`stem: "partial"`) is well-formed too: it has a
+ * full mix to play, and the rest of the page — waveform, words, loops, video, downloads — needs
+ * nothing else. Only an entry with no audio at all is dropped.
+ */
 export function parseCatalog(raw: unknown): Catalog {
   const c = raw as Partial<Catalog> | null;
   if (!c || !Array.isArray(c.songs)) throw new Error('catalog.json has no "songs" array');
-  const songs = c.songs.filter(
-    (s): s is Song =>
-      !!s && typeof s.slug === 'string' && !!s.paths?.stems &&
-      Array.isArray(s.stems) && s.stems.length > 0 &&
-      s.stems.every((n) => typeof s.paths.stems[n] === 'string'),
-  );
+  const songs = c.songs.flatMap((s): Song[] => {
+    if (!s || typeof s.slug !== 'string' || !s.paths) return [];
+    const paths = { ...s.paths, stems: s.paths.stems ?? {} };
+    const entry = { ...s, paths, stems: Array.isArray(s.stems) ? s.stems : [] } as Song;
+    return hasStems(entry) || entry.paths.mp3 ? [entry] : [];
+  });
   return { version: c.version ?? 1, updatedAt: c.updatedAt ?? '', songs };
 }
 
@@ -60,7 +70,7 @@ async function getJson<T>(path: string): Promise<T> {
 
 export interface SongData { peaks: Peaks | null; lyrics: LyricCue[]; pure?: LyricCue[]; practice?: LyricCue[]; checkpoints: Checkpoint[] }
 
-export async function loadSongData(song: Song, onPart: (part: Partial<SongData>) => void, updatedAt = ''): Promise<string[]> {
+export async function loadSongData(song: Song, onPart: (part: Partial<SongData>) => void): Promise<string[]> {
   if (import.meta.env.VITE_USE_MOCK === '1') {
     onPart((await import('../mock/mock')).mockSongData(song));
     return [];
@@ -72,7 +82,7 @@ export async function loadSongData(song: Song, onPart: (part: Partial<SongData>)
       let value: T;
       try { value = await getJson<T>(path); }
       catch (e) { // offline: the saved copy
-        const bytes = await cacheGet(fileKey(song.slug, versionFor(song.slug, updatedAt), path));
+        const bytes = await cacheGet(fileKey(song.slug, versionFor(song), path));
         if (!bytes) throw e;
         value = JSON.parse(new TextDecoder().decode(bytes)) as T;
       }
@@ -92,8 +102,8 @@ export async function loadSongData(song: Song, onPart: (part: Partial<SongData>)
 
 const lyricCache = new Map<string, Promise<LyricCue[]>>();
 /** Just the words of a song, for searching. A song that fails to load is simply not searched. */
-export function loadLyrics(song: Song, updatedAt: string): Promise<LyricCue[]> {
-  const key = `${song.slug}:${updatedAt}`;
+export function loadLyrics(song: Song): Promise<LyricCue[]> {
+  const key = `${song.slug}:${songVersion(song)}`;
   let hit = lyricCache.get(key);
   if (!hit) {
     hit = (async () => {
@@ -102,7 +112,7 @@ export function loadLyrics(song: Song, updatedAt: string): Promise<LyricCue[]> {
       await loadSongData({ ...song, paths: { ...song.paths, peaks: null, checkpoints: null, lyricsPractice: null } }, (part) => {
         if (part.pure) pure = part.pure;
         if (part.lyrics) long = part.lyrics;
-      }, updatedAt).then((failed) => { if (failed.length) lyricCache.delete(key); });
+      }).then((failed) => { if (failed.length) lyricCache.delete(key); });
       return pure?.length ? pure : long;
     })();
     lyricCache.set(key, hit);

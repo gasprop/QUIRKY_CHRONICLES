@@ -13,7 +13,7 @@ export function SongCard({ song, index, onOpen }: { song: Song; index: number; o
     <div className="card">
     <a className="song" href={songPath(song.slug)} title={`${song.title} — ${song.artist}`} onClick={(e) => inApp(e, () => onOpen(song.slug))}>
       <span className="art">
-        <Cover slug={song.slug} index={index} title={song.title} />
+        <Cover slug={song.slug} index={index} title={song.title} stem={song.stem} />
         {liked && <span className="liked" role="img" aria-label="Favourite"><Icon name="heartFull" size={15} /></span>}
         <span className="disc"><Icon name="play" size={18} /></span>
       </span>

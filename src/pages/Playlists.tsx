@@ -443,7 +443,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
               className="track"
               onClick={() => selecting ? setSelected((s) => s.includes(song.slug) ? s.filter((x) => x !== song.slug) : [...s, song.slug]) : onPlay(song.slug, shownSlugs)}
             >
-              <Cover slug={song.slug} index={index} />
+              <Cover slug={song.slug} index={index} stem={song.stem} />
               <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
             </button>
             {current === song.slug && <span className="eq" aria-label="Playing now"><i /><i /><i /></span>}
@@ -561,7 +561,7 @@ function AddSongs({ songs, existing, title, onClose, onAdd }: { songs: Song[]; e
         {pool.map((s) => (
           <label key={s.slug} className="pick-row">
             <input type="checkbox" checked={picked.includes(s.slug)} onChange={() => toggle(s.slug)} />
-            <Cover slug={s.slug} index={indexOf.get(s.slug) ?? 0} />
+            <Cover slug={s.slug} index={indexOf.get(s.slug) ?? 0} stem={s.stem} />
             <span className="who"><strong>{s.title}</strong><small>{s.artist}</small></span>
           </label>
         ))}

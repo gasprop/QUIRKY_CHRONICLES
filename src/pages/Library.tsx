@@ -17,13 +17,13 @@ let remembered: LibraryView = { by: 'songs', query: '', filter: 'all', sort: 'ne
 
 interface Props {
   songs: Song[];
-  updatedAt: string;
+  /** the catalogue's date is no longer needed: each song carries its own version */
   onOpen: (slug: string, context: string[]) => void;
   onOpenAt: (slug: string, at: number, context: string[]) => void;
 }
 
 /** Lines sung in any song that contain the words typed. */
-function LyricResults({ songs, updatedAt, query, onOpenAt }: Omit<Props, 'onOpen'> & { query: string }) {
+function LyricResults({ songs, query, onOpenAt }: Omit<Props, 'onOpen'> & { query: string }) {
   const [found, setFound] = useState<{ query: string; done: number; hits: { song: Song; index: number; lines: Hit[] }[] }>({ query: '', done: 0, hits: [] });
   useEffect(() => {
     if (plain(query).length < 2) return;
@@ -34,7 +34,7 @@ function LyricResults({ songs, updatedAt, query, onOpenAt }: Omit<Props, 'onOpen
       const worker = async () => {
         while (alive && next < songs.length) {
           const index = next++;
-          const lines = searchLyrics(await loadLyrics(songs[index], updatedAt), query);
+          const lines = searchLyrics(await loadLyrics(songs[index]), query);
           if (lines.length) hits.push({ song: songs[index], index, lines });
           done++;
           if (alive) setFound({ query, done, hits: [...hits].sort((a, b) => b.index - a.index) });
@@ -43,7 +43,7 @@ function LyricResults({ songs, updatedAt, query, onOpenAt }: Omit<Props, 'onOpen
       for (let i = 0; i < 4; i++) void worker();
     }, 200);
     return () => { alive = false; clearTimeout(timer); };
-  }, [songs, updatedAt, query]);
+  }, [songs, query]);
 
   if (plain(query).length < 2) return <p className="muted">Type a few words you remember from a song. Tap a result to hear it from that line.</p>;
   const current = found.query === query;
@@ -55,7 +55,7 @@ function LyricResults({ songs, updatedAt, query, onOpenAt }: Omit<Props, 'onOpen
       <ul className="hits">
         {current && found.hits.map(({ song, index, lines }) => (
           <li key={song.slug}>
-            <Cover slug={song.slug} index={index} />
+            <Cover slug={song.slug} index={index} stem={song.stem} />
             <div>
               <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
               {lines.map((l) => (
@@ -73,7 +73,7 @@ function LyricResults({ songs, updatedAt, query, onOpenAt }: Omit<Props, 'onOpen
 
 const PAGE = 72;
 
-export function Library({ songs, updatedAt, onOpen, onOpenAt }: Props) {
+export function Library({ songs, onOpen, onOpenAt }: Props) {
   const [view, setView] = useState(remembered);
   const [visible, setVisible] = useState(PAGE);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -128,7 +128,7 @@ export function Library({ songs, updatedAt, onOpen, onOpenAt }: Props) {
             aria-label={view.by === 'songs' ? 'Search songs' : 'Search lyrics'} value={view.query} onChange={(e) => update({ query: e.target.value })} />
         </div>
       </div>
-      {view.by === 'lyrics' ? <LyricResults songs={songs} updatedAt={updatedAt} query={view.query} onOpenAt={onOpenAt} /> : (
+      {view.by === 'lyrics' ? <LyricResults songs={songs} query={view.query} onOpenAt={onOpenAt} /> : (
         <>
           <div className="filters">
             <div role="group" aria-label="Filter">
