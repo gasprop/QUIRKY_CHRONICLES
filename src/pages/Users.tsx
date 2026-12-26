@@ -257,9 +257,9 @@ export function UserPage({ username, songs, navigate }: {
         <Avatar user={user} size={104} />
         <div>
           <h1>{user.name} {user.isOfficial && <FounderBadge />}</h1>
-          <p className="muted">@{user.username}{since ? ` · Joined ${since}` : ''}</p>
+          <p className="muted profile-handle">@{user.username}{since ? ` · Joined ${since}` : ''}</p>
           <ProfileBadges badges={badges ?? []} />
-          <p className="muted small">
+          <p className="muted small profile-stats">
             <button type="button" className="stat-btn" aria-expanded={openList === 'followers'}
               onClick={() => setOpenList(openList === 'followers' ? null : 'followers')}>{followers} followers</button>
             {' · '}
@@ -267,7 +267,7 @@ export function UserPage({ username, songs, navigate }: {
               onClick={() => setOpenList(openList === 'following' ? null : 'following')}>{stats.following} following</button>
             {stats.plays > 0 && <> · {stats.plays} plays · {fmtHours(stats.seconds)} listened</>}
           </p>
-          <div className="row wrap">
+          <div className="row wrap profile-actions">
             {isMe ? (
               <>
                 <button type="button" className="btn ghost" onClick={() => setEditing(true)}>

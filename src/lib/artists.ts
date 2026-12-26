@@ -21,6 +21,7 @@ export const ARTIST_ART = [
   'dominic-fike', 'radwimps', 'altamash-faridi', 'jyotica-tangri', 'abdul-hannan',
   'adil', 'alisoomromusic', 'ashish-bhatia', 'bharath', 'khan', 'lashari', 'madhurxo',
   'noor', 'omkar-singh', 'praagya',
+  'rovalio', 'shanzy-sial', 'sumedha-karmahe', 'toaka', 'toorjo-dey', 'sufr',
   // Singers the catalogue has no song by yet: the artwork is on disk and the slug is what
   // `artistSlug()` will make of their name, so the first song that credits them shows a face
   // without anyone touching this file again.
@@ -62,7 +63,7 @@ const ARTIST_ART_ALIAS: Record<string, string> = {
 };
 
 /** Bump when the portraits are replaced — images are cached as immutable for a year. */
-const ARTIST_ART_VERSION = 14;
+const ARTIST_ART_VERSION = 15;
 
 export function artistArtUrl(name: string): string | null {
   const slug = artistSlug(name);

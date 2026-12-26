@@ -260,7 +260,7 @@ progress { accent-color: var(--red); width: 110px; }
    hold six labels plus the brand. */
 .nav nav { display: flex; gap: 4px; flex: 0 1 auto; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .nav nav::-webkit-scrollbar { display: none; }
-.nav nav a { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 6px; height: 36px; padding: 0 13px; border-radius: 99px; font-size: .84rem; font-weight: 700; }
+.nav nav a { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 6px; height: 36px; padding: 0 13px; border-radius: 99px; font-size: .84rem; font-weight: 700; white-space: nowrap; }
 .nav nav a:hover { background: #1c2b2912; }
 .nav nav a.on { background: var(--ink); color: var(--cream); }
 .app { padding-top: var(--nav); }
@@ -605,23 +605,25 @@ video { display: block; width: 100%; max-height: 34dvh; aspect-ratio: 16 / 9; bo
   .nav .brand span { display: none; }
   .nav { padding-inline: 14px; gap: 6px; }
   .nav[data-floating]::before { inset: 2px 6px; }
-  .nav nav { flex: 1 1 auto; gap: 2px; scroll-snap-type: x proximity; }
+  /* the strip shares its width evenly between the destinations, so the buttons sit as one
+     balanced row instead of bunching to the left and leaving a hole before the account */
+  .nav nav { flex: 1 1 auto; gap: 2px; justify-content: space-between; }
   .nav nav a {
-    scroll-snap-align: center;
-    flex-direction: column; justify-content: center; gap: 1px;
-    height: 42px; min-width: 58px; padding: 0 6px; border-radius: 14px; font-size: .62rem;
+    flex: 1 1 0; min-width: 0; overflow: hidden;
+    flex-direction: column; justify-content: center; gap: 1px; text-align: center;
+    height: 42px; padding: 0 2px; border-radius: 14px; font-size: .62rem;
   }
   .nav nav a.to-home { display: none; }
   .np-actions .icon.wide { display: none; }
 }
 /* the smallest phones: tighten before we scroll */
 @media (max-width: 430px) {
-  .nav nav a { min-width: 48px; padding: 0 4px; font-size: .58rem; }
+  .nav nav a { font-size: .57rem; padding: 0 1px; }
   .nav .brand img { width: 24px; height: 24px; }
 }
 /* the narrowest phones */
 @media (max-width: 360px) {
-  .nav nav a { min-width: 52px; padding: 0 3px; }
+  .nav nav a { font-size: .54rem; padding: 0 1px; }
   .bar { padding-inline: 8px; }
   .controls .icon { width: 34px; }
   .controls .play { width: 44px; height: 44px; }
@@ -1118,4 +1120,33 @@ p.who { padding: 0 4px; }
 @media (prefers-reduced-motion: reduce) {
   .apps-card > a, .apps-card > a:hover { translate: none; transition: none; }
   .apps-more svg { transition: none; }
+}
+
+/* ---------------------------------------------------------------------------------------
+   A profile on a phone. Kept at the end of the sheet so it wins over the desktop
+   `.profile-head { display: flex }` further up, which a media query does not outrank:
+   the picture and the name share the first line, and everything that needs room — badges,
+   counts, the follow button — runs the full width underneath, so no column is left standing
+   empty beside the avatar.
+   --------------------------------------------------------------------------------------- */
+@media (max-width: 560px) {
+  /* A profile on a phone: the picture and the name share the first line, and everything that
+     needs room — badges, counts, the follow button — runs the full width underneath, so no
+     column is left standing empty beside the avatar. */
+  .profile-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 4px;
+    align-items: center;
+  }
+  .profile-head > div { display: contents; }
+  .profile-head .avatar { grid-column: 1; grid-row: 1 / span 2; width: 78px !important; height: 78px !important; align-self: center; }
+  .profile-head h1 { grid-column: 2; align-self: end; font-size: 1.9rem; line-height: 1.05; overflow-wrap: anywhere; }
+  .profile-head .profile-handle { grid-column: 2; align-self: start; }
+  .profile-head .profile-badges { grid-column: 1 / -1; margin-top: 6px; }
+  .profile-head .profile-stats { grid-column: 1 / -1; margin: 2px 0 0; }
+  .profile-head .profile-actions { grid-column: 1 / -1; margin-top: 10px; gap: 8px; }
+  .profile-head .profile-actions .btn { flex: 1 1 auto; justify-content: center; min-height: 40px; }
+  .profile-head .auth-code { grid-column: 1 / -1; }
 }
