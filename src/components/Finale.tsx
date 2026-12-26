@@ -85,7 +85,11 @@ export function Finale() {
           <Line text="PLAY IT" className="far" />
           <Line text="AGAIN" className="near" />
         </h2>
-        <img src="/listener.webp" width={832} height={1200} loading="lazy" decoding="async" alt="Man in red headphones sitting on a speaker with a guitar, eyes closed" />
+        <picture style={{ display: 'contents' }}>
+          <source type="image/avif" srcSet="/listener-640.avif 640w" sizes="(max-width: 700px) 82vw, 480px" />
+          <img src="/listener-640.webp" srcSet="/listener-640.webp 640w, /listener.webp 832w" sizes="(max-width: 700px) 82vw, 480px"
+            width={832} height={1200} loading="lazy" decoding="async" alt="Man in red headphones sitting on a speaker with a guitar, eyes closed" />
+        </picture>
         <p className="finale-note"><span className="eyebrow">End of side A</span>Flip the record. There is more in the vault.</p>
         <button className="cta" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}>Back to top <span aria-hidden="true">↑</span></button>
       </div>

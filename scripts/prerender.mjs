@@ -10,13 +10,23 @@
  * Nothing here needs a browser: the body is built from the catalogue the same way the
  * sitemap is, so the build stays fast.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { notFoundPage } from './not-found.mjs';
 
 const SITE = (process.env.SITE_URL || 'https://stemv.in').replace(/\/+$/, '');
 const BRAND = 'Stem Vault';
 const CATALOG = process.env.CATALOG_URL || 'https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault/resolve/main/catalog.json';
 const shell = readFileSync('dist/index.html', 'utf8');
+
+/* The display face is discovered only after the stylesheet is parsed; saying so up front
+ * takes a whole round trip out of the first paint. Same for the hero illustration. */
+const assets = existsSync('dist/assets') ? readdirSync('dist/assets') : [];
+const anton = assets.find((f) => /^anton-.*\.woff2$/.test(f));
+const fontPreload = anton
+  ? `<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/${anton}" />`
+  : '';
+const heroPreload = `<link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="/character-420.avif 420w, /character-720.avif 720w, /character-981.avif 981w" imagesizes="(max-width: 560px) 72vw, (max-width: 900px) 42vw, 360px" />`;
 
 /* ------------------------------------------------------------------ catalogue */
 
@@ -163,7 +173,6 @@ pages.push({
     title: 'Stem Vault — pull any song apart',
     description: DEFAULT_DESCRIPTION,
     path: '/',
-    preload: '<link rel="preload" as="image" href="/character.webp" fetchpriority="high" />',
     json: website,
   }),
 });
@@ -265,7 +274,7 @@ for (const page of pages) {
     .replace(/<meta name="robots"[^>]*>/, '')
     .replace(/<meta (?:property|name)="(?:og|twitter):[^"]*"[^>]*>/g, '')
     .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '')
-    .replace('</head>', `${page.head}</head>`)
+    .replace('</head>', `${fontPreload}${page.path === '/' ? heroPreload : ''}${page.head}</head>`)
     .replace('<div id="root"></div>', `<div id="root">${page.body}</div>`);
   const file = join('dist', page.path.replace(/^\//, ''), 'index.html');
   mkdirSync(dirname(file), { recursive: true });
@@ -274,14 +283,6 @@ for (const page of pages) {
 }
 
 /* A real 404: Vercel serves this with a 404 status when nothing matches. */
-const notFound = shell
-  .replace(/<title>[^<]*<\/title>/, '<title>Page not found · Stem Vault</title>')
-  .replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="noindex,follow" />')
-  .replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${SITE}/library" />`)
-  .replace(
-    '<div id="root"></div>',
-    `<div id="root">${pre('<h1>Page not found</h1><p>That page is not in the vault.</p><p><a href="/library">Open the library</a> · <a href="/">Home</a></p>')}</div>`,
-  );
-writeFileSync('dist/404.html', notFound);
+writeFileSync('dist/404.html', notFoundPage({ site: SITE, font: anton ? `/assets/${anton}` : '' }));
 
 console.log(`prerender: ${written} pages + 404 (${songs.length} songs in the catalogue)`);

@@ -21,6 +21,7 @@ import { DiscoverPage, UserPage } from './pages/Users';
 import { FeedPage } from './pages/Feed';
 import { LoginPage, SharedPlaylistPage } from './pages/Shared';
 import { AuthSheetHost, MoveOfferHost } from './components/AccountSheets';
+import { Lost } from './components/Lost';
 
 type State =
   | { status: 'loading' }
@@ -134,12 +135,7 @@ export function App() {
       </div>
     ) : null;
 
-  const lost = (heading: string) => (
-    <main className="page notice">
-      <h2>{heading}</h2>
-      <button className="btn" onClick={() => navigate('/library')}>Go to the library</button>
-    </main>
-  );
+  const lost = (note?: string) => <Lost note={note} navigate={navigate} />;
 
   const listed = (content: ReactNode) => (gate ? <main className="page">{gate}</main>
     : state.status === 'loading' ? (
@@ -174,9 +170,9 @@ export function App() {
     page = gate ? <main className="page">{gate}</main>
       : state.status === 'loading' ? (
         <main className="skeleton" aria-busy="true" aria-label="Loading song"><div className="bone line" /><div className="bone stage-bone" /><div className="bone bar-bone" /></main>
-      ) : now ? null : lost('That song isn’t in the vault');
+      ) : now ? null : lost('That song isn’t in the vault.');
   } else {
-    page = lost('Page not found');
+    page = lost();
   }
 
   return (

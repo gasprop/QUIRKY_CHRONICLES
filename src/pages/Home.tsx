@@ -10,6 +10,8 @@ import { lastHeard } from '../lib/prefs';
 import { inApp, songPath } from '../lib/router';
 import type { Song } from '../lib/types';
 
+const HERO_SIZES = '(max-width: 560px) 72vw, (max-width: 900px) 42vw, 360px';
+
 /**
  * A printed tape of titles crossing the page (tap one to play it).
  * It is decoration for a screen reader and the keyboard; the same songs are listed properly further down.
@@ -65,11 +67,14 @@ export function Home({ songs, loaded, onOpen, onLoad, goLibrary }: { songs: Song
           <p className="eyebrow">Stems · Loops · Lyrics</p>
         </div>
         <h1 aria-label="Stem Vault"><span>STEM</span><span>VAULT</span></h1>
-        <img className={`character ${risen ? 'in' : ''}`} src={CHARACTER_IMAGE} alt="Woman in red headphones holding a vinyl record"
-          srcSet="/character-480.webp 480w, /character-720.webp 720w, /character.webp 981w"
-          sizes="(max-width: 560px) 72vw, (max-width: 900px) 42vw, 360px"
-          width={981} height={1300} decoding="async" fetchPriority="high"
-          ref={(el) => { if (el && !risen) el.decode().catch(() => {}).then(() => requestAnimationFrame(() => setRisen(true))); }} />
+        <picture style={{ display: 'contents' }}>
+          <source type="image/avif" srcSet="/character-420.avif 420w, /character-720.avif 720w, /character-981.avif 981w" sizes={HERO_SIZES} />
+          <img className={`character ${risen ? 'in' : ''}`} src={CHARACTER_IMAGE} alt="Woman in red headphones holding a vinyl record"
+            srcSet="/character-420.webp 420w, /character-720.webp 720w, /character.webp 981w"
+            sizes={HERO_SIZES}
+            width={981} height={1300} decoding="async" fetchPriority="high"
+            ref={(el) => { if (el && !risen) el.decode().catch(() => {}).then(() => requestAnimationFrame(() => setRisen(true))); }} />
+        </picture>
         <a className="cta" href="/library" onClick={(e) => inApp(e, goLibrary)}>Open library <span aria-hidden="true">↗</span></a>
       </section>
       {top && (

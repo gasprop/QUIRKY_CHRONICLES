@@ -227,7 +227,12 @@ export function bootAccount() {
     .catch(() => { setSessionReady(); /* local-only mode stays exactly as before */ });
 }
 
-bootAccount();
+/* After the first frame, not before it: the session check is a courtesy, never a gate on
+ * the page appearing, and it should not share the first paint's bandwidth. */
+const soon = (fn: () => void) => (typeof requestAnimationFrame === 'function'
+  ? requestAnimationFrame(() => { setTimeout(fn, 0); })
+  : setTimeout(fn, 120));
+soon(bootAccount);
 
 // ---------- quiet listening records & song like counts ----------
 

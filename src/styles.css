@@ -961,3 +961,40 @@ p.who { padding: 0 4px; }
   .artist-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 16px 10px; }
   .artist-row li { width: 78px; }
 }
+
+/* ------------------------------------------------ nothing here: the 404 in the app */
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes spin { to { rotate: 360deg; } }
+.lost { --d: min(30vw, 44vh); display: grid; justify-items: center; gap: clamp(12px, 2.2vw, 22px); padding: clamp(18px, 5vw, 48px) 0 clamp(28px, 5vw, 56px); text-align: center; }
+.lost-big { display: flex; align-items: center; justify-content: space-between; width: 100%; padding-inline: clamp(0px, .5vw, 10px); rotate: -1.4deg; }
+.lost-d { font: 400 var(--d)/.8 var(--display); letter-spacing: -.02em; color: var(--ink); text-shadow: .032em .026em 0 rgba(164, 61, 48, .6); }
+.lost-d.ghost { color: transparent; -webkit-text-stroke: .021em var(--ink); text-shadow: none; }
+.lost-vinyl { position: relative; flex: 0 0 auto; width: calc(var(--d) * .8); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; animation: spin 7s linear infinite;
+  background: repeating-radial-gradient(circle at 50% 50%, #212b28 0 1.5px, #2b3633 1.5px 4px), radial-gradient(circle at 50% 50%, #1c2b29 0 40%, #101917 100%);
+  box-shadow: 0 0 0 2px #0e1614, 0 22px 38px -22px rgba(28, 43, 41, .7), inset 0 0 48px rgba(0, 0, 0, .55); }
+.lost-vinyl::before { content: ""; position: absolute; inset: 0; border-radius: 51%; mix-blend-mode: screen;
+  background: conic-gradient(from 0deg, transparent 0 12%, rgba(243, 239, 228, .2) 22%, transparent 34% 100%); }
+.lost-vinyl i { width: 33%; aspect-ratio: 1; border-radius: 50%; position: relative; background: radial-gradient(circle at 40% 35%, #fbf7ec, #e2dac4); box-shadow: 0 0 0 1px #0e1614, 0 4px 10px rgba(0, 0, 0, .35); }
+.lost-vinyl i::after { content: ""; position: absolute; inset: 42%; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
+.lost-big:hover .lost-vinyl { animation-duration: 1.6s; }
+.lost-cap { display: inline-flex; align-items: center; gap: .7em; font-size: clamp(10px, 1.4vw, 12px); font-weight: 800; letter-spacing: .26em; text-transform: uppercase; color: var(--muted); }
+.lost-cap::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--red); flex: 0 0 auto; }
+.lost-line { font-size: clamp(1rem, 2.1vw, 1.25rem); font-weight: 500; max-width: 32ch; text-wrap: balance; }
+.lost-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.lost-pill { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px; border-radius: 99px; font-size: .92rem; font-weight: 700; border: 0; transition: transform .18s, background .18s, border-color .18s; }
+.lost-pill:hover { transform: translateY(-2px); }
+.lost-pill.solid { background: var(--ink); color: var(--cream); }
+.lost-pill.solid:hover { background: var(--forest); }
+.lost-pill.ghost { background: transparent; border: 1.5px solid rgba(28, 43, 41, .35); color: var(--ink); }
+.lost-pill.ghost:hover { border-color: var(--ink); }
+.lost-pill span { font-size: 1.1rem; line-height: 1; }
+@media (max-width: 420px) {
+  .lost { --d: min(32vw, 42vh); }
+  .lost-cap { font-size: 9px; letter-spacing: .16em; }
+  .lost-acts { width: 100%; }
+  .lost-pill { flex: 1 1 auto; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lost-vinyl { animation: none; }
+  .lost-pill:hover, .lost-big { transform: none; rotate: none; }
+}
