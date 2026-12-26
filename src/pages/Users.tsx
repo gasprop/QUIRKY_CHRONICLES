@@ -267,6 +267,8 @@ export function UserPage({ username, songs, navigate }: {
               onClick={() => setOpenList(openList === 'following' ? null : 'following')}>{stats.following} following</button>
             {stats.plays > 0 && <> · {stats.plays} plays · {fmtHours(stats.seconds)} listened</>}
           </p>
+        </div>
+        <div className="profile-side">
           <div className="row wrap profile-actions">
             {isMe ? (
               <>
