@@ -147,17 +147,29 @@ interface ServerLibrary {
 const localHasData = () => playlists.get().length > 0 || getFavourites().size > 0 || history.get().length > 0;
 const serverIsEmpty = (lib: ServerLibrary) => !lib.playlists?.length && !lib.favourites?.length && !lib.history?.length;
 
+/**
+ * Folds the account's copy of the library into this device's. The server keeps names, songs,
+ * covers and visibility; it knows nothing about which playlists this device has pinned, so the
+ * pin is carried across from the local list — otherwise every sync silently unpins them.
+ */
+export function mergeLibraryPlaylists(
+  local: Playlist[],
+  fromServer: (Playlist & { serverId?: string })[],
+): Playlist[] {
+  const pins = new Map(local.map((p) => [p.id, p.pinnedAt]));
+  const merged = fromServer.map((p) => ({
+    id: p.id, name: p.name, slugs: p.slugs ?? [], cover: p.cover,
+    visibility: p.visibility, pub: p.serverId, originBy: p.originBy ?? null,
+    updatedAt: p.updatedAt, pinnedAt: pins.get(p.id),
+  }));
+  const known = new Set(merged.map((p) => p.id));
+  return [...merged, ...local.filter((p) => !known.has(p.id))];
+}
+
 function applyLibrary(lib: ServerLibrary) {
   applying = true;
   try {
-    const fromServer = (lib.playlists ?? []).map((p) => ({
-      id: p.id, name: p.name, slugs: p.slugs ?? [], cover: p.cover,
-      visibility: p.visibility, pub: p.serverId, originBy: p.originBy ?? null,
-      updatedAt: p.updatedAt,
-    }));
-    const known = new Set(fromServer.map((p) => p.id));
-    const localOnly = playlists.get().filter((p) => !known.has(p.id));
-    playlists.set([...fromServer, ...localOnly]);
+    playlists.set(mergeLibraryPlaylists(playlists.get(), lib.playlists ?? []));
 
     const favs = [...new Set([...(lib.favourites ?? []), ...getFavourites()])];
     if (favs.join() !== [...getFavourites()].join()) setFavourites(favs);

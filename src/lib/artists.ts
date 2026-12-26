@@ -12,6 +12,11 @@ export const ARTIST_ART = [
   'arpit-bala', 'abeer-arora', 'navjot-ahuja', 'jalraj', 'jvstsayin',
   'saaheal', 'saim-bhat', 'afusic',
   'banjaare', 'armaan-khan',
+  // Singers the catalogue has no song by yet: the artwork is on disk and the slug is what
+  // `artistSlug()` will make of their name, so the first song that credits them shows a face
+  // without anyone touching this file again.
+  'a-r-rahman', 'sunidhi-chauhan', 'neha-kakkar', 'darshan-raval', 'diljit-dosanjh',
+  'karan-aujla', 'divine', 'anuv-jain', 'prateek-kuhad', 'b-praak',
 ] as const;
 
 /**
@@ -34,7 +39,7 @@ export function artistSlug(name: string): string {
 }
 
 /** Bump when the portraits are replaced — images are cached as immutable for a year. */
-const ARTIST_ART_VERSION = 6;
+const ARTIST_ART_VERSION = 7;
 
 export function artistArtUrl(name: string): string | null {
   const slug = artistSlug(name);
