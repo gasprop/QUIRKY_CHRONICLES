@@ -32,8 +32,6 @@ const PATHS = {
   line: <path d="M4 8h16M4 13h7M16 14l3 3-3 3M19 17h-4a2 2 0 010-4" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   expand: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
-  // a phone of the site's own, not a brand's
-  device: <><rect x="6.5" y="2.5" width="11" height="19" rx="2.6" /><path d="M10.4 19.2h3.2" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="M4 12.5l5 5L20 6.5" />,
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /></>,

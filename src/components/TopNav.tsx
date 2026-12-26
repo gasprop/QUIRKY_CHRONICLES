@@ -21,7 +21,6 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
     { label: 'Feed', icon: 'live', path: '/feed', on: route.page === 'feed' },
     { label: 'Discover', icon: 'search', path: '/discover', on: route.page === 'discover' },
     { label: 'Art', icon: 'art', path: '/art', on: route.page === 'art' },
-    { label: 'Apps', icon: 'device', path: '/apps', on: route.page === 'apps' || route.page === 'app' },
     ...(nowSlug ? [{ label: 'Listening', icon: 'listen' as const, path: songPath(nowSlug), on: route.page === 'song' }] : []),
   ];
   const [floating, setFloating] = useState(false);
