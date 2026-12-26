@@ -4,7 +4,7 @@
  * that never runs JavaScript sees the identical answer to a person in a browser.
  */
 import { useEffect } from 'react';
-import { APPS, appById, appPath } from './apps';
+import { appById, appPath } from './apps';
 import type { Route } from './router';
 import type { Song } from './types';
 
@@ -96,23 +96,19 @@ export function seoFor(route: Route, songs: Song[]): Seo {
         '/art',
       );
 
-    case 'apps': {
-      const live = APPS.filter((a) => a.url).length;
+    case 'apps':
       return indexable(
-        live ? 'Apps' : 'Apps — coming soon',
-        live
-          ? 'Stem Vault for iPhone, Android and Mac: the same stems, faders and lyrics with the songs kept on the device.'
-          : 'Stem Vault for iPhone, Android and Mac is in the press — what each app will do, what it will not, and how to put the site on your home screen today.',
+        'Apps for iPhone, Android and Mac',
+        'Stem Vault apps for iPhone, Android and Mac are in development: offline downloads, background playback and native media controls, with the same library and account.',
         '/apps',
       );
-    }
 
     case 'app': {
       const app = appById(route.id);
-      if (!app) return hidden('App not in the press', 'That app is not one of the three.', null);
+      if (!app) return hidden('App not found', 'That app is not one of the three.', null);
       return indexable(
-        `Stem Vault for ${app.name}${app.url ? '' : ' — coming soon'}`,
-        `${app.line} ${app.system}. ${app.url ? `Out now on ${app.store}.` : `In the press; no date promised.`}`,
+        `Stem Vault for ${app.name}`,
+        `${app.line} ${app.system}. ${app.url ? `Available on ${app.store}.` : 'In development; no release date has been announced.'}`,
         appPath(app.id),
       );
     }

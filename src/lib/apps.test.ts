@@ -11,19 +11,19 @@ describe('the apps page', () => {
     expect(appById('nokia')).toBeNull();
   });
 
-  it('describes every app well enough to print a ticket', () => {
+  it('describes every app well enough to fill a card', () => {
     expect(APPS.length).toBe(3);
     expect(new Set(APPS.map((a) => a.id)).size).toBe(APPS.length);
     for (const app of APPS) {
       expect(app.name.length, app.id).toBeGreaterThan(2);
       expect(app.system, app.id).toMatch(/or later/);
       expect(app.extras.length, app.id).toBeGreaterThanOrEqual(3);
-      expect(app.limits.length, app.id).toBeGreaterThanOrEqual(1);
+      expect(app.notes.length, app.id).toBeGreaterThanOrEqual(1);
       expect(app.url === null || /^https:\/\//.test(app.url), app.id).toBe(true);
     }
   });
 
-  it('is a page of its own in the head, hub and ticket alike', () => {
+  it('is a page of its own in the head, hub and sheet alike', () => {
     const hub = seoFor({ page: 'apps' }, []);
     expect(hub.path).toBe('/apps');
     expect(hub.robots).toContain('index');
@@ -38,7 +38,7 @@ describe('the apps page', () => {
   it('never advertises a download before there is one', () => {
     expect(anyLive()).toBe(APPS.some((a) => a.url));
     for (const app of APPS.filter((a) => !a.url)) {
-      expect(seoFor({ page: 'app', id: app.id }, []).description, app.id).not.toContain('Out now');
+      expect(seoFor({ page: 'app', id: app.id }, []).description, app.id).not.toContain('Available on');
     }
   });
 });

@@ -1,5 +1,5 @@
 {
-  "note": "The three apps, in one place. The page, its prerendered HTML and the sitemap all read this file; the day an app is out you change its \"url\" (and nothing else) and its ticket becomes a button.",
+  "note": "The three apps. The page, its prerendered HTML and the sitemap all read this file; to take an app live, set its \"url\" to the store link. Nothing else changes.",
   "apps": [
     {
       "id": "ios",
@@ -7,16 +7,16 @@
       "system": "iOS 17 or later",
       "store": "the App Store",
       "url": null,
-      "line": "The vault in your pocket, still playing with the screen off.",
+      "line": "The full mixer on iPhone and iPad, with playback that keeps going when the screen is off.",
       "extras": [
-        "Background playback — the lock button stops looking, not the song.",
-        "Downloads kept on the phone, so a tunnel changes nothing.",
-        "Lock screen and Control Center controls, with the cover art.",
-        "AirPlay to whatever is in the room."
+        "Background playback with the screen locked",
+        "Lock screen and Control Center controls",
+        "Downloaded songs play without a connection",
+        "AirPlay output"
       ],
-      "limits": [
-        "Nothing exclusive: the same songs, the same stems, the same lyrics.",
-        "A download lives on the device that made it — the iPad keeps its own copy."
+      "notes": [
+        "Downloads are stored per device, so an iPhone and an iPad each keep their own copies.",
+        "Playlists, favourites and history stay on your account, as they do on the web."
       ]
     },
     {
@@ -25,34 +25,35 @@
       "system": "Android 9 or later",
       "store": "Google Play",
       "url": null,
-      "line": "The same faders, all day, on one charge.",
+      "line": "The same mixer on Android, with controls in the notification shade and downloads for offline listening.",
       "extras": [
-        "A media notification you can scrub from the shade.",
-        "Offline downloads that survive flight mode.",
-        "Audio focus done properly: a call pauses the song, nothing else does.",
-        "A home-screen widget with the record already turning."
+        "Playback controls in the notification shade",
+        "Downloaded songs play without a connection",
+        "Calls pause playback; other notifications do not",
+        "Home screen widget"
       ],
-      "limits": [
-        "Nothing exclusive: the same songs, the same stems, the same lyrics.",
-        "Storage is whatever your phone has left — it will say so before it fills it."
+      "notes": [
+        "Downloads are stored in the app's own storage and count towards free space.",
+        "Playlists, favourites and history stay on your account, as they do on the web."
       ]
     },
     {
       "id": "mac",
       "name": "Mac",
-      "system": "macOS 13 or later, Apple silicon or Intel",
+      "system": "macOS 13 or later",
       "store": "the Mac App Store",
       "url": null,
-      "line": "The whole vault in its own window, on the desk.",
+      "line": "The full library in its own window, with playback controls in the menu bar.",
       "extras": [
-        "A menu-bar player for when the window is shut.",
-        "Every shortcut you already know, without a browser stealing them.",
-        "Drag a stem out to the Finder as a file.",
-        "The library on disk, ready before the network is."
+        "Menu bar playback controls",
+        "Media keys and keyboard shortcuts",
+        "Drag a stem out to the Finder",
+        "Offline library stored on disk"
       ],
-      "limits": [
-        "Nothing exclusive: the same songs, the same stems, the same lyrics.",
-        "The copy on disk is a copy — delete it and the website still has everything."
+      "notes": [
+        "Runs on Apple silicon and Intel Macs.",
+        "The offline library is a copy on disk; removing it does not affect your account or the website.",
+        "Playlists, favourites and history stay on your account, as they do on the web."
       ]
     }
   ]

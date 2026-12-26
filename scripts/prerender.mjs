@@ -241,24 +241,31 @@ pages.push({
 
 /* ---------------------------------------------------------------- the apps pages */
 
-const appNames = apps.map((a) => a.name);
-
 if (apps.length) {
   const live = apps.filter((a) => a.url);
+  const devLine = live.length ? `${live.length} of ${apps.length} are already available.` : 'None of them has a release date yet.';
+
   pages.push({
     path: '/apps',
     body: pre(
-      `<h1>Stem Vault for ${esc(appNames.slice(0, -1).join(', '))} and ${esc(appNames[appNames.length - 1])}</h1>` +
-        `<p>Three apps are in the press${live.length ? `, ${live.length} of them already out` : ''}: the same songs, the same faders, the same account, with the songs kept on the device. No dates are promised — a date we miss is a promise we broke.</p>` +
-        `<h2>The three tickets</h2>` +
-        linkList(apps.map((a) => [`/apps/${a.id}`, `${a.name} — ${a.system} — ${a.url ? `out now on ${a.store}` : `in the press, coming soon to ${a.store}`}`])) +
-        `<h2>You do not have to wait</h2>` +
-        `<p>The website already does the thing, and it installs: on a phone, open it in the browser and add it to the home screen; on a computer, use the install icon in the address bar. Installed, it opens full screen and a downloaded song plays with no signal.</p>` +
-        `<p><a href="/library">Back to the vault</a></p>`,
+      `<h1>Stem Vault for iPhone, Android and Mac</h1>` +
+        `<p>Native apps are in development. They will play the same library, keep songs on the device and work without a connection. The website stays as it is. ${devLine}</p>` +
+        `<h2>What each app adds</h2>` +
+        linkList(apps.map((a) => [`/apps/${a.id}`, `${a.name} (${a.system}) — ${a.line}`])) +
+        `<h2>Use the website on your phone now</h2>` +
+        `<p>The site installs to your home screen and plays downloaded songs offline, so there is nothing to wait for. On a phone, open this site in the browser and add it to the home screen; on a computer, use the install icon in the address bar.</p>` +
+        `<h2>What stays the same</h2>` +
+        `<ul>` +
+        `<li>Your account: playlists, favourites and listening history are stored on the server.</li>` +
+        `<li>The library: every song in the vault, including songs added after an app is released.</li>` +
+        `<li>No exclusive tracks: the apps are another way to use the site, not a second catalogue.</li>` +
+        `<li>Price: the website stays free; pricing for the apps is not decided.</li>` +
+        `</ul>` +
+        `<p><a href="/library">Open the library</a></p>`,
     ),
     head: head({
-      title: live.length ? 'Apps' : 'Apps — coming soon',
-      description: 'Stem Vault for iPhone, Android and Mac is in the press: what each app will do, what it will not, and how to put the site on your home screen today.',
+      title: 'Apps for iPhone, Android and Mac',
+      description: 'Stem Vault apps for iPhone, Android and Mac are in development: offline downloads, background playback and native media controls, with the same library and account.',
       path: '/apps',
       json: combine(
         crumbs([['Home', '/'], ['Apps', '/apps']]),
@@ -280,19 +287,19 @@ if (apps.length) {
       body: pre(
         `<h1>Stem Vault for ${esc(a.name)}</h1>` +
           `<p>${esc(a.line)}</p>` +
-          `<p>${esc(a.system)} · ${a.url ? `out now on ${esc(a.store)}` : `in the press, coming soon to ${esc(a.store)}`}</p>` +
-          `<h2>What a website cannot do</h2>` +
+          `<p>${esc(a.system)} · ${a.url ? `available on ${esc(a.store)}` : `in development, no release date announced`}</p>` +
+          `<h2>What the app adds</h2>` +
           `<ul>${(a.extras || []).map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` +
-          `<h2>What it will not do</h2>` +
-          `<ul>${(a.limits || []).map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` +
-          `<h2>Until then</h2>` +
-          `<p>The site installs to the home screen and plays offline once a song is downloaded.</p>` +
+          `<h2>Good to know</h2>` +
+          `<ul>${(a.notes || []).map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` +
+          `<h2>Until it is released</h2>` +
+          `<p>The website runs on the same system today, including downloads for offline listening.</p>` +
           (a.url ? `<p><a href="${esc(a.url)}" rel="noreferrer noopener">Get it on ${esc(a.store)}</a></p>` : '') +
-          `<p>${others.map((o) => `<a href="/apps/${o.id}">${esc(o.name)}</a>`).join(' · ')} · <a href="/apps">All three</a></p>`,
+          `<p>${others.map((o) => `<a href="/apps/${o.id}">${esc(o.name)}</a>`).join(' · ')} · <a href="/apps">All apps</a></p>`,
       ),
       head: head({
-        title: `Stem Vault for ${a.name}${a.url ? '' : ' — coming soon'}`,
-        description: `${a.line} ${a.system}. ${a.url ? `Out now on ${a.store}.` : 'In the press; no date promised.'}`,
+        title: `Stem Vault for ${a.name}`,
+        description: `${a.line} ${a.system}. ${a.url ? `Available on ${a.store}.` : 'In development; no release date has been announced.'}`,
         path: `/apps/${a.id}`,
         json: combine(
           crumbs([['Home', '/'], ['Apps', '/apps'], [a.name, `/apps/${a.id}`]]),

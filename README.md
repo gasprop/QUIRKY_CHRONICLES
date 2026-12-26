@@ -35,15 +35,18 @@ next deploy (their pages work immediately).
 
 ## The apps page
 
-`/apps` is a coming-soon notice for the iPhone, Android and Mac apps, and it is built to be finished later
-rather than rebuilt: `apps.json` at the repository root is the only place the three are described, and the page,
-`scripts/prerender.mjs` and `scripts/sitemap.mjs` all read it. Change an app's `url` from `null` to its store
-link and its ticket becomes a button, its sheet gains the link, its prerendered page starts advertising the
-download — no other edit, no new route. While `url` is null the page says "in the press" and promises no date.
-Each ticket explains what the app will do that a website cannot (background playback, downloads on the device,
-lock-screen controls, a menu-bar player) and what it will not do (no exclusive songs, no second library).
-The page also prints a receipt for the app that already exists: this site, installable to the home screen and
-offline once a song is downloaded.
+`/apps` is where the iPhone, Android and Mac apps are described while they are in development, and it is
+built to be finished later rather than rebuilt: `apps.json` at the repository root is the only place the three
+are described, and the page, `scripts/prerender.mjs` and `scripts/sitemap.mjs` all read it. Change an app's
+`url` from `null` to its store link and its card links to the store, its page gains the link, its prerendered
+HTML starts advertising the download — no other edit, no new route. While `url` is null the page says the app
+is in development and no store badge is drawn at all.
+
+Each app has its own page (`/apps/ios`, `/apps/android`, `/apps/mac`) listing what the app adds — background
+playback, offline downloads, notification and lock-screen controls, a menu-bar player — and what to know
+before installing. The hub also says what does not change (same account, same library, no exclusive tracks,
+the website stays free) and offers the website itself as the thing that already installs to the home screen
+and plays downloaded songs offline.
 
 ## Layout
 
