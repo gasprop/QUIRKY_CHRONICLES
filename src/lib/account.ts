@@ -5,7 +5,10 @@
  * server copy down.
  */
 import { useSyncExternalStore } from 'react';
-import { getFavourites, history, incognito, playlists, setFavourites, subscribeFavourites, type Playlist } from './prefs';
+import {
+  getFavourites, history, incognito, playlists, playlistFingerprint, readPref, setFavourites,
+  subscribeFavourites, type Playlist,
+} from './prefs';
 import { authSheet } from './ui';
 
 export interface Me { username: string; name: string; isOfficial: boolean; avatar: number }
@@ -144,13 +147,14 @@ interface ServerLibrary {
   history: string[];
 }
 
-const localHasData = () => playlists.get().length > 0 || getFavourites().size > 0 || history.get().length > 0;
+const localHasData = () => sharedLibrary().length > 0 || getFavourites().size > 0 || history.get().length > 0;
 const serverIsEmpty = (lib: ServerLibrary) => !lib.playlists?.length && !lib.favourites?.length && !lib.history?.length;
 
 /**
  * Folds the account's copy of the library into this device's. The server keeps names, songs,
- * covers and visibility; it knows nothing about which playlists this device has pinned, so the
- * pin is carried across from the local list — otherwise every sync silently unpins them.
+ * covers, visibility and the pin; per playlist, the copy with changes still to push wins,
+ * otherwise the account's does. Playlists the account has never heard of are simply kept, and
+ * go up with the next push.
  */
 export function mergeLibraryPlaylists(
   local: Playlist[],
@@ -158,45 +162,67 @@ export function mergeLibraryPlaylists(
 ): Playlist[] {
   const mine = new Map(local.map((p) => [p.id, p]));
   const merged = fromServer.map((p) => {
-    // Whichever copy was touched last wins, per playlist: that is what carries a pin (or an
-    // un-pin, or a rename) from the phone to the laptop and back. A change made offline on this
-    // device has not been pushed yet, so its timestamp is still the newer one.
+    // Which copy wins is not a question of whose clock is ahead: two devices and a server need
+    // not agree on the time, and a window that was never allowed to push leaves no timestamp at
+    // all. Content answers it — a copy that no longer matches the version this device last
+    // agreed with the account has a rename (or a pin, or a song) still to send, and the account
+    // must not be allowed to erase it.
     const here = mine.get(p.id);
-    const localIsNewer = !!here && (here.updatedAt ?? 0) > (p.updatedAt ?? 0);
+    const pending = !!here && here.synced !== playlistFingerprint(here);
+    if (pending) {
+      return { ...here!, pub: p.serverId ?? here!.pub, originBy: p.originBy ?? here!.originBy ?? null };
+    }
     return {
       id: p.id,
-      name: localIsNewer ? here!.name : p.name,
-      slugs: localIsNewer ? here!.slugs : (p.slugs ?? []),
-      cover: localIsNewer ? here!.cover : p.cover,
-      visibility: localIsNewer ? here!.visibility : p.visibility,
+      name: p.name,
+      slugs: p.slugs ?? [],
+      cover: p.cover,
+      visibility: p.visibility,
       pub: p.serverId, originBy: p.originBy ?? here?.originBy ?? null,
-      updatedAt: localIsNewer ? here!.updatedAt : p.updatedAt,
-      pinnedAt: localIsNewer ? here!.pinnedAt : p.pinnedAt,
+      updatedAt: p.updatedAt,
+      pinnedAt: p.pinnedAt,
+      synced: playlistFingerprint(p as Playlist),
     };
   });
   const known = new Set(merged.map((p) => p.id));
   return [...merged, ...local.filter((p) => !known.has(p.id))];
 }
 
+/**
+ * The library as it stands on disk, which is the library every window of this origin shares.
+ * A pull is merged against this rather than against this window's memory, so a tab that has
+ * been open for hours cannot answer with the list it loaded and overwrite the other window.
+ */
+function sharedLibrary(): Playlist[] {
+  const disk = readPref<unknown>('playlists', null);
+  return Array.isArray(disk) ? (disk as Playlist[]) : playlists.get();
+}
+
 function applyLibrary(lib: ServerLibrary) {
   applying = true;
   try {
-    playlists.set(mergeLibraryPlaylists(playlists.get(), lib.playlists ?? []));
+    const merged = mergeLibraryPlaylists(sharedLibrary(), lib.playlists ?? []);
+    // Only write when something actually changed: the write is what wakes the other windows.
+    if (JSON.stringify(merged) !== JSON.stringify(playlists.get())) playlists.set(merged);
 
     const favs = [...new Set([...(lib.favourites ?? []), ...getFavourites()])];
     if (favs.join() !== [...getFavourites()].join()) setFavourites(favs);
 
     const seen = [...(lib.history ?? [])];
     for (const s of history.get()) if (!seen.includes(s)) seen.push(s);
-    history.set(seen.slice(0, 60));
+    const trimmed = seen.slice(0, 60);
+    if (trimmed.join() !== history.get().join()) history.set(trimmed);
   } finally { applying = false; }
 }
 
 let pushTimer: ReturnType<typeof setTimeout> | undefined;
 export function pushLibraryNow() {
   if (!me || applying) return Promise.resolve();
+  const sending = sharedLibrary();
+  // What each copy looked like as it left, so the answer can tell which ones are now in step.
+  const sent = new Map(sending.map((p) => [p.id, playlistFingerprint(p)]));
   const body = {
-    playlists: playlists.get().map((p) => ({
+    playlists: sending.map((p) => ({
       id: p.id, name: p.name, slugs: p.slugs, cover: p.cover, visibility: p.visibility ?? 'public',
       pinnedAt: p.pinnedAt,
     })),
@@ -209,9 +235,18 @@ export function pushLibraryNow() {
       applying = true;
       try {
         const byId = new Map((lib.playlists ?? []).map((p) => [p.id, p]));
-        playlists.set(playlists.get().map((p) => {
+        // the library as it stands on disk, not this window's memory: a rename made in the
+        // other window while the request was out is not something this answer may undo
+        playlists.set(sharedLibrary().map((p) => {
           const s = byId.get(p.id);
-          return s ? { ...p, pub: s.serverId, originBy: s.originBy ?? p.originBy ?? null, visibility: s.visibility ?? p.visibility } : p;
+          if (!s) return p;
+          // The account now holds what this device sent, so the copy is in step again — unless
+          // it changed while the request was out, in which case what was sent is not what is
+          // here and the next push carries the difference.
+          return {
+            ...p, pub: s.serverId ?? p.pub, originBy: s.originBy ?? p.originBy ?? null,
+            visibility: s.visibility ?? p.visibility, synced: sent.get(p.id),
+          };
         }));
       } finally { applying = false; }
     })
@@ -219,7 +254,19 @@ export function pushLibraryNow() {
 }
 function schedulePush() {
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => { void pushLibraryNow(); }, 700);
+  pushTimer = setTimeout(() => { pushTimer = undefined; void pushLibraryNow(); }, 700);
+}
+/* A window going to the background (or closing) must not take a rename with it: the debounce is
+   a courtesy to typing, not a reason to sit on the only copy of a change. */
+function flushPush() {
+  if (pushTimer === undefined) return;
+  clearTimeout(pushTimer);
+  pushTimer = undefined;
+  void pushLibraryNow();
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPush(); });
+  window.addEventListener('pagehide', flushPush);
 }
 
 /** Accept the offer: this device's playlists and favourites become the account's. */

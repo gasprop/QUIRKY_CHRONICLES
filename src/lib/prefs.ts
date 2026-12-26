@@ -38,12 +38,29 @@ export function setFavourites(slugs: string[]) {
 }
 export const getFavourites = () => favourites;
 
+/* The installed app and a browser tab are two windows on one origin, so they share this
+   storage but not their React state. Without this, the window that speaks last wins: the tab
+   still holding yesterday's list writes it back over the rename the app just made. */
+const onStorage = (key: string, adopt: () => void) => {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('storage', (e) => { if (e.key === `sv:${key}`) adopt(); });
+};
+onStorage('fav', () => {
+  const raw = readPref<unknown>('fav', []);
+  favourites = new Set(Array.isArray(raw) ? (raw as string[]) : []);
+  listeners.forEach((f) => f());
+});
+
 /** A small saved value that React components can watch. */
 function store<T>(key: string, initial: T, valid: (v: unknown) => boolean) {
-  const saved = readPref<unknown>(key, initial);
-  let value = valid(saved) ? (saved as T) : initial;
+  const read = (): T => {
+    const saved = readPref<unknown>(key, initial);
+    return valid(saved) ? (saved as T) : initial;
+  };
+  let value = read();
   const subs = new Set<() => void>();
   const sub = (fn: () => void) => { subs.add(fn); return () => { subs.delete(fn); }; };
+  onStorage(key, () => { value = read(); subs.forEach((f) => f()); });
   return {
     get: () => value,
     set(next: T) { value = next; writePref(key, next); subs.forEach((f) => f()); },
@@ -71,6 +88,18 @@ export interface Playlist {
   pub?: string;
   /** Username this playlist was saved a copy from, when it was. */
   originBy?: string | null;
+  /**
+   * The account's copy of this playlist as of the last sync, fingerprinted. A copy whose own
+   * fingerprint no longer matches has changes this device has not pushed yet. Comparing
+   * content rather than `updatedAt` is deliberate: two devices and a server need not agree on
+   * the time, and a window that never pushed leaves no timestamp to compare.
+   */
+  synced?: string;
+}
+
+/** The fields the account keeps, in one comparable string. */
+export function playlistFingerprint(p: Playlist): string {
+  return JSON.stringify([p.name, p.slugs ?? [], p.cover ?? null, p.visibility ?? 'public', p.pinnedAt ?? null]);
 }
 export const playlists = store<Playlist[]>('playlists', [], Array.isArray);
 

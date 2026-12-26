@@ -81,7 +81,7 @@ and plays downloaded songs offline.
 - **Locked screen:** phones silence Web Audio in the background, so playback moves to an `<audio>` element
   (for a custom mix, a copy rendered in memory). Lock-screen and headphone buttons work.
 - **Offline:** the site can be installed; "Save for offline" (in a song's ⋯ menu) keeps stems, MP3 and lyrics on the device.
-- Playlists, favourites and history live in this browser and, once you have an account, sync to the server copy (MongoDB) so they follow you between devices; guests keep the local-only behaviour. Downloads stay on the device.
+- Playlists, favourites and history live in this browser and, once you have an account, sync to the server copy (MongoDB) so they follow you between devices; guests keep the local-only behaviour. Downloads stay on the device. Each playlist remembers the account copy it last agreed with, so a rename that has not been pushed yet is kept rather than overwritten by a pull; windows of the same browser follow each other's changes, and a change still waiting in the debounce is sent when the window goes to the background.
 
 Keys: `Space` play/pause · `←` `→` 5 s · `,` `.` previous/next line · `R` repeat line · `A` / `B` loop points · `L` loop · `S` sync lyrics · `F` favourite · `Q` queue · `V` living artwork · `Esc` leave full screen · `?` list · `/` search the library.
 
