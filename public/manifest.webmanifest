@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Stem Vault \u2014 Quirky Chronicles",
+  "name": "Stem Vault",
   "short_name": "Stem Vault",
-  "description": "Pull any song apart: stems on their own faders, synced lyrics, loops.",
+  "description": "Stem player and practice room: vocals, drums, bass and the rest on their own faders.",
   "start_url": "/library",
   "scope": "/",
   "display": "standalone",

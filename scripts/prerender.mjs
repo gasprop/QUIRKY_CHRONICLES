@@ -126,7 +126,6 @@ const website = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'WebSite',
   name: BRAND,
-  alternateName: 'Quirky Chronicles',
   url: `${SITE}/`,
   description: DEFAULT_DESCRIPTION,
   inLanguage: 'en-IN',
