@@ -20,7 +20,7 @@ export const ARTIST_ART = [
   'shankar-mahadevan', 'kailash-kher', 'papon', 'sukhwinder-singh', 'mika-singh',
   'tulsi-kumar', 'neeti-mohan', 'jonita-gandhi',
   'anirudh-ravichander', 'armaan-malik', 'vishal-mishra', 'jasleen-royal',
-  'guru-randhawa', 'yo-yo-honey-singh', 'honey-singh', 'ap-dhillon',
+  'guru-randhawa', 'yo-yo-honey-singh', 'ap-dhillon',
   'sid-sriram', 'javed-ali', 'sachet-tandon', 'santhosh-narayanan',
 ] as const;
 
@@ -43,12 +43,22 @@ export function artistSlug(name: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+/**
+ * One person credited under more than one name: the credit slug resolves to the
+ * portrait that is actually on disk. A slug that is not here and not in
+ * `ARTIST_ART` falls back to initials, never to a URL for a file that is missing.
+ */
+const ARTIST_ART_ALIAS: Record<string, string> = {
+  'honey-singh': 'yo-yo-honey-singh',
+};
+
 /** Bump when the portraits are replaced — images are cached as immutable for a year. */
 const ARTIST_ART_VERSION = 10;
 
 export function artistArtUrl(name: string): string | null {
   const slug = artistSlug(name);
-  return (ARTIST_ART as readonly string[]).includes(slug) ? `/artists/${slug}.jpg?v=${ARTIST_ART_VERSION}` : null;
+  const art = ARTIST_ART_ALIAS[slug] ?? slug;
+  return (ARTIST_ART as readonly string[]).includes(art) ? `/artists/${art}.jpg?v=${ARTIST_ART_VERSION}` : null;
 }
 
 /** First letters of each word — "Vishal-Shekhar" gives VS, "Pritam" gives P. */
