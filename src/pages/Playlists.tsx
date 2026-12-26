@@ -350,7 +350,9 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
   return (
     <main className="page">
       <div className="playlist-head">
-        <PlaylistCover list={list} items={items} detailed onShuffle={own ? shuffleCover : undefined} />
+        {/* while the name is being edited the artwork follows the typing, so you see the
+            printed title change before you commit it */}
+        <PlaylistCover list={list} items={items} detailed label={editing ? draft : undefined} onShuffle={own ? shuffleCover : undefined} />
         <div className="playlist-titles">
           {editing ? (
             <form className="row" onSubmit={(e) => { e.preventDefault(); commitRename(); }}>
