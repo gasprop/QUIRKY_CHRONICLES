@@ -73,7 +73,9 @@ const designIndex = (list: Playlist): number => {
  * collage. The owner can switch between artwork, collage and first song on the playlist page.
  */
 function PlaylistCover({ list, items, detailed = false, label, onShuffle }: { list: Playlist; items: { song: Song; index: number }[]; detailed?: boolean; label?: string | null; onShuffle?: () => void }) {
-  // every purpose-made artwork carries its playlist's name; `label={null}` opts out
+  // every playlist's cover carries its name, the automatic lists included: the purpose-made
+  // artworks, the catalogue designs and the four-song collages all get the same printed label.
+  // A list with nothing in it keeps the bare place-holder icon; `label={null}` opts a cover out.
   const caption = label === undefined ? list.name : label;
   const pool = poolArtOf(list.cover) ?? (!SMART.has(list.id) && !list.cover?.startsWith('design:') && list.cover !== 'collage' && list.cover !== 'first'
     ? PLAYLIST_ART[poolIndexFor(list.id)] : null);
@@ -99,7 +101,7 @@ function PlaylistCover({ list, items, detailed = false, label, onShuffle }: { li
   return (
     <span className="playlist-cover-wrap">
       {face}
-      {caption && pool && <ArtLabel name={caption} />}
+      {caption && (kind === 'pool' || items.length > 0) && <ArtLabel name={caption} />}
       {onShuffle && (
         <button type="button" className="cover-shuffle" aria-label="Choose a different artwork" title="Choose a different artwork" onClick={onShuffle}>
           <Icon name="shuffle" size={15} />
