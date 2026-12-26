@@ -121,8 +121,12 @@ export function Listener({ progress, done = false, mini = false }: { progress: n
   );
 }
 
-/** Lies over the video until the stems are in, then says so and fades away. */
-export function StemLoader({ progress, ready, deck }: { progress: number; ready: boolean; deck: boolean }) {
+/**
+ * Lies over the video until what it is waiting for is in, then says so and fades away.
+ * `what` names it: the separated `stems` normally, the `video` itself on a song whose stems
+ * are still pending.
+ */
+export function StemLoader({ progress, ready, deck, what = 'stems' }: { progress: number; ready: boolean; deck: boolean; what?: 'stems' | 'video' }) {
   const [show, setShow] = useState(!ready);
   const since = useRef(performance.now());
   useEffect(() => {
@@ -136,7 +140,7 @@ export function StemLoader({ progress, ready, deck }: { progress: number; ready:
   return (
     <div className={`stem-loader ${ready ? 'done' : ''}`} style={{ '--liquid': stageFor(p).color, '--full': `${Math.round(p * 100)}%` } as CSSProperties} aria-hidden="true">
       <Listener progress={p} done={ready} />
-      <p className="loader-title"><span>{ready ? 'Ready!' : 'Downloading stems'}</span>{!ready && <><i>.</i><i>.</i><i>.</i></>}</p>
+      <p className="loader-title"><span>{ready ? 'Ready!' : what === 'video' ? 'Downloading video' : 'Downloading stems'}</span>{!ready && <><i>.</i><i>.</i><i>.</i></>}</p>
       <p className="loader-note">{ready ? 'Here comes your video' : `${Math.round(p * 100)}%${deck ? ' · full mix is playing' : p >= 0.86 ? ' · almost there' : ''}`}</p>
     </div>
   );

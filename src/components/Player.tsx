@@ -481,7 +481,7 @@ function PlayerView({ engine, song, songs, minimized, jump, onJumped, onSelect, 
 
         <aside className="aside">
           {hasVideo && <Video engine={engine} path={song.paths.video!} version={versionFor(song)} onToggle={toggle}
-            loading={load.progress} ready={engine.ready || stemsPending || !!load.error} />}
+            stemsReady={engine.ready || !!load.error} stemProgress={load.progress} stemsPending={stemsPending} />}
           <div className="side-tabs">{tabs.filter(([id]) => id !== 'lyrics' && id !== 'video').map((t) => tabButton(t, pane === t[0]))}</div>
           <div className="pane pane-mixer">
             {stemsPending

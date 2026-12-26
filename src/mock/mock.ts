@@ -27,6 +27,11 @@ function song(slug: string, title: string, seconds: number, stems: string[]): So
   };
 }
 
+// the full mix plays, the stems are still being separated, and there is a picture to wait for
+const partial = song('mock-partial', 'Demo Track D (Stems Pending)', 26, []);
+partial.hasVideo = true;
+partial.paths.video = 'songs/mock-partial/media/preview.mp4';
+
 export const mockCatalog: Catalog = {
   version: 1,
   updatedAt: '2000-01-01T00:00:00Z',
@@ -34,8 +39,7 @@ export const mockCatalog: Catalog = {
     song('mock-four-stems', 'Demo Track A', 48, ['vocals', 'drums', 'bass', 'other']),
     song('mock-six-stems', 'Demo Track B', 32, ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other']),
     song('mock-long-title', "Demo C With An Extraordinarily Long Placeholder Name (Someone's Introduction, Extended)", 20, ['vocals', 'drums']),
-    // the full mix plays; the stems are still being separated
-    song('mock-partial', 'Demo Track D (Stems Pending)', 26, []),
+    partial,
   ],
 };
 
