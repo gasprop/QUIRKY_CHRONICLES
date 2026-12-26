@@ -52,9 +52,12 @@ export default handler(async (req, res) => {
     keepIds.add(p.clientId);
     const existing = await col.findOne({ ownerId: me._id, clientId: p.clientId });
     if (existing) {
-      await col.updateOne({ _id: existing._id }, {
-        $set: { name: p.name, slugs: p.slugs, cover: p.cover, pinnedAt: p.pinnedAt, originBy: p.originBy, visibility: p.visibility, ord: p.ord, updatedAt: now },
-      });
+      // The pin travels with the library so it follows the listener from phone to laptop.
+      // Unpinned means the field goes away rather than being left behind as a stale timestamp.
+      const $set = { name: p.name, slugs: p.slugs, cover: p.cover, originBy: p.originBy, visibility: p.visibility, ord: p.ord, updatedAt: now };
+      if (p.pinnedAt) $set.pinnedAt = p.pinnedAt;
+      const $unset = p.pinnedAt ? {} : { pinnedAt: '' };
+      await col.updateOne({ _id: existing._id }, { $set, $unset });
     } else {
       await col.insertOne({
         ownerId: me._id, clientId: p.clientId, ord: p.ord, name: p.name, slugs: p.slugs,

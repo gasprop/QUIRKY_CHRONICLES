@@ -156,12 +156,24 @@ export function mergeLibraryPlaylists(
   local: Playlist[],
   fromServer: (Playlist & { serverId?: string })[],
 ): Playlist[] {
-  const pins = new Map(local.map((p) => [p.id, p.pinnedAt]));
-  const merged = fromServer.map((p) => ({
-    id: p.id, name: p.name, slugs: p.slugs ?? [], cover: p.cover,
-    visibility: p.visibility, pub: p.serverId, originBy: p.originBy ?? null,
-    updatedAt: p.updatedAt, pinnedAt: pins.get(p.id),
-  }));
+  const mine = new Map(local.map((p) => [p.id, p]));
+  const merged = fromServer.map((p) => {
+    // Whichever copy was touched last wins, per playlist: that is what carries a pin (or an
+    // un-pin, or a rename) from the phone to the laptop and back. A change made offline on this
+    // device has not been pushed yet, so its timestamp is still the newer one.
+    const here = mine.get(p.id);
+    const localIsNewer = !!here && (here.updatedAt ?? 0) > (p.updatedAt ?? 0);
+    return {
+      id: p.id,
+      name: localIsNewer ? here!.name : p.name,
+      slugs: localIsNewer ? here!.slugs : (p.slugs ?? []),
+      cover: localIsNewer ? here!.cover : p.cover,
+      visibility: localIsNewer ? here!.visibility : p.visibility,
+      pub: p.serverId, originBy: p.originBy ?? here?.originBy ?? null,
+      updatedAt: localIsNewer ? here!.updatedAt : p.updatedAt,
+      pinnedAt: localIsNewer ? here!.pinnedAt : p.pinnedAt,
+    };
+  });
   const known = new Set(merged.map((p) => p.id));
   return [...merged, ...local.filter((p) => !known.has(p.id))];
 }
@@ -186,6 +198,7 @@ export function pushLibraryNow() {
   const body = {
     playlists: playlists.get().map((p) => ({
       id: p.id, name: p.name, slugs: p.slugs, cover: p.cover, visibility: p.visibility ?? 'public',
+      pinnedAt: p.pinnedAt,
     })),
     favourites: [...getFavourites()],
     history: history.get(),
