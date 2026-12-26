@@ -5,7 +5,7 @@
  */
 export const ARTIST_ART = [
   'arijit-singh', 'mohit-chauhan', 'sonu-nigam', 'atif-aslam', 'pritam',
-  'alisha-chinai', 'caralisa-monterio', 'krishnakali-saha', 'vishal-shekhar', 'sachin-jigar',
+  'alisha-chinai', 'caralisa-monteiro', 'krishnakali-saha', 'vishal-shekhar', 'sachin-jigar',
   'amit-trivedi', 'shreya-ghoshal', 'kk', 'jubin-nautiyal', 'mustafa-zahid',
   'gajendra-verma', 'mohammed-irfan', 'akhil-sachdeva', 'zak-azoury', 'tame-impala',
   'palak-muchhal', 'mithoon', 'jeet-gannguli', 'shashwat-sachdev', 'kushagra',
