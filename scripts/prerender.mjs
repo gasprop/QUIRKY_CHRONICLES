@@ -19,6 +19,15 @@ const BRAND = 'Stem Vault';
 const CATALOG = process.env.CATALOG_URL || 'https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault/resolve/main/catalog.json';
 const shell = readFileSync('dist/index.html', 'utf8');
 
+/* The three apps live in apps.json, which the page and the sitemap read too: adding a
+ * store URL there is all it takes for this file to start advertising a real download. */
+let apps = [];
+try {
+  apps = JSON.parse(readFileSync('apps.json', 'utf8')).apps || [];
+} catch (e) {
+  console.warn(`prerender: apps.json unreadable (${e.message}) — /apps will be a bare page`);
+}
+
 /* The display face is discovered only after the stylesheet is parsed; saying so up front
  * takes a whole round trip out of the first paint. Same for the hero illustration. */
 const assets = existsSync('dist/assets') ? readdirSync('dist/assets') : [];
@@ -229,6 +238,79 @@ pages.push({
     json: crumbs([['Home', '/'], ['Top songs', '/discover/songs']]),
   }),
 });
+
+/* ---------------------------------------------------------------- the apps pages */
+
+const appNames = apps.map((a) => a.name);
+
+if (apps.length) {
+  const live = apps.filter((a) => a.url);
+  pages.push({
+    path: '/apps',
+    body: pre(
+      `<h1>Stem Vault for ${esc(appNames.slice(0, -1).join(', '))} and ${esc(appNames[appNames.length - 1])}</h1>` +
+        `<p>Three apps are in the press${live.length ? `, ${live.length} of them already out` : ''}: the same songs, the same faders, the same account, with the songs kept on the device. No dates are promised — a date we miss is a promise we broke.</p>` +
+        `<h2>The three tickets</h2>` +
+        linkList(apps.map((a) => [`/apps/${a.id}`, `${a.name} — ${a.system} — ${a.url ? `out now on ${a.store}` : `in the press, coming soon to ${a.store}`}`])) +
+        `<h2>You do not have to wait</h2>` +
+        `<p>The website already does the thing, and it installs: on a phone, open it in the browser and add it to the home screen; on a computer, use the install icon in the address bar. Installed, it opens full screen and a downloaded song plays with no signal.</p>` +
+        `<p><a href="/library">Back to the vault</a></p>`,
+    ),
+    head: head({
+      title: live.length ? 'Apps' : 'Apps — coming soon',
+      description: 'Stem Vault for iPhone, Android and Mac is in the press: what each app will do, what it will not, and how to put the site on your home screen today.',
+      path: '/apps',
+      json: combine(
+        crumbs([['Home', '/'], ['Apps', '/apps']]),
+        JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: 'Stem Vault apps',
+          numberOfItems: apps.length,
+          itemListElement: apps.map((a, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/apps/${a.id}`, name: `Stem Vault for ${a.name}` })),
+        }),
+      ),
+    }),
+  });
+
+  for (const a of apps) {
+    const others = apps.filter((o) => o.id !== a.id);
+    pages.push({
+      path: `/apps/${a.id}`,
+      body: pre(
+        `<h1>Stem Vault for ${esc(a.name)}</h1>` +
+          `<p>${esc(a.line)}</p>` +
+          `<p>${esc(a.system)} · ${a.url ? `out now on ${esc(a.store)}` : `in the press, coming soon to ${esc(a.store)}`}</p>` +
+          `<h2>What a website cannot do</h2>` +
+          `<ul>${(a.extras || []).map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` +
+          `<h2>What it will not do</h2>` +
+          `<ul>${(a.limits || []).map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` +
+          `<h2>Until then</h2>` +
+          `<p>The site installs to the home screen and plays offline once a song is downloaded.</p>` +
+          (a.url ? `<p><a href="${esc(a.url)}" rel="noreferrer noopener">Get it on ${esc(a.store)}</a></p>` : '') +
+          `<p>${others.map((o) => `<a href="/apps/${o.id}">${esc(o.name)}</a>`).join(' · ')} · <a href="/apps">All three</a></p>`,
+      ),
+      head: head({
+        title: `Stem Vault for ${a.name}${a.url ? '' : ' — coming soon'}`,
+        description: `${a.line} ${a.system}. ${a.url ? `Out now on ${a.store}.` : 'In the press; no date promised.'}`,
+        path: `/apps/${a.id}`,
+        json: combine(
+          crumbs([['Home', '/'], ['Apps', '/apps'], [a.name, `/apps/${a.id}`]]),
+          JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'SoftwareApplication',
+            name: `Stem Vault for ${a.name}`,
+            applicationCategory: 'MultimediaApplication',
+            operatingSystem: a.system,
+            creator: { '@type': 'Organization', name: BRAND, url: `${SITE}/` },
+            description: a.line,
+            ...(a.url ? { downloadUrl: a.url, installUrl: a.url } : {}),
+          }),
+        ),
+      }),
+    });
+  }
+}
 
 songs.forEach((s, i) => {
   const prev = songs[i - 1];

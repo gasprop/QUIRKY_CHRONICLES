@@ -29,8 +29,21 @@ Upload songs and update `catalog.json`; no commit or redeploy is needed.
 ## Pages
 
 `/` home · `/library` search (by song or by lyrics), filters and sorting · `/playlists` · `/playlist/<id>` · `/art` all artwork · `/login` accounts · `/users` people · `/u/<username>` profiles · `/top` leaderboards · `/p/<id>` shared playlists ·
-`/song/<slug>` player. `sitemap.xml` is written at build time from the catalog, so songs added later appear in it after the
+`/song/<slug>` player · `/apps` the three apps, with a ticket each at `/apps/ios`, `/apps/android`, `/apps/mac`.
+`sitemap.xml` is written at build time from the catalog, so songs added later appear in it after the
 next deploy (their pages work immediately).
+
+## The apps page
+
+`/apps` is a coming-soon notice for the iPhone, Android and Mac apps, and it is built to be finished later
+rather than rebuilt: `apps.json` at the repository root is the only place the three are described, and the page,
+`scripts/prerender.mjs` and `scripts/sitemap.mjs` all read it. Change an app's `url` from `null` to its store
+link and its ticket becomes a button, its sheet gains the link, its prerendered page starts advertising the
+download — no other edit, no new route. While `url` is null the page says "in the press" and promises no date.
+Each ticket explains what the app will do that a website cannot (background playback, downloads on the device,
+lock-screen controls, a menu-bar player) and what it will not do (no exclusive songs, no second library).
+The page also prints a receipt for the app that already exists: this site, installable to the home screen and
+offline once a song is downloaded.
 
 ## Layout
 

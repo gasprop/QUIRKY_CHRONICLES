@@ -1,0 +1,59 @@
+{
+  "note": "The three apps, in one place. The page, its prerendered HTML and the sitemap all read this file; the day an app is out you change its \"url\" (and nothing else) and its ticket becomes a button.",
+  "apps": [
+    {
+      "id": "ios",
+      "name": "iPhone & iPad",
+      "system": "iOS 17 or later",
+      "store": "the App Store",
+      "url": null,
+      "line": "The vault in your pocket, still playing with the screen off.",
+      "extras": [
+        "Background playback — the lock button stops looking, not the song.",
+        "Downloads kept on the phone, so a tunnel changes nothing.",
+        "Lock screen and Control Center controls, with the cover art.",
+        "AirPlay to whatever is in the room."
+      ],
+      "limits": [
+        "Nothing exclusive: the same songs, the same stems, the same lyrics.",
+        "A download lives on the device that made it — the iPad keeps its own copy."
+      ]
+    },
+    {
+      "id": "android",
+      "name": "Android",
+      "system": "Android 9 or later",
+      "store": "Google Play",
+      "url": null,
+      "line": "The same faders, all day, on one charge.",
+      "extras": [
+        "A media notification you can scrub from the shade.",
+        "Offline downloads that survive flight mode.",
+        "Audio focus done properly: a call pauses the song, nothing else does.",
+        "A home-screen widget with the record already turning."
+      ],
+      "limits": [
+        "Nothing exclusive: the same songs, the same stems, the same lyrics.",
+        "Storage is whatever your phone has left — it will say so before it fills it."
+      ]
+    },
+    {
+      "id": "mac",
+      "name": "Mac",
+      "system": "macOS 13 or later, Apple silicon or Intel",
+      "store": "the Mac App Store",
+      "url": null,
+      "line": "The whole vault in its own window, on the desk.",
+      "extras": [
+        "A menu-bar player for when the window is shut.",
+        "Every shortcut you already know, without a browser stealing them.",
+        "Drag a stem out to the Finder as a file.",
+        "The library on disk, ready before the network is."
+      ],
+      "limits": [
+        "Nothing exclusive: the same songs, the same stems, the same lyrics.",
+        "The copy on disk is a copy — delete it and the website still has everything."
+      ]
+    }
+  ]
+}

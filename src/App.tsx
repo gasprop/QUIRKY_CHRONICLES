@@ -14,6 +14,7 @@ import { seoFor, useSeo } from './lib/seo';
 import { toastText } from './lib/ui';
 import type { Catalog, Song } from './lib/types';
 import { Home } from './pages/Home';
+import { Apps, AppSheet } from './pages/Apps';
 import { ArtPage } from './pages/ArtPage';
 import { Library } from './pages/Library';
 import { Playlists, PlaylistPage } from './pages/Playlists';
@@ -155,6 +156,11 @@ export function App() {
     page = listed(<PlaylistPage id={route.id} songs={songs} onPlay={open} current={now?.slug ?? null} navigate={navigate} />);
   } else if (route.page === 'art') {
     page = listed(<ArtPage songs={songs} />);
+  } else if (route.page === 'apps') {
+    // the apps page needs no catalogue: it must stand up even if the vault is unreachable
+    page = <Apps navigate={navigate} />;
+  } else if (route.page === 'app') {
+    page = <AppSheet id={route.id} navigate={navigate} />;
   } else if (route.page === 'login') {
     page = <LoginPage navigate={navigate} />;
   } else if (route.page === 'discover') {

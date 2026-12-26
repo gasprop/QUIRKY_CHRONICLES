@@ -7,6 +7,8 @@ export type Route =
   | { page: 'playlists' }
   | { page: 'playlist'; id: string }
   | { page: 'art' }
+  | { page: 'apps' }
+  | { page: 'app'; id: string }
   | { page: 'login' }
   | { page: 'discover'; tab: DiscoverTab; range: string; artist?: string }
   | { page: 'feed' }
@@ -33,6 +35,9 @@ export function parseRoute(pathname: string, search = ''): Route {
   if (path === '/library') return { page: 'library' };
   if (path === '/playlists') return { page: 'playlists' };
   if (path === '/art') return { page: 'art' };
+  if (path === '/apps') return { page: 'apps' };
+  const app = /^\/apps\/(ios|android|mac)$/.exec(path);
+  if (app) return { page: 'app', id: app[1] };
   if (path === '/login') return { page: 'login' };
   if (path === '/feed') return { page: 'feed' };
   // old addresses still land in the right place

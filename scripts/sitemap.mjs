@@ -22,8 +22,17 @@ try {
   console.warn(`sitemap: catalogue unreachable (${e.message}), static pages only`);
 }
 
+// apps.json is the same file the /apps page and its prerendered pages are built from.
+let apps = [];
+try {
+  apps = JSON.parse(readFileSync('apps.json', 'utf8')).apps || [];
+} catch (e) {
+  console.warn(`sitemap: apps.json unreadable (${e.message}) — no app pages listed`);
+}
+
 const paths = [
-  '/', '/library', '/art', '/playlists',
+  '/', '/library', '/art', '/playlists', '/apps',
+  ...apps.map((a) => `/apps/${a.id}`),
   '/discover/songs', '/discover/playlists', '/discover/listeners', '/discover/users', '/discover/artists',
   ...songs.map((s) => `/song/${encodeURIComponent(s.slug)}`),
 ];

@@ -4,6 +4,7 @@
  * that never runs JavaScript sees the identical answer to a person in a browser.
  */
 import { useEffect } from 'react';
+import { APPS, appById, appPath } from './apps';
 import type { Route } from './router';
 import type { Song } from './types';
 
@@ -94,6 +95,27 @@ export function seoFor(route: Route, songs: Song[]): Seo {
         'The cover designs of the vault — drawn, not photographed, one per song.',
         '/art',
       );
+
+    case 'apps': {
+      const live = APPS.filter((a) => a.url).length;
+      return indexable(
+        live ? 'Apps' : 'Apps — coming soon',
+        live
+          ? 'Stem Vault for iPhone, Android and Mac: the same stems, faders and lyrics with the songs kept on the device.'
+          : 'Stem Vault for iPhone, Android and Mac is in the press — what each app will do, what it will not, and how to put the site on your home screen today.',
+        '/apps',
+      );
+    }
+
+    case 'app': {
+      const app = appById(route.id);
+      if (!app) return hidden('App not in the press', 'That app is not one of the three.', null);
+      return indexable(
+        `Stem Vault for ${app.name}${app.url ? '' : ' — coming soon'}`,
+        `${app.line} ${app.system}. ${app.url ? `Out now on ${app.store}.` : `In the press; no date promised.`}`,
+        appPath(app.id),
+      );
+    }
 
     case 'discover': {
       const titles: Record<string, [string, string]> = {
