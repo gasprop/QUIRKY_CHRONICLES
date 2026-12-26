@@ -58,7 +58,7 @@ const ARTIST_ART_ALIAS: Record<string, string> = {
 };
 
 /** Bump when the portraits are replaced — images are cached as immutable for a year. */
-const ARTIST_ART_VERSION = 11;
+const ARTIST_ART_VERSION = 12;
 
 export function artistArtUrl(name: string): string | null {
   const slug = artistSlug(name);
