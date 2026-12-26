@@ -17,6 +17,8 @@ export const ARTIST_ART = [
   'ed-sheeran', 'sia', 'charlie-puth', 'katy-perry', 'laufey',
   'nusrat-fateh-ali-khan', 'udit-narayan', 'kavita-krishnamurthy',
   'shekhar-ravjiani', 'salim-merchant',
+  'roopkumar-rathod', 'sona-mohapatra', 'javed-bashir', 'salman-khan', 'meet-bros',
+  'dominic-fike', 'radwimps', 'altamash-faridi', 'jyotica-tangri', 'abdul-hannan',
   // Singers the catalogue has no song by yet: the artwork is on disk and the slug is what
   // `artistSlug()` will make of their name, so the first song that credits them shows a face
   // without anyone touching this file again.
@@ -58,7 +60,7 @@ const ARTIST_ART_ALIAS: Record<string, string> = {
 };
 
 /** Bump when the portraits are replaced — images are cached as immutable for a year. */
-const ARTIST_ART_VERSION = 12;
+const ARTIST_ART_VERSION = 13;
 
 export function artistArtUrl(name: string): string | null {
   const slug = artistSlug(name);
