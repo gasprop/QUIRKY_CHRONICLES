@@ -31,7 +31,7 @@ try {
 }
 
 const paths = [
-  '/', '/library', '/art', '/playlists', '/apps',
+  '/', '/library', '/art', '/playlists', '/apps', '/help', '/faq',
   ...apps.map((a) => `/apps/${a.id}`),
   '/discover/songs', '/discover/playlists', '/discover/listeners', '/discover/users', '/discover/artists',
   ...songs.map((s) => `/song/${encodeURIComponent(s.slug)}`),

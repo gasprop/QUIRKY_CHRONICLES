@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Player } from './components/Player';
 import { SongMenu } from './components/SongMenu';
+import { Footer } from './components/Footer';
 import { TopNav } from './components/TopNav';
 import { unlockAudio } from './audio/context';
 import { stopDownloads } from './audio/downloads';
@@ -15,6 +16,7 @@ import { toastText } from './lib/ui';
 import type { Catalog, Song } from './lib/types';
 import { Home } from './pages/Home';
 import { Apps, AppSheet } from './pages/Apps';
+import { FaqPage, HelpPage } from './pages/Help';
 import { ArtPage } from './pages/ArtPage';
 import { Library } from './pages/Library';
 import { Playlists, PlaylistPage } from './pages/Playlists';
@@ -161,6 +163,10 @@ export function App() {
     page = <Apps navigate={navigate} />;
   } else if (route.page === 'app') {
     page = <AppSheet id={route.id} navigate={navigate} />;
+  } else if (route.page === 'help') {
+    page = <HelpPage navigate={navigate} />;
+  } else if (route.page === 'faq') {
+    page = <FaqPage navigate={navigate} />;
   } else if (route.page === 'login') {
     page = <LoginPage navigate={navigate} />;
   } else if (route.page === 'discover') {
@@ -193,6 +199,7 @@ export function App() {
         />
       )}
       {page}
+      {!onSong && <Footer navigate={navigate} />}
       <AuthSheetHost />
       <MoveOfferHost />
       {state.status === 'ok' && <SongMenu songs={songs} />}

@@ -318,6 +318,102 @@ if (apps.length) {
   }
 }
 
+/* ------------------------------------------------------------- help and the FAQ */
+
+/* help.json is the same file the two pages read, so the words a crawler is handed and
+ * the words a person reads cannot drift apart. */
+let docs = null;
+try {
+  const json = JSON.parse(readFileSync('help.json', 'utf8'));
+  if (json.help && json.faq) docs = { help: json.help, faq: json.faq };
+} catch (e) {
+  console.warn(`prerender: help.json unreadable (${e.message}) — /help and /faq will be bare pages`);
+}
+
+const blocksHtml = (blocks) =>
+  blocks
+    .map((b) => {
+      if (b.h3) return `<h3>${esc(b.h3)}</h3>`;
+      if (b.p) return `<p>${esc(b.p)}</p>`;
+      if (b.note) return `<p><em>Note: ${esc(b.note)}</em></p>`;
+      if (b.ul) return `<ul>${b.ul.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+      if (b.ol) return `<ol>${b.ol.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`;
+      if (b.links) return `<p>${b.links.map((l) => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join(' · ')}</p>`;
+      if (b.table) {
+        return (
+          '<table><thead><tr>' +
+          b.table.head.map((h) => `<th>${esc(h)}</th>`).join('') +
+          '</tr></thead><tbody>' +
+          b.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') +
+          '</tbody></table>'
+        );
+      }
+      return '';
+    })
+    .join('');
+
+if (docs) {
+  const { help, faq } = docs;
+
+  pages.push({
+    path: '/help',
+    body: pre(
+      `<h1>${esc(help.title)}</h1>` +
+        `<p>${esc(help.heading)}</p>` +
+        help.intro.map((p) => `<p>${esc(p)}</p>`).join('') +
+        help.sections.map((sec) => `<h2 id="${esc(sec.id)}">${esc(sec.title)}</h2>${blocksHtml(sec.blocks)}`).join('') +
+        `<h2>${esc(help.end.title)}</h2><p>${esc(help.end.p)}</p>` +
+        `<p><a href="/faq">FAQ</a> · <a href="/library">Library</a> · <a href="/discover/users">People</a></p>`,
+    ),
+    head: head({
+      title: help.title,
+      description: help.description,
+      path: '/help',
+      json: crumbs([['Home', '/'], ['Help', '/help']]),
+    }),
+  });
+
+  const questions = faq.groups.flatMap((g) => g.items);
+  pages.push({
+    path: '/faq',
+    body: pre(
+      `<h1>${esc(faq.title)}</h1>` +
+        `<p>${esc(faq.heading)}</p><p>${esc(faq.intro)}</p>` +
+        faq.groups
+          .map(
+            (g) =>
+              `<h2 id="${esc(g.id)}">${esc(g.title)}</h2>` +
+              g.items
+                .map(
+                  (item) =>
+                    `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>` +
+                    `<p><a href="${esc(item.more.startsWith('#') ? `/help${item.more}` : item.more)}">Read the long version</a></p>`,
+                )
+                .join(''),
+          )
+          .join('') +
+        `<p><a href="/help">Help</a> · <a href="/discover/users">People</a></p>`,
+    ),
+    head: head({
+      title: faq.title,
+      description: faq.description,
+      path: '/faq',
+      json: combine(
+        crumbs([['Home', '/'], ['FAQ', '/faq']]),
+        JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: questions.map((item) => ({
+            '@type': 'Question',
+            name: item.q,
+            acceptedAnswer: { '@type': 'Answer', text: item.a },
+          })),
+        }),
+      ),
+    }),
+  });
+}
+
 songs.forEach((s, i) => {
   const prev = songs[i - 1];
   const next = songs[i + 1];

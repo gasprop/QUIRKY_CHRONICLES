@@ -103,6 +103,20 @@ export function seoFor(route: Route, songs: Song[]): Seo {
         '/apps',
       );
 
+    case 'help':
+      return indexable(
+        'Help',
+        'How to play, practise, download and keep songs on Stem Vault: stems, lyric modes, loops, playlists, offline listening, accounts and what to do when something goes wrong.',
+        '/help',
+      );
+
+    case 'faq':
+      return indexable(
+        'FAQ',
+        'Short answers about Stem Vault: accounts, favourites, stems, slowing songs down, downloads, offline listening, playlists, privacy and the apps.',
+        '/faq',
+      );
+
     case 'app': {
       const app = appById(route.id);
       if (!app) return hidden('App not found', 'That app is not one of the three.', null);

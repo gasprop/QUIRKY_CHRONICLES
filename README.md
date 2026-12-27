@@ -33,6 +33,18 @@ Upload songs and update `catalog.json`; no commit or redeploy is needed.
 `sitemap.xml` is written at build time from the catalog, so songs added later appear in it after the
 next deploy (their pages work immediately).
 
+## Help and FAQ
+
+`/help` is the manual: accounts, library, listening, practice, downloads, offline, playlists, people,
+artists, the keyboard, privacy and what to do when something breaks. `/faq` is the same ground in short
+questions. Both read `help.json` at the repository root — the single source, used by the two pages,
+`scripts/prerender.mjs` (which bakes the words and the `FAQPage` structured data into the HTML) and
+`scripts/sitemap.mjs`. A corrected answer is one edit in that file.
+
+`public/e68bdba4fd91e73af3c4aa529328baa9.txt` is the IndexNow key. The file must stay at the site root:
+it proves the domain to Bing, Yandex and the other engines that read the protocol, and the file name is
+the key those engines are given. Deleting it stops submissions working.
+
 ## The apps page
 
 `/apps` is where the iPhone, Android and Mac apps are described while they are in development, and it is

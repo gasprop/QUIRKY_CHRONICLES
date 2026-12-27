@@ -8,6 +8,8 @@ export type Route =
   | { page: 'playlist'; id: string }
   | { page: 'art' }
   | { page: 'apps' }
+  | { page: 'help' }
+  | { page: 'faq' }
   | { page: 'app'; id: string }
   | { page: 'login' }
   | { page: 'discover'; tab: DiscoverTab; range: string; artist?: string }
@@ -36,6 +38,8 @@ export function parseRoute(pathname: string, search = ''): Route {
   if (path === '/playlists') return { page: 'playlists' };
   if (path === '/art') return { page: 'art' };
   if (path === '/apps') return { page: 'apps' };
+  if (path === '/help') return { page: 'help' };
+  if (path === '/faq') return { page: 'faq' };
   const app = /^\/apps\/(ios|android|mac)$/.exec(path);
   if (app) return { page: 'app', id: app[1] };
   if (path === '/login') return { page: 'login' };

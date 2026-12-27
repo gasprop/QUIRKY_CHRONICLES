@@ -1,0 +1,371 @@
+{
+  "help": {
+    "title": "Help",
+    "heading": "How the vault works",
+    "description": "How to play, practise, download and keep songs on Stem Vault: stems, lyric modes, loops, playlists, offline listening, accounts, and what to do when something goes wrong.",
+    "intro": [
+      "Stem Vault is a player for songs you want to learn. A song arrives here in the parts it was mixed from — vocals, drums, bass, guitar, piano or whatever else the mix used — and every part gets its own fader. Listen to the whole thing, take one part away, slow it down, and loop four bars until it sits right.",
+      "This page is the manual. The FAQ answers the short questions; below are the longer answers, in the order you are likely to need them. Everything here describes the website as it works today."
+    ],
+    "sections": [
+      {
+        "id": "start",
+        "title": "Start here",
+        "blocks": [
+          { "p": "Nothing has to be installed. Open the library, pick a song, and press play. Guests have the whole player; an account adds the parts that have to be remembered somewhere." },
+          { "h3": "The first five minutes" },
+          {
+            "ol": [
+              "Open the Library and choose a song.",
+              "Press the play button, or hit Space if you are on a keyboard.",
+              "Open Practice and set an A–B loop around the bar you keep missing.",
+              "Drag one stem's fader down and hear what the song is like without it.",
+              "When a song matters, use ⋯ → Save for offline so it plays with no connection."
+            ]
+          },
+          { "h3": "What needs an account" },
+          {
+            "ul": [
+              "Favourites — the heart on a song.",
+              "Playlists, including the trash.",
+              "Listening history that follows you to another device.",
+              "Following people, and the notes you get when someone follows you."
+            ]
+          },
+          { "p": "Playing, stems, lyrics, loops, speed, downloads and offline saving all work signed out, and a guest can still make playlists — they live in this browser and go no further. Favourites are the one thing that needs an account." },
+          { "note": "On a phone, the site installs to the home screen: open it in the browser and choose Add to Home Screen. It then opens without browser chrome, and saved songs play with no connection at all." },
+          { "links": [{ "href": "/library", "label": "Library" }, { "href": "/faq", "label": "FAQ" }] }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Accounts",
+        "blocks": [
+          { "p": "One username, one password, and an optional display name and picture. The username is also the address of your profile, which lists your public playlists and who follows you." },
+          { "h3": "Signing in" },
+          { "p": "Log in with your username and password, or with the 8-character code you are given at sign-up, written 3–5. The code is the way back in when the password is gone. If it is ever exposed, New code on your own profile replaces it and the old one stops working." },
+          { "h3": "What the server keeps" },
+          {
+            "ul": [
+              "Favourites.",
+              "Playlists and their trash.",
+              "Listening time, which is what the leaderboards count.",
+              "Who follows whom, and the notes left for you.",
+              "Your display name and picture."
+            ]
+          },
+          { "h3": "What this device keeps" },
+          { "p": "Downloads, the queue, the speed and mix you last used per song, the artwork chosen for a playlist, and — for a guest — a library that never leaves the browser." },
+          { "h3": "Signing out" },
+          { "p": "Log out from your profile or the Account page. Downloads stay on the device, and the page returns to this device's guest library. Sign in again and the account's favourites, playlists and history come straight back." },
+          { "h3": "Private listening" },
+          { "p": "Your own profile has a Private listening switch, and while it is on an eye sits in the header to remind you. Nothing played is recorded: no history, no play count, no feed entry, no movement on a leaderboard. Playing, lyrics and downloads carry on as usual. Turn it off from the switch or from the header." },
+          { "h3": "Bringing a guest library with you" },
+          { "p": "The first time you sign in on a device that already holds guest playlists and favourites, the vault offers to move them into the account. Two buttons, no further questions. Choose Not now and they stay where they were." }
+        ]
+      },
+      {
+        "id": "library",
+        "title": "The library",
+        "blocks": [
+          { "p": "The Library holds every song in the vault, newest first. Searching in Songs matches titles and artists; switch to Lyrics and the same box searches the words of the songs instead, and each result opens at the line it matched." },
+          { "h3": "Filters and sorting" },
+          { "p": "Filters: All, Favourites, With video, Audio only, Downloaded. Sorting: Newest, Title A–Z, Artist A–Z, Shortest." },
+          { "p": "Songs load a page at a time as you scroll, so a large vault never builds every card at once." },
+          { "h3": "The ⋯ menu" },
+          {
+            "ul": [
+              "Play next, or Add to queue.",
+              "Save for offline, or Remove download once it is kept.",
+              "Share — a link that opens the song where it starts.",
+              "Every playlist of yours, with a tick to add or remove the song, and a box to make a new playlist on the spot."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "listening",
+        "title": "Listening",
+        "blocks": [
+          { "p": "The listening page is the song: lyrics in the middle, the mixer or practice tools beside them on a wide screen, and the tabs at the bottom on a phone. The transport sits at the bottom of the page." },
+          { "h3": "The three lyric modes" },
+          {
+            "ul": [
+              "Pure — the words alone, with the line being sung lit up.",
+              "Practice — the words with line numbers, section names and a repeat control on every line.",
+              "Edit (Stretched) — the same lyrics timed against a slowed, re-cut version of the song, for practising at 0.8×."
+            ]
+          },
+          { "p": "The mode you pick is remembered for next time." },
+          { "h3": "Moving around the lyrics" },
+          { "p": "Tap any word to jump to that point in the song. Scroll the lyrics and the view stops following you along; Sync lyrics brings it back to the line being sung. , and . step a line at a time." },
+          { "h3": "The controls step back" },
+          { "p": "While a song plays and nothing is touched for ten seconds, the transport, the timer, the tools and the Pure / Practice / Edit pills fade away, leaving the words and the artwork. Any touch, key or scroll brings them back. The first touch only wakes them — it does not press anything by accident." },
+          { "h3": "The rest of the page" },
+          {
+            "ul": [
+              "The side list of songs keeps the album or playlist you came from close by, with its own search box.",
+              "Full screen hides everything but the song; Escape leaves it.",
+              "Favourite, living artwork, the queue and sharing sit along the top of the page."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "practice",
+        "title": "Practice",
+        "blocks": [
+          { "h3": "Speed" },
+          { "p": "Ten steps between 0.5× and 1.5×, all pitch-locked: the voice stays where it was and only the tempo moves. Most things settle around 0.75× or 0.9×." },
+          { "h3": "A–B loop" },
+          { "p": "Set A, Set B, then Loop A–B; Clear drops both marks. The same three things sit on the keyboard as A, B and L. The marks are drawn on the waveform, where they can also be dragged." },
+          { "h3": "One line at a time" },
+          { "p": "In Practice mode every line carries a repeat control, R repeats the line you are on, and , and . step back and forward through the song." },
+          { "h3": "Checkpoints" },
+          { "p": "Saved marks on a song's waveform, so the bar you keep missing has a name and a button to reach it." },
+          { "h3": "The mixer" },
+          { "p": "One fader per part, each with solo and mute. The presets — Full mix, Vocals only, Drums + vocals, Instrumental (no vocals), Drums solo, Bass solo, Other solo — do the obvious thing in one press." },
+          { "p": "The mix and the speed you leave a song with are the ones it opens with next time, and the place you stopped comes back as a Resume chip." }
+        ]
+      },
+      {
+        "id": "downloads",
+        "title": "Downloads",
+        "blocks": [
+          { "p": "The Downloads tab lists that song's files as ordinary links: Full MP3, Full WAV, a lyric file, the video where one exists, and each stem on its own." },
+          { "p": "Lyric files come in two timings. Pure follows the original song; Stretched / Edit follows the slowed version, for tools that expect the stretch to be baked in. If a song only has one, the second button simply reads Lyrics SRT." },
+          { "p": "Nothing is fetched until you press one, and each link opens in a new tab so the player keeps playing." }
+        ]
+      },
+      {
+        "id": "offline",
+        "title": "Offline and installing",
+        "blocks": [
+          { "p": "⋯ → Save for offline stores the song and its stems on this device, with the progress shown as it goes. Once saved, the same menu offers Remove download, and the Library's Downloaded filter finds everything you kept." },
+          { "p": "Saved songs play with no connection: on a train, in a basement, with the phone in flight mode. Everything else — the catalogue itself, other people's playlists, songs added later — needs the network." },
+          { "note": "Downloads belong to the device, not the account. Logging out does not remove them. Clearing this site's storage in the browser does." },
+          { "p": "Installed to the home screen, the vault also keeps the app itself offline, so it opens and remembers your songs when nothing else loads." }
+        ]
+      },
+      {
+        "id": "playlists",
+        "title": "Playlists",
+        "blocks": [
+          { "p": "Playlists can be built by hand or branched from someone else's." },
+          { "h3": "Making one" },
+          {
+            "ol": [
+              "Create one from the Playlists page, or straight from a song's ⋯ menu.",
+              "Add and remove songs from the same ⋯ menu, or from inside the playlist.",
+              "Rename it, and pin the ones you use most so they sit at the top."
+            ]
+          },
+          { "h3": "Artwork" },
+          { "p": "Every playlist has a cover. Your own start with the catalogue's designs and New artwork picks another; the automatic lists — favourites, history and the like — print their own name on the cover instead, so they are recognisable at a glance." },
+          { "h3": "Public and private" },
+          { "p": "Public means anyone with the link can open it, and it can appear in Discover and in the feed. Private means only you. The switch lives in the playlist's menu." },
+          { "h3": "Sharing and copying" },
+          { "p": "Copy link shares the address. Copying someone's playlist gives you your own copy, marked with where it came from. After that the two are separate: a change to the original does not follow the copy, and a change to the copy does not touch the original." },
+          { "h3": "Deleting" },
+          { "p": "Deleting a playlist moves it to Trash, with its name, songs and cover intact. Restore puts it back where it was, Delete for good removes it for ever, and Empty trash clears the lot. The trash is part of the account, so it is the same on every device you sign in on." }
+        ]
+      },
+      {
+        "id": "people",
+        "title": "People, the feed and Discover",
+        "blocks": [
+          { "p": "Every account has a page: name, picture, the badges it has earned, its public playlists, and the people it follows." },
+          { "h3": "Following" },
+          { "p": "Follow from a profile or from a list of people, and the button becomes Following. Notes arrive when somebody follows you." },
+          { "h3": "Badges" },
+          {
+            "ul": [
+              "Founder — the account that runs the vault.",
+              "Top listener — one of the ten who have listened most.",
+              "Playlist maker — one of the ten with the most public playlists.",
+              "Collector — one of the ten with the most favourites."
+            ]
+          },
+          { "p": "Badges follow the rankings, so they can move. Nobody is marked for merely existing." },
+          { "h3": "Notes" },
+          { "p": "The dot beside your picture in the header is notes: follows, likes on your playlists, and people saving a copy of one. Opening the list marks them read." },
+          { "h3": "The feed" },
+          { "p": "For you, or Following — with tabs for playlists, songs and listens. Each row says who and when, and plays the thing it names." },
+          { "h3": "Discover" },
+          { "p": "Five tabs: Songs, Playlists, Listeners, People and Artists. The listener board can be read over 24 hours, a week, a month, three months, a year or all time. The account that runs the vault is pinned first among People, above the ranking." }
+        ]
+      },
+      {
+        "id": "artists",
+        "title": "Artists and artwork",
+        "blocks": [
+          { "p": "The Artists tab lists every artist in the vault with a portrait drawn in the same faceted style as the covers, and the songs of theirs you can pull apart. Artists come from the catalogue's own credits, so a voice on one line of one song still gets a face." },
+          { "p": "The Art page collects the covers themselves: one for every song, drawn rather than photographed." }
+        ]
+      },
+      {
+        "id": "keys",
+        "title": "Keyboard shortcuts",
+        "blocks": [
+          { "p": "These work while a song is open and nothing is typed into a field. Press ? inside the player to see the list again." },
+          {
+            "table": {
+              "head": ["Key", "What it does"],
+              "rows": [
+                ["Space", "Play or pause"],
+                ["← →", "Back or forward five seconds"],
+                [", .", "Previous or next lyric line"],
+                ["R", "Repeat this line"],
+                ["A  B", "Set loop start and end"],
+                ["L", "Loop on or off"],
+                ["S", "Follow the lyrics again"],
+                ["F", "Favourite"],
+                ["Q", "Queue"],
+                ["V", "Living artwork"],
+                ["Escape", "Leave full screen"],
+                ["?", "The list of shortcuts"]
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "apps",
+        "title": "Apps",
+        "blocks": [
+          { "p": "The iPhone, Android and Mac apps are in development. They will add offline downloads kept in one place, background playback, and the system's own media controls, on the same account and the same catalogue. No release date has been announced, and the website stays free in the meantime." },
+          { "p": "Until then the site installs to the home screen on both phones and behaves like an app: full screen, offline start, saved songs ready." },
+          { "links": [{ "href": "/apps", "label": "The apps page" }] }
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "What is kept, and where",
+        "blocks": [
+          { "p": "Your things live in two places: this browser, and the server." },
+          {
+            "ul": [
+              "In this browser: downloads, the queue, speed and mix per song, guest playlists, and the artwork chosen for a playlist.",
+              "On the server: favourites, playlists and trash, listening time, follows, notes, your name and picture."
+            ]
+          },
+          { "p": "There is no advertising and nothing here is sold. A play is counted only after ten seconds of a song, and private listening records nothing at all." },
+          { "p": "A private playlist leaves no trace in Discover, the feed or your public profile. Favourites are shown to you alone; other people only see how many people have favourited a song, never which ones." },
+          { "p": "To have an account and its data removed, write to the account that runs the vault — it is pinned first on the People page. There is no self-serve delete button yet." }
+        ]
+      },
+      {
+        "id": "problems",
+        "title": "When something goes wrong",
+        "blocks": [
+          { "h3": "A song says Stems pending" },
+          { "p": "The full mix plays; the parts have not been prepared for that song yet. The mixer fills in on its own once they are." },
+          { "h3": "The timer moves but there is no sound" },
+          { "p": "Browsers stay silent until you touch the page, so press play once. On an iPhone, check the silent switch on the side." },
+          { "h3": "A saved song is missing" },
+          { "p": "Saving is per browser and per device. If the browser's storage was cleared, or you opened a different browser or profile, save it again." },
+          { "h3": "The lyrics and the voice disagree" },
+          { "p": "Check the mode: Pure at full speed, Edit (Stretched) at a slower one. If the view has simply stopped following, S brings it back to the line being sung." },
+          { "h3": "A playlist says it isn't on this device" },
+          { "p": "It lives in the account rather than in this browser's list. Sign in on this device and it appears." },
+          { "h3": "Something is stuck" },
+          { "p": "Reload once. If that does not settle it, log out and back in; nothing in the account is lost by doing so." }
+        ]
+      }
+    ],
+    "end": {
+      "title": "Still stuck?",
+      "p": "Write to the account that runs the vault: it is pinned first on the People page, and a note left there is read. If a song is the problem, include its address."
+    }
+  },
+  "faq": {
+    "title": "FAQ",
+    "heading": "Questions, answered",
+    "description": "Short answers about Stem Vault: accounts, favourites, stems, slowing songs down, downloads, offline listening, playlists, privacy and the apps.",
+    "intro": "The short answers. Each one links to the longer version in the help page.",
+    "groups": [
+      {
+        "id": "basics",
+        "title": "The basics",
+        "items": [
+          { "q": "Is Stem Vault free?", "a": "Yes. Playing, stems, lyrics, downloads and offline saving cost nothing. Pricing for the apps, when they arrive, has not been decided.", "more": "#start" },
+          { "q": "Do I need an account?", "a": "No. Guests can play, practise, download and save songs for offline. Favourites, playlists and history that follows you between devices need an account.", "more": "#account" },
+          { "q": "What is a stem?", "a": "One part of a mix on its own — vocals, drums, bass, guitar, piano, effects. Pull them apart to hear what a part is doing, or to play along with the rest.", "more": "#practice" },
+          { "q": "Which browsers does it work in?", "a": "Current Chrome, Edge, Safari and Firefox on a computer, and Safari or Chrome on a phone. Installed to the home screen, both behave like an app.", "more": "#offline" },
+          { "q": "Is there an app?", "a": "One is in development for iPhone, Android and Mac. There is no release date. The website installs to the home screen in the meantime and keeps saved songs offline.", "more": "/apps" },
+          { "q": "Does it work offline?", "a": "Songs you save with ⋯ → Save for offline play with no connection, and an installed site opens offline. Everything else — the catalogue, other people's playlists, new songs — needs the network.", "more": "#offline" }
+        ]
+      },
+      {
+        "id": "playing",
+        "title": "Playing and practising",
+        "items": [
+          { "q": "Can I slow a song down without changing the pitch?", "a": "Yes. Ten steps from 0.5× to 1.5×, all pitch-locked: the voice stays put, only the tempo moves.", "more": "#practice" },
+          { "q": "Can I loop part of a song?", "a": "Set A and Set B in the Practice tab, then Loop A–B. On a keyboard that is A, B and L. In Practice mode each line can also repeat on its own.", "more": "#practice" },
+          { "q": "What is the difference between Pure, Practice and Edit?", "a": "Pure is the words with the current line lit. Practice adds line numbers, section names and a repeat control per line. Edit (Stretched) times the words against the slowed, re-cut version of the song.", "more": "#listening" },
+          { "q": "Why did the buttons disappear?", "a": "While a song plays, ten seconds of stillness fades the transport, the timer, the tools and the mode pills, leaving the words. Any touch, key or scroll brings them back; the first touch only wakes them.", "more": "#listening" },
+          { "q": "Can I jump to a particular line?", "a": "Tap any word to jump there. The waveform also takes a click, and checkpoints mark the bars you keep missing.", "more": "#listening" },
+          { "q": "If I stop halfway, do I lose my place?", "a": "No. The place comes back as a Resume chip, and the mix and speed you left a song with are the ones it opens with next time.", "more": "#practice" },
+          { "q": "Why does a song say Stems pending?", "a": "The full mix is there but the separate parts have not been prepared yet. The mixer fills itself in once they have.", "more": "#problems" },
+          { "q": "Why is there no Video tab on some songs?", "a": "The Video tab appears only for songs where the catalogue holds a video.", "more": "#listening" }
+        ]
+      },
+      {
+        "id": "downloads",
+        "title": "Downloads",
+        "items": [
+          { "q": "What files can I download?", "a": "The full song as MP3 and WAV, a lyric file, the video where there is one, and every stem separately. All from the Downloads tab on the song.", "more": "#downloads" },
+          { "q": "What is the Stretched / Edit lyric file?", "a": "The lyric file timed to the slowed, re-cut version of the song. Pure follows the original. Songs with only one timing show a single Lyrics SRT button.", "more": "#downloads" },
+          { "q": "Where do downloads go?", "a": "Wherever your browser puts downloads; each is an ordinary file. That is different from Save for offline, which keeps the song inside the vault so it plays offline.", "more": "#downloads" },
+          { "q": "Do downloads use my account?", "a": "No. They are files on your device. Saving for offline is also per device — logging out keeps them.", "more": "#offline" },
+          { "q": "Why is a song I saved missing?", "a": "Saving is per browser and per device. If the browser's storage was cleared, or you switched browser, save it again.", "more": "#problems" }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Accounts and privacy",
+        "items": [
+          { "q": "What does an account store?", "a": "Favourites, playlists and their trash, listening time, follows, notes, and your display name and picture.", "more": "#account" },
+          { "q": "Does logging out delete my library?", "a": "No. Downloads stay on the device and the page returns to this device's guest library. Sign in again and the account's lists are back.", "more": "#account" },
+          { "q": "What if I forget my password?", "a": "Use the 8-character code with Log in → Use a code. It is written 3–5, and New code on your profile replaces it if it has been seen by someone else.", "more": "#account" },
+          { "q": "Can guests like songs?", "a": "No. A heart is saved to an account, so the vault asks you to sign in first. Playing, practising, downloading and offline saving all work without one.", "more": "#start" },
+          { "q": "What is private listening?", "a": "A switch on your own profile. While it is on, nothing is recorded: no history, no play count, no feed entry, no leaderboard movement. An eye in the header reminds you it is on.", "more": "#account" },
+          { "q": "Can I see who liked a song?", "a": "Not at the moment. A song shows how many people keep it as a favourite, not which ones; favourites are private to each account.", "more": "#privacy" },
+          { "q": "Who can see my profile?", "a": "Anyone: your name, picture, badges, followers and public playlists. Private playlists are invisible to everyone else, and favourites are shown only to you.", "more": "#privacy" },
+          { "q": "How do I delete my account?", "a": "Ask the account that runs the vault — it is pinned first on the People page. There is no self-serve delete button yet.", "more": "#privacy" }
+        ]
+      },
+      {
+        "id": "playlists",
+        "title": "Playlists",
+        "items": [
+          { "q": "What happens when I delete a playlist?", "a": "It moves to Trash with its name, songs and cover. Restore brings it back, Delete for good removes it, and Empty trash clears everything in there.", "more": "#playlists" },
+          { "q": "Can I share a playlist?", "a": "Yes. Copy link shares the address, and a public playlist can be opened by anyone who has it. A private one only opens for you.", "more": "#playlists" },
+          { "q": "If I copy someone's playlist, does it keep updating?", "a": "No. A copy is yours from that moment: changes to the original do not follow it, and yours do not touch the original.", "more": "#playlists" },
+          { "q": "Can two people edit the same playlist?", "a": "No. A playlist belongs to one account. Copying is how you make one your own.", "more": "#playlists" },
+          { "q": "Why does a playlist say it isn't on this device?", "a": "Because it lives in the account rather than in this browser's list. Sign in on this device and it appears.", "more": "#problems" }
+        ]
+      },
+      {
+        "id": "people",
+        "title": "People and rankings",
+        "items": [
+          { "q": "What are the badges?", "a": "Founder for the account that runs the vault; Top listener, Playlist maker and Collector for the top ten in each. They follow the rankings, so they can move.", "more": "#people" },
+          { "q": "How are plays counted?", "a": "After ten seconds of a song. Songs rank by plays, listeners by time listened, playlists by likes, views and copies.", "more": "#people" },
+          { "q": "Why is one account always first among People?", "a": "It runs the vault, so it is pinned above the ranking rather than scored in it.", "more": "#people" },
+          { "q": "What is the dot next to my picture?", "a": "Notes: follows, likes on your playlists, and people saving a copy of one. Opening the list marks them read.", "more": "#people" }
+        ]
+      },
+      {
+        "id": "fixes",
+        "title": "When it misbehaves",
+        "items": [
+          { "q": "There is no sound, but the timer runs.", "a": "Press play once — browsers stay silent until the page is touched. On an iPhone, check the silent switch on the side.", "more": "#problems" },
+          { "q": "The lyrics are out of time.", "a": "Use Pure at full speed and Edit (Stretched) when slowed. If the view has stopped following, S brings it back to the line being sung.", "more": "#problems" },
+          { "q": "Something is stuck.", "a": "Reload once, then log out and back in. Nothing in the account is lost by doing that.", "more": "#problems" },
+          { "q": "How do I report a problem?", "a": "Write to the account that runs the vault, pinned first on the People page. For a song, include its address.", "more": "#problems" }
+        ]
+      }
+    ]
+  }
+}
