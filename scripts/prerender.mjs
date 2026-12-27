@@ -159,6 +159,7 @@ const organization = {
   logo: { '@type': 'ImageObject', url: `${SITE}/icon-512.png`, width: 512, height: 512 },
   foundingDate: IDENTITY.foundingDate,
   founder: { '@id': PERSON_ID },
+  sameAs: IDENTITY.sameAs.organization,
   email: IDENTITY.emails,
   contactPoint: IDENTITY.emails.map((email) => ({ '@type': 'ContactPoint', email, contactType: 'customer support' })),
 };
@@ -173,6 +174,7 @@ const person = {
   description: IDENTITY.description,
   knowsAbout: IDENTITY.knowsAbout,
   worksFor: { '@id': ORG_ID },
+  sameAs: IDENTITY.sameAs.person,
   email: IDENTITY.emails,
 };
 
@@ -321,6 +323,17 @@ pages.push({
     json: combine(crumbs([['Home', '/'], ['Library', '/library']]), libraryItemList),
   }),
 });
+
+/* Two addresses need a session, so robots.txt keeps crawlers out of them. The one shell
+ * that serves them used to say index,follow anyway, which is a contradiction a crawler
+ * reads as an invitation. These two small shells say noindex instead. The app boots from
+ * them exactly as before, so signing in and reading the feed are untouched. */
+for (const [path, title, description] of [
+  ['/feed', 'Your feed', 'What the people you follow have been playing, once you sign in.'],
+  ['/login', 'Sign in', 'Sign in to keep favourites, playlists and your listening history in the vault.'],
+]) {
+  pages.push({ path, body: '', head: head({ title, description, path, robots: 'noindex,follow' }) });
+}
 
 const simplePages = [
   ['/art', 'Artwork', 'The cover designs of the vault: drawn, not photographed, one per song.', 'The cover designs of the vault: one per song, drawn rather than photographed.'],

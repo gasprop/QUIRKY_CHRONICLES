@@ -136,3 +136,16 @@ Still to do, and they need a human:
 1. Search Console: submit `https://stemv.in/sitemap.xml`, then use URL Inspection on `https://stemv.in/about` and press Request indexing.
 2. Bing Webmaster Tools: same, once, so Copilot and ChatGPT search see it.
 3. Hugging Face dataset card: add a line naming Aryan and linking stemv.in, since a second authoritative place that says the same thing is what a person entity needs.
+
+## The files a crawler asks for by name
+
+Shipped on 27 December 2026, in the same commit as the graph work:
+
+- `public/favicon.ico`, three sizes (16, 32, 48) cut from the existing app icon, linked before the SVG so a browser that cannot read SVG still gets an icon.
+- `public/llms.txt`, the plain text map of the core pages. Google does not read this file, and no AI company has said it does, so it is here for the tools that choose to, not as a ranking lever.
+- `public/dddf73c7a2362b91871b44f9450c296d.txt`, the IndexNow key. `npm run indexnow` posts every sitemap URL to `api.indexnow.org` and prints the status. Bing, Yandex, Seznam and Naver hear about a change the same day. Google is not part of IndexNow, so Search Console is still the route for Google.
+- `sameAs` on both nodes of the graph: the Hugging Face dataset on the Organization and the Person, the GitHub repository on the Organization only. No social handle appears, because the owner does not have those profiles and a made up one is worse than none.
+- `/feed` and `/login` no longer ship a shell that says `index,follow`. Each has its own small prerendered shell with `noindex,follow`, and `vercel.json` sends `X-Robots-Tag: noindex, follow` on those two paths as well, so the directive survives even if the rewrite hands back the app shell. The app still boots from both shells, so signing in and reading the feed are unchanged.
+- The sitemap deletes any repeat of the same address, and `scripts/seo-check.mjs` now fails on a duplicate URL, a missing core page, a missing favicon, `llms.txt` or key file, a blocked key file, or a session page that forgot to hide itself.
+
+Verified against production, not only locally: favicon `200 image/vnd.microsoft.icon`, `llms.txt` `200 text/plain`, key file `200` with the exact string, `/definitely-not-a-page` `404`, `/sitemap.xml` `200` with 79 URLs and no repeats, and IndexNow answered `200` for all 79.

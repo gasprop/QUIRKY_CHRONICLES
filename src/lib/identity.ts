@@ -12,6 +12,8 @@ export interface Identity {
   location: string;
   knowsAbout: string[];
   description: string;
+  /** Other addresses the same thing is written down at. Profiles the person does not have are absent on purpose. */
+  sameAs: { person: string[]; organization: string[] };
 }
 
 export const IDENTITY: Identity = data;

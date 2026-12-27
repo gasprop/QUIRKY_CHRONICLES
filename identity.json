@@ -1,9 +1,26 @@
 {
   "name": "Aryan",
   "role": "Founder",
-  "emails": ["thatonearyan@gmail.com", "aryan@stemv.in"],
+  "emails": [
+    "thatonearyan@gmail.com",
+    "aryan@stemv.in"
+  ],
   "foundingDate": "2025",
   "location": "India",
-  "knowsAbout": ["stem separation", "music practice", "learning songs by ear", "web audio"],
-  "description": "Aryan is the founder of Stem Vault, a browser stem player and practice room. He built it, he runs it, and he answers the mail."
+  "knowsAbout": [
+    "stem separation",
+    "music practice",
+    "learning songs by ear",
+    "web audio"
+  ],
+  "description": "Aryan is the founder of Stem Vault, a browser stem player and practice room. He built it, he runs it, and he answers the mail.",
+  "sameAs": {
+    "person": [
+      "https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault"
+    ],
+    "organization": [
+      "https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault",
+      "https://github.com/gasprop/QUIRKY_CHRONICLES"
+    ]
+  }
 }

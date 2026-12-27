@@ -77,6 +77,35 @@ const check = async () => {
     fail('/sitemap.xml', 'advertises a page that needs a session');
   }
   if (!urls.includes(`${BASE}/about`)) fail('/sitemap.xml', 'does not advertise /about');
+  const repeated = urls.filter((u, i) => urls.indexOf(u) !== i);
+  if (repeated.length) fail('/sitemap.xml', `lists ${[...new Set(repeated)].slice(0, 3).join(', ')} more than once`);
+  for (const path of ['/', '/library', '/art', '/playlists', '/apps', '/help', '/faq', '/discover/songs']) {
+    if (!urls.includes(BASE + path)) fail('/sitemap.xml', `does not advertise ${path}`);
+  }
+
+  /* Files a browser or a crawler asks for by name. A 404 on any of these is silent. */
+  const icon = await fetch(BASE + '/favicon.ico', { headers: { 'user-agent': UA } });
+  if (icon.status !== 200) fail('/favicon.ico', `HTTP ${icon.status}`);
+  const iconType = icon.headers.get('content-type') || '';
+  if (!/icon/.test(iconType)) fail('/favicon.ico', `content-type is ${iconType || 'missing'}`);
+  const llms = await get('/llms.txt');
+  if (!llms.res.ok || !llms.body.startsWith('# ')) fail('/llms.txt', `HTTP ${llms.res.status}`);
+  if (robots.includes('llms.txt')) fail('/robots.txt', 'blocks /llms.txt');
+  const key = await get('/dddf73c7a2362b91871b44f9450c296d.txt');
+  if (!key.res.ok) fail('/dddf73c7a2362b91871b44f9450c296d.txt', `HTTP ${key.res.status}`);
+  else if (key.body.trim() !== 'dddf73c7a2362b91871b44f9450c296d') fail('/dddf73c7a2362b91871b44f9450c296d.txt', 'does not contain the key');
+  if (robots.includes('dddf73c7a2362b91871b44f9450c296d')) fail('/robots.txt', 'blocks the IndexNow key file');
+
+  /* A page behind a session must say noindex in the shell as well as in the app, because
+   * a crawler that does not run JavaScript only ever sees the shell. */
+  for (const path of ['/feed', '/login']) {
+    const res = await fetch(BASE + path, { headers: { 'user-agent': UA } });
+    const body = await res.text();
+    const header = res.headers.get('x-robots-tag') || '';
+    if (!/noindex/i.test(header) && !/noindex/i.test(robotsOf(body))) {
+      fail(path, `is indexable (header "${header}", meta "${robotsOf(body) || 'none'}")`);
+    }
+  }
 
   const seen = new Map();
   const rows = [];

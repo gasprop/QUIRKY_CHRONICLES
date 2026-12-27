@@ -26,4 +26,14 @@ describe('who the site says runs it', () => {
     expect(IDENTITY.description).toContain('Aryan');
     expect(IDENTITY.description).toContain('founder');
   });
+
+  it('links only to addresses it actually has, never to an invented profile', () => {
+    const urls = [...IDENTITY.sameAs.person, ...IDENTITY.sameAs.organization];
+    expect(urls.length).toBeGreaterThan(0);
+    for (const url of urls) expect(url).toMatch(/^https:\/\/[^\s]+$/);
+    expect(IDENTITY.sameAs.person).toContain('https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault');
+    expect(IDENTITY.sameAs.organization).toContain('https://github.com/gasprop/QUIRKY_CHRONICLES');
+    // The owner asked for no social handles here, so a profile the person does not have never appears.
+    expect(urls.join(' ')).not.toMatch(/twitter|x\.com|instagram|linkedin|facebook|youtube|tiktok|threads/i);
+  });
 });

@@ -38,7 +38,7 @@ const paths = [
   ...apps.map((a) => `/apps/${a.id}`),
   '/discover/songs', '/discover/playlists', '/discover/listeners', '/discover/users', '/discover/artists',
   ...songs.map((s) => `/song/${encodeURIComponent(s.slug)}`),
-];
+].filter((p, i, all) => all.indexOf(p) === i); // one address, one line, even if a slug repeats
 
 const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const lastmod = updated ? `\n    <lastmod>${updated}</lastmod>` : '';
