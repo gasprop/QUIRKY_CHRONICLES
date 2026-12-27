@@ -134,6 +134,12 @@ const check = async () => {
     if (!ld.ok) fail(path, 'structured data does not parse');
     if (!body.includes('id="root"')) fail(path, 'no app root — React cannot mount');
 
+    /* The source repository is private. A crawler that finds it in the structured data
+     * or in the markup learns an address nobody outside the project can reach. */
+    const sameAs = ld.nodes.flatMap((n) => [].concat(n.sameAs || []));
+    if (sameAs.some((u) => /github\.com/i.test(u))) fail(path, 'points sameAs at the private repository');
+    if (/gasprop/i.test(body)) fail(path, 'mentions the private repository');
+
     const org = ld.nodes.find((n) => n['@type'] === 'Organization');
     const who = ld.nodes.find((n) => n['@type'] === 'Person');
     if (path === '/' || path === '/about') {

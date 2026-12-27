@@ -85,8 +85,8 @@ What this buys, honestly: better entity linking, cleaner extraction by AI answer
 
 Google is more willing to treat "Aryan" as an entity when more than one place on the web says the same thing:
 
-- `sameAs` from the About page to profiles you really own: GitHub, Hugging Face, and LinkedIn or X if they exist and are current.
-- Put "stemv.in, built by Aryan" on the Hugging Face dataset card and in the GitHub repository description. Both are already tied to this project and both are high authority. I can write the README line here; the Hugging Face card is a paste on their site.
+- `sameAs` from the About page to profiles you really own: the Hugging Face dataset, and LinkedIn or X if they exist and are current. GitHub is out: the repository is private and must never be linked publicly.
+- Put "stemv.in, built by Aryan" on the Hugging Face dataset card. The GitHub repository is private and must not be linked from public copy, so the dataset card is the one outside place worth editing.
 - An interview, a launch post, a directory listing or a podcast mention, with the name spelled the same way. Independent mentions are the only reliable route to a Knowledge Panel, and even then it is Google's call.
 - Wikidata only if independent coverage exists. Otherwise the item gets deleted and looks worse than nothing.
 
@@ -144,7 +144,7 @@ Shipped on 27 December 2026, in the same commit as the graph work:
 - `public/favicon.ico`, three sizes (16, 32, 48) cut from the existing app icon, linked before the SVG so a browser that cannot read SVG still gets an icon.
 - `public/llms.txt`, the plain text map of the core pages. Google does not read this file, and no AI company has said it does, so it is here for the tools that choose to, not as a ranking lever.
 - `public/dddf73c7a2362b91871b44f9450c296d.txt`, the IndexNow key. `npm run indexnow` posts every sitemap URL to `api.indexnow.org` and prints the status. Bing, Yandex, Seznam and Naver hear about a change the same day. Google is not part of IndexNow, so Search Console is still the route for Google.
-- `sameAs` on both nodes of the graph: the Hugging Face dataset on the Organization and the Person, the GitHub repository on the Organization only. No social handle appears, because the owner does not have those profiles and a made up one is worse than none.
+- `sameAs` on both nodes of the graph: the Hugging Face dataset, and nothing else. The source repository is private, so it is never linked from a page, a sitemap entry, `llms.txt`, `robots.txt` or the structured data, and `identity.test.ts` plus `seo-check.mjs` both fail if `github.com` or the owner name reappears in the graph. No social handle appears either, because the owner does not have those profiles and a made up one is worse than none.
 - `/feed` and `/login` no longer ship a shell that says `index,follow`. Each has its own small prerendered shell with `noindex,follow`, and `vercel.json` sends `X-Robots-Tag: noindex, follow` on those two paths as well, so the directive survives even if the rewrite hands back the app shell. The app still boots from both shells, so signing in and reading the feed are unchanged.
 - The sitemap deletes any repeat of the same address, and `scripts/seo-check.mjs` now fails on a duplicate URL, a missing core page, a missing favicon, `llms.txt` or key file, a blocked key file, or a session page that forgot to hide itself.
 

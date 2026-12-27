@@ -31,9 +31,13 @@ describe('who the site says runs it', () => {
     const urls = [...IDENTITY.sameAs.person, ...IDENTITY.sameAs.organization];
     expect(urls.length).toBeGreaterThan(0);
     for (const url of urls) expect(url).toMatch(/^https:\/\/[^\s]+$/);
-    expect(IDENTITY.sameAs.person).toContain('https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault');
-    expect(IDENTITY.sameAs.organization).toContain('https://github.com/gasprop/QUIRKY_CHRONICLES');
+    expect(IDENTITY.sameAs.person).toEqual(['https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault']);
+    expect(IDENTITY.sameAs.organization).toEqual(['https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault']);
     // The owner asked for no social handles here, so a profile the person does not have never appears.
     expect(urls.join(' ')).not.toMatch(/twitter|x\.com|instagram|linkedin|facebook|youtube|tiktok|threads/i);
+  });
+
+  it('never points a crawler at the private repository', () => {
+    expect(JSON.stringify(IDENTITY)).not.toMatch(/github\.com|gasprop/i);
   });
 });
