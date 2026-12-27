@@ -4,7 +4,7 @@
     "heading": "How this thing works",
     "description": "Everything I can tell you about using Stem Vault: cutting a song into parts, the lyrics, loops, downloads, listening offline, playlists, accounts, and the things that go wrong.",
     "intro": [
-      "I built Stem Vault for songs I wanted to learn. A song arrives here in the pieces it was mixed from: vocals, drums, bass, guitar, piano, whatever the mix had. Every piece gets its own fader. You can drop one, slow the whole thing down, and loop four bars until that part stops fighting you.",
+      "I am Aryan, and I built Stem Vault for songs I wanted to learn. A song arrives here in the pieces it was mixed from: vocals, drums, bass, guitar, piano, whatever the mix had. Every piece gets its own fader. You can drop one, slow the whole thing down, and loop four bars until that part stops fighting you.",
       "This page is everything I know about how it works. The FAQ has the short answers, and down here are the long ones, roughly in the order you will need them. If something here is wrong or missing, tell me."
     ],
     "sections": [
@@ -361,6 +361,8 @@
         "id": "people",
         "title": "People and rankings",
         "items": [
+          { "q": "Who runs Stem Vault?", "a": "Aryan. I built it, I run it, and I answer the messages that arrive. There is no company behind it.", "more": "/about" },
+          { "q": "Is there a team or a CEO?", "a": "No. One person, Aryan, who is the founder and the owner. The help pages and the code are written by the same hands.", "more": "/about" },
           { "q": "What are the badges?", "a": "Founder for the account that runs the place, then Top listener, Playlist maker and Collector for the top ten in each. They follow the rankings, so they move.", "more": "#people" },
           { "q": "What are the days in a row on a profile?", "a": "A listening streak: days back to back with at least ten seconds of a song. Today counts once you have listened, and a missed day starts it again.", "more": "#people" },
           { "q": "What is the little mark next to a name?", "a": "It means they follow you. One tap of a symbol instead of a sentence nobody reads.", "more": "#people" },

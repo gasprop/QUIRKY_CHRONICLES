@@ -1,11 +1,14 @@
-# QUIRKY_CHRONICLES — Stem Vault
+# Stem Vault
 
-A static stem mixer and practice room (React + Vite + Web Audio). No backend, no database, no proxy:
-the browser streams everything straight from the public Hugging Face dataset
+A browser stem player and practice room, built and run by **Aryan**.
+Live at **https://stemv.in** · About the person behind it: **https://stemv.in/about** · Mail: thatonearyan@gmail.com
+
+The repository name is the old project name; the product, the domain and the service worker all say Stem Vault.
+
+A stem mixer and practice room (React + Vite + Web Audio). The browser streams the audio straight from
+the public Hugging Face dataset; a small serverless API keeps accounts, favourites, playlists and follows.
 
 `https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault/resolve/main/`
-
-**Live:** https://quirky-chronicles.vercel.app
 
 ## How new songs appear
 

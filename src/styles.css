@@ -1200,11 +1200,11 @@ p.who { padding: 0 4px; }
 .site-foot a:hover, .site-foot a:focus-visible { color: var(--red); text-decoration: underline; text-underline-offset: 3px; }
 .site-foot p { margin: 0; color: var(--muted); font-size: .76rem; }
 
-.help .page-head a, .faq .page-head a {
+.help .page-head a, .faq .page-head a, .about-page .page-head a {
   border: 1.5px solid var(--line); border-radius: 99px; background: var(--solid);
   padding: 7px 16px; color: var(--ink); font-size: .84rem; font-weight: 800; text-decoration: none;
 }
-.help .page-head a:hover, .faq .page-head a:hover { border-color: var(--ink); }
+.help .page-head a:hover, .faq .page-head a:hover, .about-page .page-head a:hover { border-color: var(--ink); }
 
 .help, .faq { max-width: 960px; }
 .help-intro { max-width: 64ch; margin-bottom: 24px; }
@@ -1325,7 +1325,7 @@ p.who { padding: 0 4px; }
 }
 
 @media (max-width: 560px) {
-  .help .page-head a, .faq .page-head a { padding: 6px 13px; }
+  .help .page-head a, .faq .page-head a, .about-page .page-head a { padding: 6px 13px; }
   .help-sections, .faq-body { gap: 26px; }
   .site-foot { padding-top: 20px; }
 }
@@ -1429,4 +1429,47 @@ p.who { padding: 0 4px; }
 @media (max-width: 560px) {
   .social-line { gap: 2px 14px; }
   .social-line button + button::before { content: none; }
+}
+
+/* ------------------------------------------------------------ the page about the person */
+
+.about-page { max-width: 800px; }
+.about-page-intro { max-width: 64ch; margin-bottom: 22px; }
+.about-page-intro p { line-height: 1.62; margin-bottom: 10px; }
+.about-page-lede {
+  font: 400 clamp(1.35rem, 3.2vw, 1.9rem)/1.25 var(--display);
+  text-transform: none; color: var(--ink); letter-spacing: 0;
+}
+.about-page-facts {
+  display: grid; gap: 10px; margin: 0 0 26px; padding: 16px 18px;
+  border: 1.5px solid var(--line); border-radius: 16px; background: var(--panel);
+}
+.about-page-facts > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.about-page-facts dt {
+  color: var(--muted); font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+}
+.about-page-facts dd { margin: 0; font-weight: 600; }
+.about-page-facts a, .about-page-body a { color: var(--red); font-weight: 700; text-decoration: none; }
+.about-page-facts a:hover, .about-page-body a:hover,
+.about-page-facts a:focus-visible, .about-page-body a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.about-page-body { max-width: 68ch; }
+.about-page-body h2 {
+  margin: 26px 0 10px; font: 400 clamp(1.45rem, 3vw, 1.8rem)/1.15 var(--display);
+  letter-spacing: .02em; text-transform: uppercase; color: var(--ink);
+}
+.about-page-body p { line-height: 1.62; margin-bottom: 10px; }
+.about-page-body ul { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; line-height: 1.55; }
+.about-page-body li::marker { color: var(--mustard); }
+.about-page-links { font-size: .88rem; font-weight: 700; }
+
+/* the one line on the home page that says whose work this is */
+.made-by {
+  max-width: 1120px; margin: 0 auto 30px; padding: 0 20px;
+  text-align: center; color: var(--muted); font-size: .86rem;
+}
+.made-by a { color: var(--ink); font-weight: 700; text-decoration: none; }
+.made-by a:hover, .made-by a:focus-visible { color: var(--red); text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 560px) {
+  .about-page-facts > div { grid-template-columns: 1fr; gap: 2px; }
 }

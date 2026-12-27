@@ -5,6 +5,7 @@
  */
 import { useEffect } from 'react';
 import { appById, appPath } from './apps';
+import { IDENTITY } from './identity';
 import type { Route } from './router';
 import type { Song } from './types';
 
@@ -12,6 +13,10 @@ import type { Song } from './types';
 export const SITE = (import.meta.env.VITE_SITE_URL || 'https://stemv.in').replace(/\/+$/, '');
 export const BRAND = 'Stem Vault';
 export const DEFAULT_IMAGE = `${SITE}/og-default.jpg`;
+
+/** Baked in by vite.config.ts from the same variable the server uses. */
+declare const __OFFICIAL_USERNAME__: string;
+const OFFICIAL = (typeof __OFFICIAL_USERNAME__ === 'string' ? __OFFICIAL_USERNAME__ : '').toLowerCase();
 
 export interface Seo {
   title: string;
@@ -28,14 +33,17 @@ const clip = (s: string) => (s.length <= 158 ? s : `${s.slice(0, 155).replace(/[
 
 export const songDescription = (s: Song) =>
   clip(
-    `${s.title} by ${s.artist}${s.year ? ` (${s.year})` : ''}${s.album ? `, from ${s.album}` : ''} — ` +
-    'vocals, drums, bass and the rest on their own faders, with synced lyrics and an A–B loop.',
+    `${s.title} by ${s.artist}${s.year ? ` (${s.year})` : ''}${s.album ? `, from ${s.album}` : ''}: ` +
+    'vocals, drums, bass and the rest on their own faders, with synced lyrics and an A-B loop.',
   );
 
-export const songTitle = (s: Song) => `${s.title} — ${s.artist}`;
+export const songTitle = (s: Song) => `${s.title} · ${s.artist}`;
 
 const LIBRARY_DESCRIPTION =
   'Every song in the vault, ready to pull apart: solo a stem, mute another, loop the hard part and sing along with synced lyrics.';
+
+/** The description that names the person, used on the two pages where it belongs. */
+export const FOUNDER_LINE = 'Built and run by Aryan.';
 
 const indexable = (title: string, description: string, path: string): Seo => ({
   title, description: clip(description), path, robots: 'index,follow', image: DEFAULT_IMAGE, type: 'website',
@@ -51,8 +59,8 @@ export function seoFor(route: Route, songs: Song[]): Seo {
     case 'home':
       return {
         ...indexable(
-          'Stem Vault — pull any song apart',
-          'A stem player and practice room: separate vocals, drums, bass and more on their own faders, with synced lyrics, an A–B loop and a slow-down that keeps the pitch.',
+          'Stem Vault: pull any song apart, by Aryan',
+          'A stem player and practice room by Aryan: vocals, drums, bass and the rest on their own faders, with synced lyrics, an A-B loop and a slow-down that keeps the pitch.',
           '/',
         ),
         image: DEFAULT_IMAGE,
@@ -92,7 +100,7 @@ export function seoFor(route: Route, songs: Song[]): Seo {
     case 'art':
       return indexable(
         'Artwork',
-        'The cover designs of the vault — drawn, not photographed, one per song.',
+        'The cover designs of the vault: drawn, not photographed, one per song.',
         '/art',
       );
 
@@ -101,6 +109,13 @@ export function seoFor(route: Route, songs: Song[]): Seo {
         'Apps for iPhone, Android and Mac',
         'Stem Vault apps for iPhone, Android and Mac are in development: offline downloads, background playback and native media controls, with the same library and account.',
         '/apps',
+      );
+
+    case 'about':
+      return indexable(
+        'About Stem Vault and Aryan, its founder',
+        'Stem Vault is built and run by Aryan, who also wrote the help pages. Why it exists, how it is put together, and how to reach him.',
+        '/about',
       );
 
     case 'help':
@@ -137,7 +152,7 @@ export function seoFor(route: Route, songs: Song[]): Seo {
       };
       const [title, description] = titles[route.tab] ?? titles.songs;
       if (route.tab === 'artists' && route.artist) {
-        return indexable(`${route.artist} — stems and lyrics`, `Songs by ${route.artist} in the vault: stems, synced lyrics and a practice loop.`, '/discover/artists');
+        return indexable(`${route.artist}: stems and lyrics`, `Songs by ${route.artist} in the vault: stems, synced lyrics and a practice loop.`, '/discover/artists');
       }
       return indexable(title, description, `/discover/${route.tab}`);
     }
@@ -146,9 +161,17 @@ export function seoFor(route: Route, songs: Song[]): Seo {
       return hidden('Feed', 'What people have been playing, liking and copying lately.');
 
     case 'user':
+      // the founder's own page is worth naming, because it is the address people land on
+      if (OFFICIAL && route.username === OFFICIAL) {
+        return indexable(
+          `${IDENTITY.name} (@${route.username}) on ${BRAND}`,
+          `${IDENTITY.name}, the founder of ${BRAND}, on ${BRAND}: public playlists, followers and what he has been listening to.`,
+          `/u/${route.username}`,
+        );
+      }
       return indexable(
         `@${route.username}`,
-        `@${route.username} on Stem Vault — their public playlists, followers and listening.`,
+        `@${route.username} on Stem Vault: their public playlists, followers and listening.`,
         `/u/${route.username}`,
       );
 

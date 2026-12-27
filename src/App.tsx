@@ -16,6 +16,7 @@ import { toastText } from './lib/ui';
 import type { Catalog, Song } from './lib/types';
 import { Home } from './pages/Home';
 import { Apps, AppSheet } from './pages/Apps';
+import { AboutPage } from './pages/About';
 import { FaqPage, HelpPage } from './pages/Help';
 import { ArtPage } from './pages/ArtPage';
 import { Library } from './pages/Library';
@@ -149,7 +150,7 @@ export function App() {
 
   let page = null;
   if (route.page === 'home') {
-    page = <><Home songs={songs} loaded={now?.slug ?? null} onOpen={open} onLoad={(next) => { autoplay.current = true; setLastSlug(next); }} goLibrary={() => navigate('/library')} />{gate}</>;
+    page = <><Home songs={songs} loaded={now?.slug ?? null} onOpen={open} onLoad={(next) => { autoplay.current = true; setLastSlug(next); }} goLibrary={() => navigate('/library')} navigate={navigate} />{gate}</>;
   } else if (route.page === 'library') {
     page = listed(<Library songs={songs} onOpen={open} onOpenAt={openAt} />);
   } else if (route.page === 'playlists') {
@@ -163,6 +164,8 @@ export function App() {
     page = <Apps navigate={navigate} />;
   } else if (route.page === 'app') {
     page = <AppSheet id={route.id} navigate={navigate} />;
+  } else if (route.page === 'about') {
+    page = <AboutPage navigate={navigate} />;
   } else if (route.page === 'help') {
     page = <HelpPage navigate={navigate} />;
   } else if (route.page === 'faq') {

@@ -1,6 +1,7 @@
 import { inApp } from '../lib/router';
 
 const LINKS: { label: string; href: string }[] = [
+  { label: 'About', href: '/about' },
   { label: 'Help', href: '/help' },
   { label: 'FAQ', href: '/faq' },
   { label: 'Artists', href: '/discover/artists' },
@@ -19,7 +20,7 @@ export function Footer({ navigate }: { navigate: (path: string) => void }) {
           <a key={l.href} href={l.href} onClick={(e) => inApp(e, () => navigate(l.href))}>{l.label}</a>
         ))}
       </nav>
-      <p>Stem Vault — vocals, drums, bass and the rest, each on its own fader.</p>
+      <p>Stem Vault (stemv.in): vocals, drums, bass and the rest, each on its own fader. Made by Aryan.</p>
     </footer>
   );
 }

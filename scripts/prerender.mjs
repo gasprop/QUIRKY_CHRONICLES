@@ -19,6 +19,15 @@ const BRAND = 'Stem Vault';
 const CATALOG = process.env.CATALOG_URL || 'https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault/resolve/main/catalog.json';
 const shell = readFileSync('dist/index.html', 'utf8');
 
+/* Who runs the place. The About page, the footer and the structured data all say this,
+ * so the name and the addresses come from one file rather than from four spellings. */
+let IDENTITY;
+try {
+  IDENTITY = JSON.parse(readFileSync('identity.json', 'utf8'));
+} catch (e) {
+  throw new Error(`identity.json is missing or broken (${e.message}); the site cannot say who runs it`);
+}
+
 /* The three apps live in apps.json, which the page and the sitemap read too: adding a
  * store URL there is all it takes for this file to start advertising a real download. */
 let apps = [];
@@ -65,7 +74,7 @@ const credit = (s) => [s.artist, s.album, s.year, s.note].filter(Boolean).join('
 
 const songDescription = (s) =>
   clip(
-    `${s.title} by ${s.artist}${s.year ? ` (${s.year})` : ''}${s.album ? `, from ${s.album}` : ''} — ` +
+    `${s.title} by ${s.artist}${s.year ? ` (${s.year})` : ''}${s.album ? `, from ${s.album}` : ''}: ` +
       'vocals, drums, bass and the rest on their own faders, with synced lyrics and an A–B loop.',
   );
 
@@ -79,7 +88,10 @@ const duration = (ms) => {
 /* ------------------------------------------------------------------ head + body */
 
 const DEFAULT_DESCRIPTION =
-  'A stem player and practice room: vocals, drums, bass and the rest on their own faders, with synced lyrics, an A–B loop and a slow-down that keeps the pitch.';
+  'A stem player and practice room by Aryan: vocals, drums, bass and the rest on their own faders, with synced lyrics, an A-B loop and a slow-down that keeps the pitch.';
+
+const ABOUT_DESCRIPTION =
+  'Stem Vault is built and run by Aryan, who also wrote the help pages. Why it exists, how it is put together, and how to reach him.';
 
 /** Minimal inline styling: the body is on screen for the instant before React mounts. */
 const PRE_STYLE =
@@ -91,22 +103,24 @@ const linkList = (items) => `<ul>${items.map(([href, label]) => `<li><a href="${
 
 function head({ title, description, path, robots = 'index,follow', type = 'website', image = `${SITE}/og-default.jpg`, preload = '', json }) {
   const url = `${SITE}${path}`;
+  // Google shows about 158 characters; anything longer is cut on a word rather than mid-sentence
+  const summary = clip(String(description).trim());
   return [
     `<title>${esc(fullTitle(title))}</title>`,
-    `<meta name="description" content="${esc(description)}" />`,
+    `<meta name="description" content="${esc(summary)}" />`,
     `<meta name="robots" content="${robots}" />`,
     `<link rel="canonical" href="${esc(url)}" />`,
     `<meta property="og:type" content="${type}" />`,
     `<meta property="og:site_name" content="${BRAND}" />`,
     `<meta property="og:title" content="${esc(title)}" />`,
-    `<meta property="og:description" content="${esc(description)}" />`,
+    `<meta property="og:description" content="${esc(summary)}" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
     `<meta property="og:image" content="${esc(image)}" />`,
     `<meta property="og:image:alt" content="${esc(title)}" />`,
     `<meta property="og:locale" content="en_IN" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(title)}" />`,
-    `<meta name="twitter:description" content="${esc(description)}" />`,
+    `<meta name="twitter:description" content="${esc(summary)}" />`,
     `<meta name="twitter:image" content="${esc(image)}" />`,
     preload,
     json ? `<script type="application/ld+json">${json.replace(/</g, '\\u003c')}</script>` : '',
@@ -122,19 +136,99 @@ const crumbs = (trail) =>
     })),
   });
 
-const website = JSON.stringify({
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
+/* ------------------------------------------------------------- who runs the place */
+
+const ORG_ID = `${SITE}/#organization`;
+const PERSON_ID = `${SITE}/#aryan`;
+const SITE_ID = `${SITE}/#website`;
+const personPath = `${SITE}/about`;
+
+/**
+ * One graph, three nodes, on every page that should be understood rather than only read.
+ * The Organization points at the Person as its founder, the Person points back at the
+ * Organization as the thing he works for, and the WebSite points at the Organization as
+ * its publisher. A crawler can confirm the relationship from whichever end it lands on.
+ */
+const organization = {
+  '@type': 'Organization',
+  '@id': ORG_ID,
   name: BRAND,
+  alternateName: ['stemv', 'stemv.in'],
+  url: `${SITE}/`,
+  description: `${BRAND} is a browser stem player and practice room: songs pulled apart into their parts, each on its own fader.`,
+  logo: { '@type': 'ImageObject', url: `${SITE}/icon-512.png`, width: 512, height: 512 },
+  foundingDate: IDENTITY.foundingDate,
+  founder: { '@id': PERSON_ID },
+  email: IDENTITY.emails,
+  contactPoint: IDENTITY.emails.map((email) => ({ '@type': 'ContactPoint', email, contactType: 'customer support' })),
+};
+
+const person = {
+  '@type': 'Person',
+  '@id': PERSON_ID,
+  name: IDENTITY.name,
+  jobTitle: IDENTITY.role,
+  url: personPath,
+  mainEntityOfPage: personPath,
+  description: IDENTITY.description,
+  knowsAbout: IDENTITY.knowsAbout,
+  worksFor: { '@id': ORG_ID },
+  email: IDENTITY.emails,
+};
+
+const website = {
+  '@type': 'WebSite',
+  '@id': SITE_ID,
+  name: BRAND,
+  alternateName: ['Stem Vault', 'stemv'],
   url: `${SITE}/`,
   description: DEFAULT_DESCRIPTION,
   inLanguage: 'en-IN',
-  publisher: {
-    '@type': 'Organization',
-    name: BRAND,
-    url: `${SITE}/`,
-    logo: { '@type': 'ImageObject', url: `${SITE}/icon-512.png`, width: 512, height: 512 },
-  },
+  publisher: { '@id': ORG_ID },
+};
+
+/** The graph, plus whatever page level node the address needs. */
+const entityGraph = (page) =>
+  JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [organization, website, person, ...(page ? [page] : [])],
+  });
+
+const breadcrumb = (trail) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: trail.map(([name, path], i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    name,
+    item: `${SITE}${path}`,
+  })),
+});
+
+const aboutPageNode = {
+  '@type': 'AboutPage',
+  '@id': `${SITE}/about#page`,
+  url: `${SITE}/about`,
+  name: `About ${BRAND} and ${IDENTITY.name}, its founder`,
+  description: ABOUT_DESCRIPTION,
+  inLanguage: 'en-IN',
+  isPartOf: { '@id': SITE_ID },
+  about: [{ '@id': PERSON_ID }, { '@id': ORG_ID }],
+  mainEntity: { '@id': PERSON_ID },
+  author: { '@id': PERSON_ID },
+  breadcrumb: breadcrumb([['Home', '/'], ['About', '/about']]),
+};
+
+const profilePageNode = (username) => ({
+  '@type': 'ProfilePage',
+  '@id': `${SITE}/u/${username}#page`,
+  url: `${SITE}/u/${username}`,
+  name: `${IDENTITY.name} (@${username}) on ${BRAND}`,
+  description: `${IDENTITY.name}, the founder of ${BRAND}, on ${BRAND}: public playlists, followers and what he has been listening to.`,
+  inLanguage: 'en-IN',
+  isPartOf: { '@id': SITE_ID },
+  mainEntity: { '@id': PERSON_ID },
+  about: { '@id': PERSON_ID },
+  breadcrumb: breadcrumb([['Home', '/'], ['People', '/discover/users'], [`@${username}`, `/u/${username}`]]),
 });
 
 const libraryItemList = songs.length
@@ -147,7 +241,7 @@ const libraryItemList = songs.length
         '@type': 'ListItem',
         position: i + 1,
         url: `${SITE}/song/${encodeURIComponent(s.slug)}`,
-        name: `${s.title} — ${s.artist}`,
+        name: `${s.title} · ${s.artist}`,
       })),
     })
   : null;
@@ -175,22 +269,83 @@ pages.push({
     `<h1>${BRAND}</h1>` +
       `<p>${esc(DEFAULT_DESCRIPTION)}</p>` +
       `<p><a href="/library">Open the library</a> · <a href="/discover/songs">Top songs</a> · <a href="/playlists">Playlists</a></p>` +
-      (songs.length ? `<h2>Latest in the vault</h2>${linkList(songs.slice(0, 12).map((s) => [`/song/${encodeURIComponent(s.slug)}`, `${s.title} — ${s.artist}`]))}` : ''),
+      `<p>Built and run by <a href="/about">${esc(IDENTITY.name)}</a>, who also wrote the <a href="/help">help pages</a>.</p>` +
+      (songs.length ? `<h2>Latest in the vault</h2>${linkList(songs.slice(0, 12).map((s) => [`/song/${encodeURIComponent(s.slug)}`, `${s.title} · ${s.artist}`]))}` : ''),
   ),
   head: head({
-    title: 'Stem Vault — pull any song apart',
+    title: `Stem Vault: pull any song apart, by ${IDENTITY.name}`,
     description: DEFAULT_DESCRIPTION,
     path: '/',
-    json: website,
+    json: entityGraph(),
   }),
 });
+
+/* The page a founder question can quote. Written in the same voice as the help page:
+ * one person, speaking plainly, with the name in the first sentence. */
+pages.push({
+  path: '/about',
+  body: pre(
+    `<h1>About</h1>` +
+      `<p>${esc(`${BRAND} is built and run by ${IDENTITY.name}, who also wrote the help pages and answers the mail.`)}</p>` +
+      `<p>There is no company behind it, no team and no plan to sell it. One person, one catalogue of songs pulled apart into their pieces, and a player that lets you hear each piece on its own.</p>` +
+      `<dl>` +
+      `<div><dt>Founder and owner</dt><dd>${esc(IDENTITY.name)}</dd></div>` +
+      `<div><dt>Running since</dt><dd>${esc(IDENTITY.foundingDate)}</dd></div>` +
+      `<div><dt>Where</dt><dd>${esc(IDENTITY.location)}</dd></div>` +
+      `<div><dt>Write to</dt><dd>${IDENTITY.emails.map((mail) => `<a href="mailto:${esc(mail)}">${esc(mail)}</a>`).join(' · ')}</dd></div>` +
+      `<div><dt>The catalogue</dt><dd>Hugging Face, so a new song appears without a redeploy</dd></div>` +
+      `</dl>` +
+      `<h2>Why it exists</h2>` +
+      `<p>I learn songs by taking them apart. A recording is usually a mix of five or six parts, and the part I cannot hear is the part I cannot play. ${BRAND} started as a way to fix that for myself: give every part its own fader, put the words on the screen, and let me slow the whole thing down without the voice turning into a growl.</p>` +
+      `<p>The first version went up in ${esc(IDENTITY.foundingDate)}, and the idea has not moved since. A song arrives in the pieces it was mixed from. You drop the ones you do not want, loop four bars until they stop fighting you, and the words follow along.</p>` +
+      `<h2>How it is put together</h2>` +
+      `<p>The site is a browser app. The songs and their files live in a catalogue on Hugging Face, which is why an upload shows up here without anyone rebuilding the site. The server has one job: it remembers your account, your favourites, your playlists and who follows you. Everything else, the mixing, the slowing, the looping and the lyrics, happens on your own device.</p>` +
+      `<p>The help page is written by the same person who writes the code, which is why it explains what the buttons actually do rather than what a marketing team hoped they did.</p>` +
+      `<h2>What I do not do</h2>` +
+      `<ul><li>No advertising, and nothing here is sold.</li><li>No recommendation engine deciding what you should hear next.</li><li>No account needed to listen, mix or practise.</li><li>No selling of the catalogue, and no watermark on the songs.</li></ul>` +
+      `<h2>What I look after</h2>` +
+      `<p>The player, the catalogue, the words on the help page, the accounts and the mail. When something is broken, it is usually me who fixes it, which is a good reason to tell me plainly what happened and what you were doing at the time.</p>` +
+      `<h2>Write to me</h2>` +
+      `<p>${IDENTITY.emails.map((mail) => `<a href="mailto:${esc(mail)}">${esc(mail)}</a>`).join(' · ')}. Both reach me. If a song is the problem, send its address so I can open the same one.</p>` +
+      `<p><a href="/help">Help</a> · <a href="/faq">FAQ</a> · <a href="/discover/users">People</a> · <a href="/library">Library</a></p>`,
+  ),
+  head: head({
+    title: `About ${BRAND} and ${IDENTITY.name}, its founder`,
+    description: ABOUT_DESCRIPTION,
+    path: '/about',
+    type: 'profile',
+    json: entityGraph(aboutPageNode),
+  }),
+});
+
+/* The founder's own account, prerendered when the address is known at build time, so the
+ * profile people already land on says the same thing the About page does. */
+const official = String(process.env.OFFICIAL_USERNAME || '').trim().toLowerCase();
+if (/^[a-z0-9_]{3,24}$/.test(official)) {
+  pages.push({
+    path: `/u/${official}`,
+    body: pre(
+      `<h1>${esc(IDENTITY.name)}</h1>` +
+        `<p>@${esc(official)} on ${esc(BRAND)}: the founder's account. Public playlists, followers and what he has been listening to.</p>` +
+        `<p>${esc(IDENTITY.description)}</p>` +
+        `<p><a href="/about">More about ${esc(IDENTITY.name)}</a> · <a href="/discover/users">People</a> · <a href="/library">Library</a></p>`,
+    ),
+    head: head({
+      title: `${IDENTITY.name} (@${official}) on ${BRAND}`,
+      description: `${IDENTITY.name}, the founder of ${BRAND}, on ${BRAND}: public playlists, followers and what he has been listening to.`,
+      path: `/u/${official}`,
+      type: 'profile',
+      json: entityGraph(profilePageNode(official)),
+    }),
+  });
+}
 
 pages.push({
   path: '/library',
   body: pre(
     `<h1>Library</h1>` +
       `<p>${songs.length ? `${songs.length} songs, ready to pull apart.` : 'Every song in the vault.'} Solo a stem, mute another, loop the hard part and sing along with synced lyrics.</p>` +
-      linkList(songs.map((s) => [`/song/${encodeURIComponent(s.slug)}`, `${s.title} — ${s.artist}${s.year ? ` · ${s.year}` : ''}`])),
+      linkList(songs.map((s) => [`/song/${encodeURIComponent(s.slug)}`, `${s.title} · ${s.artist}${s.year ? ` · ${s.year}` : ''}`])),
   ),
   head: head({
     title: 'Song library',
@@ -201,7 +356,7 @@ pages.push({
 });
 
 const simplePages = [
-  ['/art', 'Artwork', 'The cover designs of the vault — drawn, not photographed, one per song.', 'The cover designs of the vault: one per song, drawn rather than photographed.'],
+  ['/art', 'Artwork', 'The cover designs of the vault: drawn, not photographed, one per song.', 'The cover designs of the vault: one per song, drawn rather than photographed.'],
   ['/playlists', 'Playlists', 'Playlists in the vault: build your own, copy someone else’s, keep the ones you love at the top.', 'Make a playlist, copy a friend’s, and keep the ones you love at the top.'],
   ['/discover/songs', 'Top songs', 'The most played songs in the vault, and how long people stayed.', 'The most played songs in the vault, and how long people stayed.'],
   ['/discover/playlists', 'Top playlists', 'The public playlists people actually listen to, most played first.', 'The public playlists people actually listen to, most played first.'],
@@ -250,7 +405,7 @@ if (apps.length) {
       `<h1>Stem Vault for iPhone, Android and Mac</h1>` +
         `<p>Native apps are in development. They will play the same library, keep songs on the device and work without a connection. The website stays as it is. ${devLine}</p>` +
         `<h2>What each app adds</h2>` +
-        linkList(apps.map((a) => [`/apps/${a.id}`, `${a.name} (${a.system}) — ${a.line}`])) +
+        linkList(apps.map((a) => [`/apps/${a.id}`, `${a.name} (${a.system}): ${a.line}`])) +
         `<h2>Use the website on your phone now</h2>` +
         `<p>The site installs to your home screen and plays downloaded songs offline, so there is nothing to wait for. On a phone, open this site in the browser and add it to the home screen; on a computer, use the install icon in the address bar.</p>` +
         `<h2>What stays the same</h2>` +
@@ -423,7 +578,7 @@ songs.forEach((s, i) => {
     body: pre(
       `<h1>${esc(s.title)}</h1>` +
         `<p>${esc(credit(s))}${s.durationMs ? ` · ${Math.floor(s.durationMs / 60000)}:${String(Math.floor((s.durationMs % 60000) / 1000)).padStart(2, '0')}` : ''}</p>` +
-        `<p>Every part on its own fader — vocals, drums, bass and the rest — with lyrics that light up as they are sung, an A–B loop and a slow-down that keeps the pitch.</p>` +
+        `<p>Every part on its own fader: vocals, drums, bass and the rest, with lyrics that light up as they are sung, an A-B loop and a slow-down that keeps the pitch.</p>` +
         `<p><a href="/discover/artists?artist=${encodeURIComponent(s.artist)}">More by ${esc(s.artist)}</a> · <a href="/library">Library</a></p>` +
         (sameArtist.length ? `<h2>Also by ${esc(s.artist)}</h2>${linkList(sameArtist.map((o) => [`/song/${encodeURIComponent(o.slug)}`, o.title]))}` : '') +
         (prev || next
@@ -431,7 +586,7 @@ songs.forEach((s, i) => {
           : ''),
     ),
     head: head({
-      title: `${s.title} — ${s.artist}`,
+      title: `${s.title} · ${s.artist}`,
       description: songDescription(s),
       path: `/song/${encodeURIComponent(s.slug)}`,
       type: 'music.song',

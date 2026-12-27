@@ -30,10 +30,15 @@ try {
   console.warn(`sitemap: apps.json unreadable (${e.message}) — no app pages listed`);
 }
 
+// The founder's own profile is worth advertising once the address is known at build time.
+const official = String(process.env.OFFICIAL_USERNAME || '').trim().toLowerCase();
+const hasProfile = /^[a-z0-9_]{3,24}$/.test(official);
+
 const paths = [
-  '/', '/library', '/art', '/playlists', '/apps', '/help', '/faq',
+  '/', '/about', '/library', '/art', '/playlists', '/apps', '/help', '/faq',
   ...apps.map((a) => `/apps/${a.id}`),
   '/discover/songs', '/discover/playlists', '/discover/listeners', '/discover/users', '/discover/artists',
+  ...(hasProfile ? [`/u/${official}`] : []),
   ...songs.map((s) => `/song/${encodeURIComponent(s.slug)}`),
 ];
 
@@ -47,6 +52,11 @@ writeFileSync(
     `\n</urlset>\n`,
 );
 
+/* The AI crawlers that answer questions about a site are named on purpose: a default
+ * that blocks them somewhere upstream should not be able to hide the pages that say who
+ * runs this. They fetch pages, not the API, so the private rules still apply below. */
+const aiCrawlers = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'ClaudeBot', 'Claude-User', 'Google-Extended', 'Applebot-Extended'];
+
 writeFileSync(
   'dist/robots.txt',
   [
@@ -57,6 +67,7 @@ writeFileSync(
     'Disallow: /login',
     'Disallow: /playlist/',
     '',
+    ...aiCrawlers.flatMap((bot) => [`User-agent: ${bot}`, 'Allow: /', '']),
     `Sitemap: ${SITE}/sitemap.xml`,
     '',
   ].join('\n'),

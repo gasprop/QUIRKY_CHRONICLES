@@ -45,7 +45,7 @@ function Tapes({ songs, onOpen }: { songs: { s: Song; i: number }[]; onOpen: (sl
   );
 }
 
-export function Home({ songs, loaded, onOpen, onLoad, goLibrary }: { songs: Song[]; loaded: string | null; onOpen: (slug: string) => void; onLoad: (slug: string) => void; goLibrary: () => void }) {
+export function Home({ songs, loaded, onOpen, onLoad, goLibrary, navigate }: { songs: Song[]; loaded: string | null; onOpen: (slug: string) => void; onLoad: (slug: string) => void; goLibrary: () => void; navigate: (path: string) => void }) {
   const heard = lastHeard.use();
   const [risen, setRisen] = useState(false); // animate only once the image is decoded, so it never pops in
   const latest = songs.map((s, i) => ({ s, i })).reverse();
@@ -111,9 +111,15 @@ export function Home({ songs, loaded, onOpen, onLoad, goLibrary }: { songs: Song
             <a className="cta flat" href="/library" onClick={(e) => inApp(e, goLibrary)}>Open library <span aria-hidden="true">↗</span></a>
           </section>
 
+
           <Finale />
         </>
       )}
+
+      <p className="made-by">
+        Built by <a href="/about" onClick={(e) => inApp(e, () => navigate('/about'))}>Aryan</a>, who also wrote
+        the <a href="/help" onClick={(e) => inApp(e, () => navigate('/help'))}>help pages</a>.
+      </p>
     </main>
   );
 }
