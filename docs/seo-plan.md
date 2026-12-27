@@ -122,3 +122,17 @@ Google is more willing to treat "Aryan" as an entity when more than one place on
 4. The month and year you want to say it started, and whether to print "India" as the place.
 5. Whether the GitHub repo and the Hugging Face dataset may be linked publicly from `/about`.
 6. A real portrait for the About page, if you want one. No stock, no illustration, and none is fine.
+
+## Shipped on 27 December 2026, and one thing that changed
+
+Phase 1 to 3 are live on stemv.in: `/about`, the footer credit, the home page line, the help opening and two new questions, the entity graph, the sitemap entry, the em dash free titles, the description clip and the stricter `seo-check`.
+
+One item from the plan did not survive contact with Vercel. Prerendering `/u/<official username>` produced a real file, but `vercel.json` rewrites `/u/:username` to `/index.html` before the filesystem is consulted, so the file was never served, and the shell it did serve carried a canonical of `/`. Advertising that address in the sitemap would have told Google a page worth indexing was a duplicate of the home page. The profile therefore stays client rendered like every other profile, gets its name aware title from `src/lib/seo.ts` once React runs, and stays out of the sitemap. `/about` is the canonical page for the person.
+
+The sitemap also clamps `lastmod` to the day of the build, because a date in the future is ignored by crawlers.
+
+Still to do, and they need a human:
+
+1. Search Console: submit `https://stemv.in/sitemap.xml`, then use URL Inspection on `https://stemv.in/about` and press Request indexing.
+2. Bing Webmaster Tools: same, once, so Copilot and ChatGPT search see it.
+3. Hugging Face dataset card: add a line naming Aryan and linking stemv.in, since a second authoritative place that says the same thing is what a person entity needs.

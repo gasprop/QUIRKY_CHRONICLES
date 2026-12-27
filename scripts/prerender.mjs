@@ -218,18 +218,6 @@ const aboutPageNode = {
   breadcrumb: breadcrumb([['Home', '/'], ['About', '/about']]),
 };
 
-const profilePageNode = (username) => ({
-  '@type': 'ProfilePage',
-  '@id': `${SITE}/u/${username}#page`,
-  url: `${SITE}/u/${username}`,
-  name: `${IDENTITY.name} (@${username}) on ${BRAND}`,
-  description: `${IDENTITY.name}, the founder of ${BRAND}, on ${BRAND}: public playlists, followers and what he has been listening to.`,
-  inLanguage: 'en-IN',
-  isPartOf: { '@id': SITE_ID },
-  mainEntity: { '@id': PERSON_ID },
-  about: { '@id': PERSON_ID },
-  breadcrumb: breadcrumb([['Home', '/'], ['People', '/discover/users'], [`@${username}`, `/u/${username}`]]),
-});
 
 const libraryItemList = songs.length
   ? JSON.stringify({
@@ -318,27 +306,6 @@ pages.push({
   }),
 });
 
-/* The founder's own account, prerendered when the address is known at build time, so the
- * profile people already land on says the same thing the About page does. */
-const official = String(process.env.OFFICIAL_USERNAME || '').trim().toLowerCase();
-if (/^[a-z0-9_]{3,24}$/.test(official)) {
-  pages.push({
-    path: `/u/${official}`,
-    body: pre(
-      `<h1>${esc(IDENTITY.name)}</h1>` +
-        `<p>@${esc(official)} on ${esc(BRAND)}: the founder's account. Public playlists, followers and what he has been listening to.</p>` +
-        `<p>${esc(IDENTITY.description)}</p>` +
-        `<p><a href="/about">More about ${esc(IDENTITY.name)}</a> · <a href="/discover/users">People</a> · <a href="/library">Library</a></p>`,
-    ),
-    head: head({
-      title: `${IDENTITY.name} (@${official}) on ${BRAND}`,
-      description: `${IDENTITY.name}, the founder of ${BRAND}, on ${BRAND}: public playlists, followers and what he has been listening to.`,
-      path: `/u/${official}`,
-      type: 'profile',
-      json: entityGraph(profilePageNode(official)),
-    }),
-  });
-}
 
 pages.push({
   path: '/library',

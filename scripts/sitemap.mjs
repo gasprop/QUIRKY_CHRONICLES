@@ -17,7 +17,10 @@ try {
         }),
   );
   songs = (json.songs || []).filter((s) => s && typeof s.slug === 'string');
-  updated = typeof json.updatedAt === 'string' ? json.updatedAt.slice(0, 10) : '';
+  // A lastmod in the future is ignored by crawlers, and a bad clock upstream should not look like one
+  const today = new Date().toISOString().slice(0, 10);
+  const stamp = typeof json.updatedAt === 'string' ? json.updatedAt.slice(0, 10) : '';
+  updated = /^\d{4}-\d{2}-\d{2}$/.test(stamp) && stamp <= today ? stamp : today;
 } catch (e) {
   console.warn(`sitemap: catalogue unreachable (${e.message}), static pages only`);
 }
@@ -30,15 +33,10 @@ try {
   console.warn(`sitemap: apps.json unreadable (${e.message}) — no app pages listed`);
 }
 
-// The founder's own profile is worth advertising once the address is known at build time.
-const official = String(process.env.OFFICIAL_USERNAME || '').trim().toLowerCase();
-const hasProfile = /^[a-z0-9_]{3,24}$/.test(official);
-
 const paths = [
   '/', '/about', '/library', '/art', '/playlists', '/apps', '/help', '/faq',
   ...apps.map((a) => `/apps/${a.id}`),
   '/discover/songs', '/discover/playlists', '/discover/listeners', '/discover/users', '/discover/artists',
-  ...(hasProfile ? [`/u/${official}`] : []),
   ...songs.map((s) => `/song/${encodeURIComponent(s.slug)}`),
 ];
 
