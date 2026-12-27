@@ -260,7 +260,7 @@
           },
           { "p": "There is no advertising and nothing here is sold. A play is counted only after ten seconds of a song, and private listening records nothing at all." },
           { "p": "A private playlist leaves no trace in Discover, the feed or your profile. Favourites are for your eyes only, apart from the names on the list under a song. Those can be switched off on your own profile with one button beside Private listening, and when they are off your name still counts towards the number, it just isn't shown." },
-          { "p": "The here now line keeps no history. It is a row that is overwritten every time the player checks in and forgotten within a couple of minutes of you closing the tab, so there is nothing to read back later. Guests never send it and private listening sends nothing." },
+          { "p": "The here now line keeps no history. It is a row that is overwritten every time the player checks in and forgotten within a couple of minutes of the tab closing, so there is nothing to read back later. Guests never send it and private listening sends nothing." },
           { "p": "If you want your account and everything in it removed, write to me. My account is pinned first on the People page. There is no delete button yet because I would rather remove it by hand and be sure it is gone." }
         ]
       },
