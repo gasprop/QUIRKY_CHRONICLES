@@ -22,6 +22,7 @@ import { Downloads } from './Downloads';
 import { EndCard } from './EndCard';
 import { Icon, type IconName } from './Icon';
 import { useEngine, useFrame, useIdle } from './hooks';
+import { notePresence } from '../lib/social';
 import { LivingArt } from './LivingArt';
 import { LyricCard } from './LyricCard';
 import { Lyrics, TEXT_SIZES } from './Lyrics';
@@ -29,6 +30,7 @@ import { Mixer } from './Mixer';
 import { QueuePanel } from './QueuePanel';
 import { SeekBar } from './SeekBar';
 import { Shortcuts } from './Shortcuts';
+import { SongSocial } from './SongSocial';
 import { Listener } from './StemLoader';
 import { Video } from './Video';
 import { Waveform } from './Waveform';
@@ -52,6 +54,8 @@ export interface PlayerProps {
   onBack: () => void;
   onClose: () => void;
   onExpand: () => void;
+  /** open a profile or a playlist from the social sheet */
+  navigate: (path: string) => void;
 }
 
 export function Player(props: PlayerProps) {
@@ -90,7 +94,7 @@ export function Player(props: PlayerProps) {
 type Tab = 'lyrics' | 'video' | 'mixer' | 'practice' | 'files';
 let lastTab: Tab = 'lyrics'; // the open tab stays put when the song changes
 
-function PlayerView({ engine, song, songs, minimized, jump, onJumped, onSelect, onBack, onExpand, onClose }: PlayerProps & { engine: Engine }) {
+function PlayerView({ engine, song, songs, minimized, jump, onJumped, onSelect, onBack, onExpand, onClose, navigate }: PlayerProps & { engine: Engine }) {
   const [tab, setTab] = useState<Tab>(() => (lastTab === 'video' && !(song.hasVideo && song.paths.video) ? 'lyrics' : lastTab));
   useEffect(() => { lastTab = tab; }, [tab]);
   const [find, setFind] = useState('');
@@ -129,6 +133,14 @@ function PlayerView({ engine, song, songs, minimized, jump, onJumped, onSelect, 
     setLikeCount((n) => Math.max(0, n + (liked ? -1 : 1)));
     bumpLikeCache(song.slug, liked ? -1 : 1);
   };
+  // one quiet beat every half minute while it plays, so "here now" means now
+  useEffect(() => {
+    if (!engine.playing || minimized) return;
+    notePresence(song.slug);
+    const id = setInterval(() => notePresence(song.slug), 30000);
+    return () => clearInterval(id);
+  }, [engine.playing, song.slug, minimized]);
+
   // quietly note seconds actually listened (flushed as the song changes)
   const engineRef = useRef(engine);
   useEffect(() => { engineRef.current = engine; }, [engine]);
@@ -452,7 +464,11 @@ function PlayerView({ engine, song, songs, minimized, jump, onJumped, onSelect, 
 
         <header className="np-top">
           <button className="icon back" onClick={onBack} aria-label="Back"><Icon name="down" /></button>
-          <div className="who"><h1 className={song.title.length > 22 ? 'long' : ''} title={song.title}>{song.title}</h1><small>{credit(song)}</small></div>
+          <div className="who">
+            <h1 className={song.title.length > 22 ? 'long' : ''} title={song.title}>{song.title}</h1>
+            <small>{credit(song)}</small>
+            <SongSocial slug={song.slug} navigate={navigate} />
+          </div>
           <div className="np-actions">
             {iconButton('Favourite', liked ? 'heartFull' : 'heart', toggleFavouriteGuarded, liked)}
             {likeCount > 0 && <span className="like-count" aria-label={`${likeCount} likes`}>{likeCount}</span>}

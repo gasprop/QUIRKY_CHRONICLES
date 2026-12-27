@@ -1,6 +1,6 @@
 // GET /api/users?q= — searchable user list for the Users page. The official
 // account (OFFICIAL_USERNAME, set server-side) is always pinned first.
-import { db, send, handler, officialUsername, publicUser, cacheable, badgesFor } from './_db.js';
+import { db, send, handler, currentUser, officialUsername, publicUser, cacheable, badgesFor } from './_db.js';
 
 export default handler(async (req, res) => {
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
@@ -31,11 +31,20 @@ export default handler(async (req, res) => {
 
   const marks = await badgesFor(d, users);
 
+  // the small mark that answers "do they know me": only for a signed-in reader
+  const me = await currentUser(req);
+  let knownBy = new Set();
+  if (me) {
+    const rows = await d.collection('follows').find({ followee: me._id }, { projection: { follower: 1 } }).toArray();
+    knownBy = new Set(rows.map((r) => String(r.follower)));
+  }
+
   const shaped = users.map((u) => ({
     ...publicUser(u),
     followers: followerCounts[String(u._id)] || 0,
     playlists: pubCounts[String(u._id)] || 0,
     badges: marks.get(String(u._id)) ?? [],
+    followsMe: knownBy.has(String(u._id)),
   }));
 
   const official = officialUsername();
@@ -44,6 +53,6 @@ export default handler(async (req, res) => {
     return 0;
   });
 
-  cacheable(res, 30);
+  if (!req.headers.cookie) cacheable(res, 30);
   return send(res, 200, { official: official || null, users: shaped });
 });

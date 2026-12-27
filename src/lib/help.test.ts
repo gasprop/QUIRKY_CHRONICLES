@@ -67,3 +67,27 @@ describe('the FAQ', () => {
     expect(moreHref('/apps')).toBe('/apps');
   });
 });
+
+describe('the voice of the two pages', () => {
+  /** Every string in the file, so a dash cannot hide in a table cell. */
+  const strings = (value: unknown): string[] => {
+    if (typeof value === 'string') return [value];
+    if (Array.isArray(value)) return value.flatMap(strings);
+    if (value && typeof value === 'object') return Object.values(value as Record<string, unknown>).flatMap(strings);
+    return [];
+  };
+  const all = strings({ help: HELP, faq: FAQ });
+
+  it('leaves the em dash and the en dash out of the writing', () => {
+    const offenders = all.filter((s) => s.includes('\u2014') || s.includes('\u2013'));
+    expect(offenders, offenders.join(' | ')).toEqual([]);
+  });
+
+  it('talks like a person rather than a company', () => {
+    // first person somewhere in the writing: this is one person's site and it should read so
+    expect(all.filter((s) => /\bI\b|\bme\b|\bmy\b/.test(s)).length).toBeGreaterThan(20);
+    const banned = ['seamless', 'unlock', 'elevate', 'empower', 'leverage', 'journey', 'delve', 'game-changer', 'cutting-edge', 'best-in-class'];
+    const hits = all.filter((s) => banned.some((w) => s.toLowerCase().includes(w)));
+    expect(hits, hits.join(' | ')).toEqual([]);
+  });
+});

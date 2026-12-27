@@ -196,6 +196,7 @@ export function App() {
           key={playing.key} song={playing.song} songs={songs}
           minimized={!onSong} autoplay={autoplay} jump={jump} onJumped={onJumped}
           onSelect={select} onClose={close} onBack={back} onExpand={() => navigate(songPath(playing.song.slug))}
+          navigate={navigate}
         />
       )}
       {page}

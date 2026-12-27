@@ -86,13 +86,28 @@ export default handler(async (req, res) => {
   // a deleted playlist from being restored by the next pull.
   const trash = (Array.isArray(b.trash) ? b.trash : []).slice(0, TRASH_LIMIT).map(trashEntry).filter((t) => t.id);
 
-  await d.collection('users').updateOne({ _id: me._id }, {
-    $set: {
-      favourites: strList(b.favourites, 5000, 160),
-      history: strList(b.history, 60, 160),
-      trash,
-    },
-  });
+  /* A favourite now carries the day it was given. The list itself stays a plain array of
+     slugs, so every existing query over it keeps working; the dates sit beside it in a
+     map that is only ever read by the "who liked this" list. A like made before this
+     existed simply has no date, and reads as "earlier". */
+  const before = await d.collection('users').findOne({ _id: me._id }, { projection: { favourites: 1 } });
+  const had = new Set(Array.isArray(before?.favourites) ? before.favourites : []);
+  const favourites = strList(b.favourites, 5000, 160);
+  const now = new Date();
+  const $set = {
+    favourites,
+    history: strList(b.history, 60, 160),
+    trash,
+  };
+  const $unset = {};
+  for (const slug of favourites) {
+    if (!had.has(slug)) $set[`likedAt.${slug}`] = now;
+  }
+  for (const slug of had) {
+    if (!favourites.includes(slug)) $unset[`likedAt.${slug}`] = '';
+  }
+
+  await d.collection('users').updateOne({ _id: me._id }, { $set, ...(Object.keys($unset).length ? { $unset } : {}) });
 
   return send(res, 200, await loadLibrary(d, me._id));
 });

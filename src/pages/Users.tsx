@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
+import { MutualMark } from '../components/MutualMark';
 import { Cover } from '../components/Cover';
 import { Icon, type IconName } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
@@ -15,7 +16,13 @@ import { toast } from '../lib/ui';
 import { incognito, type Playlist } from '../lib/prefs';
 import type { Song } from '../lib/types';
 
-interface PublicUser { username: string; name: string; isOfficial: boolean; avatar: number; followers?: number; playlists?: number; createdAt?: string | null; badges?: Badge[]; plays?: number; seconds?: number }
+interface PublicUser {
+  username: string; name: string; isOfficial: boolean; avatar: number;
+  followers?: number; playlists?: number; createdAt?: string | null; badges?: Badge[];
+  plays?: number; seconds?: number;
+  /** That person follows the reader back. */
+  followsMe?: boolean;
+}
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path, { credentials: 'same-origin' });
@@ -108,7 +115,7 @@ export function UsersSection({ navigate }: { navigate: (path: string) => void })
                 <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
                   <Avatar user={u} size={48} />
                   <span className="who">
-                    <strong>{u.name}</strong>
+                    <strong>{u.name}{u.followsMe && <MutualMark />}</strong>
                     <ProfileBadges badges={u.badges ?? []} compact />
                     <small>@{u.username} · {u.followers ?? 0} followers · {u.playlists ?? 0} public playlists</small>
                   </span>
@@ -132,6 +139,12 @@ function fmtHours(seconds: number): string {
 interface ProfileData {
   user: PublicUser & { createdAt?: string | null };
   isMe: boolean; isFollowing: boolean;
+  /** They follow you. */
+  followsMe?: boolean;
+  /** Days in a row with a listen, and whether today is one of them. */
+  streak?: { days: number; today: boolean };
+  /** Your own setting: keep your name off the "who liked this" lists. */
+  hideLikes?: boolean;
   stats: { followers: number; following: number; plays: number; seconds: number; bySlug: Record<string, number> };
   followersList: PublicUser[];
   followingList: PublicUser[];
@@ -203,6 +216,7 @@ export function UserPage({ username, songs, navigate }: {
   const [newCode, setNewCode] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [openList, setOpenList] = useState<'followers' | 'following' | null>(null);
+  const [hideLikes, setHideLikes] = useState(false);
   // hooks must run on every render, so this stays above the early returns
   const privateListen = incognito.use();
 
@@ -210,7 +224,11 @@ export function UserPage({ username, songs, navigate }: {
     let alive = true;
     setFailed(false); setData(null);
     getJson<ProfileData>(`/api/user?username=${encodeURIComponent(username)}`)
-      .then((r) => { if (!alive) return; if (!r.user || !r.stats) throw new Error('bad profile'); setData(r); setFollowing(r.isFollowing); setFollowers(r.stats.followers); })
+      .then((r) => {
+        if (!alive) return;
+        if (!r.user || !r.stats) throw new Error('bad profile');
+        setData(r); setFollowing(r.isFollowing); setFollowers(r.stats.followers); setHideLikes(!!r.hideLikes);
+      })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [username]);
@@ -231,6 +249,23 @@ export function UserPage({ username, songs, navigate }: {
     }
     return [...byArtist.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   })();
+
+  /* One switch, and the switch is the setting: the next list reads the new answer. */
+  const toggleHideLikes = async () => {
+    const next = !hideLikes;
+    setHideLikes(next);
+    try {
+      const res = await fetch('/api/user', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'profile', hideLikes: next }),
+      });
+      if (!res.ok) throw new Error('Could not save that');
+      toast(next ? 'Your name is off the liked lists' : 'Your name shows on the liked lists');
+    } catch (e) {
+      setHideLikes(!next);
+      toast((e as Error).message);
+    }
+  };
 
   const toggleFollow = async () => {
     if (!requireAccount()) return;
@@ -256,7 +291,11 @@ export function UserPage({ username, songs, navigate }: {
       <div className="profile-head">
         <Avatar user={user} size={104} />
         <div>
-          <h1>{user.name} {user.isOfficial && <FounderBadge />}</h1>
+          <h1>
+            {user.name}
+            {user.isOfficial && <FounderBadge />}
+            {data.followsMe && !isMe && <MutualMark />}
+          </h1>
           <p className="muted profile-handle">@{user.username}{since ? ` · Joined ${since}` : ''}</p>
           <ProfileBadges badges={badges ?? []} />
           <p className="muted small profile-stats">
@@ -266,6 +305,11 @@ export function UserPage({ username, songs, navigate }: {
             <button type="button" className="stat-btn" aria-expanded={openList === 'following'}
               onClick={() => setOpenList(openList === 'following' ? null : 'following')}>{stats.following} following</button>
             {stats.plays > 0 && <> · {stats.plays} plays · {fmtHours(stats.seconds)} listened</>}
+            {(data.streak?.days ?? 0) > 1 && (
+              <> · <span className="streak" title={data.streak?.today ? 'Listened today' : 'Listen today to keep it going'}>
+                {data.streak!.days} days in a row
+              </span></>
+            )}
           </p>
         </div>
         <div className="profile-side">
@@ -280,6 +324,11 @@ export function UserPage({ username, songs, navigate }: {
                 </button>
                 <button type="button" className="btn ghost" onClick={() => navigate('/login')}>
                   <Icon name="out" size={16} />Account
+                </button>
+                <button type="button" className={`btn ghost likes-toggle${hideLikes ? ' on' : ''}`}
+                  aria-pressed={!hideLikes} title={hideLikes ? 'Your name is off the liked lists' : 'Your name shows on the liked lists'}
+                  onClick={() => void toggleHideLikes()}>
+                  <Icon name={hideLikes ? 'eyeOff' : 'eye'} size={16} />Name on likes
                 </button>
                 <button type="button" className={`btn ghost private-toggle${privateListen ? ' on' : ''}`}
                   aria-pressed={privateListen} title="Nothing you play is recorded while this is on"

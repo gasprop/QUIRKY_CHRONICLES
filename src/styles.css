@@ -1287,6 +1287,8 @@ p.who { padding: 0 4px; }
 
 @media (min-width: 900px) {
   .help-body { grid-template-columns: 236px minmax(0, 1fr); gap: 34px; }
+  /* a comfortable measure, the way a book sets a page */
+  .help-sections, .faq-body { max-width: 74ch; }
   .help-contents {
     position: sticky; top: calc(var(--nav) + 14px);
     max-height: calc(100dvh - var(--nav) - 40px); overflow-y: auto;
@@ -1295,8 +1297,17 @@ p.who { padding: 0 4px; }
 
 @media (max-width: 760px) {
   /* fifteen anchors stacked would push the first answer off the screen */
-  .help-contents { padding: 10px 12px; }
-  .help-contents h2 { margin-bottom: 6px; }
+  .help-contents { padding: 8px 10px; }
+  .help-contents-foot { display: none; }
+  /* the row of anchors rides along on a phone, so it is always one tap away */
+  .help-contents {
+    position: sticky; top: calc(var(--nav) + 6px); z-index: 3;
+    box-shadow: 0 10px 22px -18px #1c2b29cc; backdrop-filter: blur(6px);
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+  }
+  .help-sections > section, .faq-body > section { scroll-margin-top: calc(var(--nav) + 74px); }
+  /* on a phone the rail is a chip row: the label above it would cost a line of the view */
+  .help-contents h2 { display: none; }
   .help-contents ol {
     display: flex; gap: 8px; padding: 0; list-style: none; width: 100%;
     overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
@@ -1307,7 +1318,7 @@ p.who { padding: 0 4px; }
   .help-contents ol::-webkit-scrollbar { display: none; }
   .help-contents li { flex: none; }
   .help-contents li a {
-    display: inline-block; white-space: nowrap; padding: 7px 13px;
+    display: inline-block; white-space: nowrap; padding: 6px 11px;
     border: 1px solid var(--line); border-radius: 99px; background: var(--solid); font-size: .8rem;
   }
   .help-contents-foot { margin-top: 8px; }
@@ -1317,4 +1328,105 @@ p.who { padding: 0 4px; }
   .help .page-head a, .faq .page-head a { padding: 6px 13px; }
   .help-sections, .faq-body { gap: 26px; }
   .site-foot { padding-top: 20px; }
+}
+
+/* --------------------------------------------------- around a song: people and lists */
+
+/* the line under the credit: who keeps it, who is here now, where it lives */
+.social-line {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 2px 8px; margin-top: 3px; color: var(--muted); font-size: .74rem; font-weight: 600;
+}
+/* the page is cream behind a song's title, so the line is ink, not the stage's cream */
+.social-line button + button::before { content: '·'; margin-right: 8px; color: var(--line); }
+@media (max-width: 860px) { .social-line { justify-content: center; } }
+.social-line.quiet { opacity: .7; font-weight: 500; }
+.social-line button {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 2px; border: 0; border-radius: 99px; background: none;
+  color: inherit; font: inherit; cursor: pointer;
+}
+.social-line button:hover, .social-line button:focus-visible { color: var(--ink); }
+.social-line .here .dot {
+  width: 6px; height: 6px; border-radius: 50%; background: #4f8a4a;
+  box-shadow: 0 0 0 0 #4f8a4a66; animation: herePulse 2.4s ease-in-out infinite;
+}
+@keyframes herePulse { 50% { box-shadow: 0 0 0 4px #4f8a4a00; } }
+@media (prefers-reduced-motion: reduce) { .social-line .here .dot { animation: none; } }
+
+/* the mark for "they follow you": a symbol, not a sentence */
+.mutual {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; margin-left: 6px; vertical-align: 1px;
+  border-radius: 50%; background: #3f554024; color: var(--forest);
+}
+.mutual svg { width: 11px; height: 11px; }
+.streak { color: var(--forest); font-weight: 700; }
+
+/* the sheets behind the line */
+.social-block { margin-bottom: 18px; }
+.social-block:last-child { margin-bottom: 0; }
+.social-block h3 {
+  margin-bottom: 8px; color: var(--muted); font-size: .68rem; font-weight: 800;
+  letter-spacing: .13em; text-transform: uppercase;
+}
+.people-list, .list-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.people-list li a, .list-rows li a {
+  display: flex; align-items: center; gap: 10px; padding: 7px 8px;
+  border-radius: 12px; color: inherit; text-decoration: none;
+}
+.people-list li a:hover, .list-rows li a:hover,
+.people-list li a:focus-visible, .list-rows li a:focus-visible { background: #1c2b290d; }
+.people-list .list-who, .list-rows .list-who { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.people-list .list-who strong, .list-rows .list-who strong {
+  display: flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.people-list .list-who small, .list-rows .list-who small {
+  color: var(--muted); font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.list-rows li a > .icon { color: var(--muted); }
+.social-you {
+  padding: 1px 7px; border-radius: 99px; background: var(--cream); color: var(--ink);
+  font-size: .62rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+}
+.social-note { margin-top: 6px; color: var(--muted); font-size: .76rem; }
+
+/* ------------------------------------------------------------------ reading polish */
+
+/* the rail says where you are, quietly */
+.help-contents a[aria-current="true"] { color: var(--red); font-weight: 800; }
+.help-contents a[aria-current="true"]::before {
+  content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 6px;
+  border-radius: 50%; background: var(--red); vertical-align: 2px;
+}
+
+/* a hairline between sections, so the eye knows a new idea started */
+.help-sections > section + section > h2,
+.faq-body > section + section > h2 { padding-top: 20px; border-top: 1px solid #c4bca580; }
+
+.faq-find { display: grid; gap: 6px; }
+.faq-find label { display: block; }
+.faq-find input[type=search] { width: 100%; }
+.faq-find p { margin: 0; font-size: .76rem; }
+.faq-empty {
+  border: 1.5px dashed var(--line); border-radius: 14px; padding: 14px 16px;
+  color: var(--muted); font-size: .9rem;
+}
+.faq-empty a { color: var(--red); font-weight: 700; }
+
+.help-top { margin-top: 4px; font-size: .8rem; font-weight: 700; }
+.help-top a { color: var(--muted); text-decoration: none; }
+.help-top a:hover, .help-top a:focus-visible { color: var(--red); text-decoration: underline; text-underline-offset: 3px; }
+
+/* the questions breathe a little more than a database row should */
+.qa { transition: background-color .2s; }
+.qa[open] { background: #1c2b2908; border-radius: 12px; }
+.qa[open] summary { padding-inline: 10px; }
+.qa[open] .qa-a { padding-inline: 10px; }
+.qa summary:focus-visible { outline-offset: -2px; }
+/* on a phone the line wraps; a dot at the start of the second row reads as a typo */
+@media (max-width: 560px) {
+  .social-line { gap: 2px 14px; }
+  .social-line button + button::before { content: none; }
 }

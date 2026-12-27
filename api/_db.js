@@ -25,6 +25,9 @@ async function db() {
         d.collection('plays').createIndex({ userId: 1, ts: -1 }),
         d.collection('plays').createIndex({ ts: -1 }),
         d.collection('playlists').createIndex({ originBy: 1, updatedAt: -1 }),
+        d.collection('playlists').createIndex({ slugs: 1, visibility: 1 }),
+        d.collection('presence').createIndex({ userId: 1 }, { unique: true }),
+        d.collection('presence').createIndex({ slug: 1, ts: -1 }),
       ]).catch((e) => console.error('index setup', e));
       return d;
     });

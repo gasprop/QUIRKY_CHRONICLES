@@ -29,6 +29,7 @@ export default handler(async (req, res) => {
           patch.avatar = avatar;
         }
       }
+      if (b.hideLikes !== undefined) patch.hideLikes = !!b.hideLikes;
       if (!Object.keys(patch).length) return send(res, 400, { error: 'Nothing to change' });
       await d.collection('users').updateOne({ _id: me._id }, { $set: patch });
       const fresh = await d.collection('users').findOne({ _id: me._id });
@@ -60,10 +61,11 @@ export default handler(async (req, res) => {
 
   const isMe = !!me && String(me._id) === String(user._id);
   const follows = d.collection('follows');
-  const [followers, followingCount, isFollowing, playlists, playAgg, followerDocs, followingDocs] = await Promise.all([
+  const [followers, followingCount, isFollowing, followsMe, playlists, playAgg, followerDocs, followingDocs, dayRows] = await Promise.all([
     follows.countDocuments({ followee: user._id }),
     follows.countDocuments({ follower: user._id }),
     me ? follows.findOne({ follower: me._id, followee: user._id }) : null,
+    me ? follows.findOne({ follower: user._id, followee: me._id }) : null,
     d.collection('playlists').find(isMe ? { ownerId: user._id } : { ownerId: user._id, visibility: 'public' })
       .sort({ updatedAt: -1 }).toArray(),
     d.collection('plays').aggregate([
@@ -74,7 +76,17 @@ export default handler(async (req, res) => {
     ]).toArray(),
     follows.find({ followee: user._id }).sort({ ts: -1 }).limit(100).toArray(),
     follows.find({ follower: user._id }).sort({ ts: -1 }).limit(100).toArray(),
+    // a streak is days in a row with a real listen, counted in UTC so it is the same
+    // number for everyone looking at the profile
+    d.collection('plays').aggregate([
+      { $match: { userId: user._id, seconds: { $gte: 10 } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$ts', timezone: 'UTC' } } } },
+      { $sort: { _id: -1 } },
+      { $limit: 400 },
+    ]).toArray(),
   ]);
+
+  const streak = streakOf(dayRows.map((r) => r._id));
 
   const bySlug = {};
   let plays = 0, seconds = 0;
@@ -102,6 +114,9 @@ export default handler(async (req, res) => {
     badges,
     isMe,
     isFollowing: !!isFollowing,
+    followsMe: !!followsMe,
+    streak,
+    ...(isMe ? { hideLikes: !!user.hideLikes } : {}),
     stats: { followers, following: followingCount, plays, seconds, bySlug },
     followersList,
     followingList,
@@ -109,3 +124,25 @@ export default handler(async (req, res) => {
     favourites: isMe && Array.isArray(user.favourites) ? user.favourites : [],
   });
 });
+
+/**
+ * The run of days ending today, or yesterday if today has not been listened to yet.
+ * A day counts once it has a listen of ten seconds or more, the same floor the
+ * leaderboards use.
+ */
+function streakOf(days) {
+  if (!days.length) return { days: 0, today: false };
+  const have = new Set(days);
+  const day = (offset) => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - offset);
+    return d.toISOString().slice(0, 10);
+  };
+  const today = have.has(day(0));
+  let run = 0;
+  for (let i = today ? 0 : 1; i < 400; i += 1) {
+    if (!have.has(day(i))) break;
+    run += 1;
+  }
+  return { days: run, today };
+}
