@@ -93,7 +93,6 @@ export default handler(async (req, res) => {
   const before = await d.collection('users').findOne({ _id: me._id }, { projection: { favourites: 1 } });
   const had = new Set(Array.isArray(before?.favourites) ? before.favourites : []);
   const favourites = strList(b.favourites, 5000, 160);
-  const now = new Date();
   const $set = {
     favourites,
     history: strList(b.history, 60, 160),
