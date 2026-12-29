@@ -1,0 +1,60 @@
+{
+  "note": "The three apps. The page, its prerendered HTML and the sitemap all read this file; to take an app live, set its \"url\" to the store link. Nothing else changes.",
+  "apps": [
+    {
+      "id": "ios",
+      "name": "iPhone & iPad",
+      "system": "iOS 17 or later",
+      "store": "the App Store",
+      "url": null,
+      "line": "The full mixer on iPhone and iPad, with playback that keeps going when the screen is off.",
+      "extras": [
+        "Background playback with the screen locked",
+        "Lock screen and Control Center controls",
+        "Downloaded songs play without a connection",
+        "AirPlay output"
+      ],
+      "notes": [
+        "Downloads are stored per device, so an iPhone and an iPad each keep their own copies.",
+        "Playlists, favourites and history stay on your account, as they do on the web."
+      ]
+    },
+    {
+      "id": "android",
+      "name": "Android",
+      "system": "Android 9 or later",
+      "store": "Google Play",
+      "url": null,
+      "line": "The same mixer on Android, with controls in the notification shade and downloads for offline listening.",
+      "extras": [
+        "Playback controls in the notification shade",
+        "Downloaded songs play without a connection",
+        "Calls pause playback; other notifications do not",
+        "Home screen widget"
+      ],
+      "notes": [
+        "Downloads are stored in the app's own storage and count towards free space.",
+        "Playlists, favourites and history stay on your account, as they do on the web."
+      ]
+    },
+    {
+      "id": "mac",
+      "name": "Mac",
+      "system": "macOS 13 or later",
+      "store": "the Mac App Store",
+      "url": null,
+      "line": "The full library in its own window, with playback controls in the menu bar.",
+      "extras": [
+        "Menu bar playback controls",
+        "Media keys and keyboard shortcuts",
+        "Drag a stem out to the Finder",
+        "Offline library stored on disk"
+      ],
+      "notes": [
+        "Runs on Apple silicon and Intel Macs.",
+        "The offline library is a copy on disk; removing it does not affect your account or the website.",
+        "Playlists, favourites and history stay on your account, as they do on the web."
+      ]
+    }
+  ]
+}

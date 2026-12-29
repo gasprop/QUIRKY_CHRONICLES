@@ -1,0 +1,26 @@
+# Stem Vault
+
+> A browser stem player and practice room by Aryan: separate vocals, drums, bass and more on their own faders, with synced lyrics, an A–B loop, and pitch-preserving slow-down.
+
+## Core Pages
+- [Home](https://stemv.in/): Overview and latest tracks
+- [Library](https://stemv.in/library): Full catalog of songs with individual stems and synced lyrics
+- [Playlists](https://stemv.in/playlists): Browse and create playlists
+- [Artwork](https://stemv.in/art): Custom drawn cover artwork for songs in the vault
+- [Discover Songs](https://stemv.in/discover/songs): Most played songs
+- [Discover Playlists](https://stemv.in/discover/playlists): Top public playlists
+- [Discover Artists](https://stemv.in/discover/artists): Every artist in the vault
+- [Discover Listeners](https://stemv.in/discover/listeners): Top listeners
+- [Discover Users](https://stemv.in/discover/users): Community profiles
+- [Apps](https://stemv.in/apps): App guides ([iOS](https://stemv.in/apps/ios), [Android](https://stemv.in/apps/android), [Mac](https://stemv.in/apps/mac))
+- [About](https://stemv.in/about): Founder and project story
+- [Help](https://stemv.in/help): Usage guides
+- [FAQ](https://stemv.in/faq): Common questions
+
+## Machine-Readable
+- [Sitemap](https://stemv.in/sitemap.xml)
+- [Robots](https://stemv.in/robots.txt)
+
+## Contact
+- Email: aryan@stemv.in
+- Founder email: thatonearyan@gmail.com

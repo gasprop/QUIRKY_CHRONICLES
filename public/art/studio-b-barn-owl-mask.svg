@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" width="720" height="720" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Close cropped barn owl with a broad heart-shaped facial disc and overlapping feather planes">
+<defs><filter id="paper-grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .5 -.17"/></filter></defs>
+<rect width="720" height="720" fill="#B6614D"/>
+<!-- Owls' wing and breast planes are deliberately cropped at both sides and bottom. -->
+<path d="M-70 800V275Q-35 75 190 15Q360 -45 530 15Q755 75 790 275V800Z" fill="#332E3B"/>
+<path d="M-65 800V360Q-10 254 132 248Q228 370 250 720V800Z" fill="#D6A04C"/>
+<path d="M785 800V360Q730 254 588 248Q492 370 470 720V800Z" fill="#D6A04C"/>
+<path d="M0 566Q97 495 186 554L229 688Q124 639 0 713ZM720 566Q623 495 534 554L491 688Q596 639 720 713Z" fill="#B6614D"/>
+<path d="M121 465Q210 403 266 492L360 594L454 492Q510 403 599 465L549 800H171Z" fill="#F1E2C6"/>
+<!-- Actual facial disc, a single oversized heart silhouette with an inner warm rim. -->
+<path d="M360 131Q285 -19 141 36Q19 79 36 245Q52 413 360 534Q668 413 684 245Q701 79 579 36Q435 -19 360 131Z" fill="#B6614D"/>
+<path d="M360 166Q282 16 159 63Q54 103 70 242Q83 390 360 499Q637 390 650 242Q666 103 561 63Q438 16 360 166Z" fill="#F1E2C6"/>
+<!-- Eyebrow facets refer to the disc's feather structure; just two sweeping bold marks. -->
+<path d="M111 176Q183 100 276 160Q304 180 325 225Q252 184 183 215Q146 231 111 176ZM609 176Q537 100 444 160Q416 180 395 225Q468 184 537 215Q574 231 609 176Z" fill="#D6A04C"/>
+<path d="M130 270Q130 194 216 192Q300 194 307 270Q301 345 216 345Q132 344 130 270ZM590 270Q590 194 504 192Q420 194 413 270Q419 345 504 345Q588 344 590 270Z" fill="#332E3B"/>
+<circle cx="216" cy="268" r="47" fill="#D6A04C"/><circle cx="504" cy="268" r="47" fill="#D6A04C"/>
+<circle cx="216" cy="268" r="31" fill="#332E3B"/><circle cx="504" cy="268" r="31" fill="#332E3B"/>
+<circle cx="203" cy="252" r="10" fill="#F1E2C6"/><circle cx="491" cy="252" r="10" fill="#F1E2C6"/>
+<path d="M326 347Q360 317 394 347L360 410Z" fill="#332E3B"/><path d="M337 348H383L360 371Z" fill="#D6A04C"/>
+<!-- Broad feather tiers, with no arbitrary sparkle, framing or foliage. -->
+<path d="M243 573Q282 607 322 573L310 646Q275 673 245 646ZM398 573Q438 607 477 573L475 646Q445 673 410 646ZM314 651Q360 684 406 651L394 730Q360 762 326 730Z" fill="#D6A04C"/>
+<rect width="720" height="720" filter="url(#paper-grain)" opacity=".55"/>
+</svg>

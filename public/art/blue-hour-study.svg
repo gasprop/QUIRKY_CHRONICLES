@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 600 600">
+<title>Blue Hour — figure study</title>
+<defs>
+ <filter id="paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".92" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .62 -.19"/></filter>
+ <linearGradient id="skin" x1="0" y1=".1" x2="1" y2=".8"><stop stop-color="#ecd1a3"/><stop offset=".56" stop-color="#cf9962"/><stop offset="1" stop-color="#a35f49"/></linearGradient>
+ <linearGradient id="cloth" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#618ba4"/><stop offset=".5" stop-color="#365977"/><stop offset="1" stop-color="#1b344c"/></linearGradient>
+</defs>
+<rect width="600" height="600" fill="#213b3c"/>
+<path d="M0 0H268L90 600H0Z" fill="#365354"/>
+<path d="M418 0H600V600H281Z" fill="#b47b51"/>
+<path d="M478 0H600V600H397Z" fill="#d3a270" opacity=".78"/>
+<path d="M0 467L600 382V600H0Z" fill="#1d3338"/>
+<path d="M0 523L600 436V600H0Z" fill="#263f45"/>
+<!-- cast shadow and structure -->
+<path d="M299 43C348 33 389 61 395 109L386 146 453 177Q488 194 473 252L427 377 490 489 600 600H274L205 535 214 300 265 172 312 141Z" fill="#8a5845" opacity=".61"/>
+<!-- broad head/neck/back shape -->
+<path d="M259 -12C239 8 221 35 220 69C218 96 227 117 245 128L242 164C223 178 191 184 170 207C149 232 153 273 164 302L201 397C211 425 204 453 190 474C231 492 314 498 365 455C338 425 328 401 329 373L356 278C371 233 350 202 319 184L289 170 285 130C308 116 325 95 327 68C330 35 314 4 286 -11Z" fill="url(#skin)"/>
+<!-- massing of head/hair -->
+<path d="M228 104Q212 77 224 44Q237 6 267 -6L296 -4Q326 21 327 63Q316 90 289 100L285 127L256 138 245 126Q242 105 228 104Z" fill="#3a3430"/>
+<path d="M239 44Q255 15 290 11Q309 29 315 48Q273 36 239 66Z" fill="#705044"/>
+<path d="M228 53Q222 85 239 102L263 111Q283 99 290 76Q261 95 247 70Z" fill="#4a3932"/>
+<path d="M291 89Q307 83 315 69L320 92 309 107 296 110 288 127 276 121Z" fill="#c68d5d"/>
+<!-- neck -->
+<path d="M246 132L258 148 252 180Q279 193 309 184L289 169 285 131 275 124Q266 139 246 132Z" fill="#a9684b"/>
+<path d="M244 143L242 165 213 189Q239 196 254 177L260 149Z" fill="#e9c39b"/>
+<!-- shoulder and back weight -->
+<path d="M175 204Q209 173 242 185Q264 193 278 218Q255 233 237 261Q202 258 176 275Q157 244 175 204Z" fill="#e5bd91"/>
+<path d="M308 186Q345 197 354 229Q350 255 336 269L307 249 278 218Q291 204 308 186Z" fill="#bf865b"/>
+<path d="M176 275Q209 256 237 261Q256 242 278 218Q277 263 264 303L251 358Q258 397 250 424Q217 445 204 429Q204 393 187 356Z" fill="#c28b63"/>
+<path d="M278 218Q301 250 336 269Q338 305 315 357L318 403Q293 426 250 424Q258 397 251 358L264 303Z" fill="#dcac80"/>
+<path d="M288 268Q310 283 321 280Q316 322 301 353Q287 379 284 403L263 414Q267 374 274 338Z" fill="#af714e"/>
+<path d="M259 228Q259 262 245 287Q232 310 231 331" fill="none" stroke="#a97057" stroke-width="2.1" stroke-linecap="round"/>
+<path d="M279 235Q276 281 259 324Q250 350 257 375" fill="none" stroke="#8e5d46" stroke-width="1.5" stroke-linecap="round" opacity=".78"/>
+<path d="M185 289Q197 326 210 350" fill="none" stroke="#e6b78a" stroke-width="3" stroke-linecap="round"/>
+<!-- raised left forearm on diagonal, natural joint -->
+<path d="M176 205Q154 208 138 230L85 303Q69 329 43 342L0 359V391L69 377Q99 364 120 342L199 260Q215 237 202 220Q191 207 176 205Z" fill="#d7a67a"/>
+<path d="M163 225L112 313Q85 344 43 360L0 374V391L69 377Q99 364 120 342L199 260Q208 246 202 231Z" fill="#b47a55"/>
+<path d="M150 242L99 322" stroke="#e8c19d" stroke-width="3" stroke-linecap="round"/>
+<!-- right arm bending, blending into wrapping fabric -->
+<path d="M342 209Q367 208 376 238Q382 267 367 304L337 371Q332 392 347 404L398 428 384 454 323 426Q295 412 303 380L322 316Q337 276 332 249Z" fill="#b77d58"/>
+<path d="M357 225Q367 252 350 291L326 348 318 375Q312 397 331 407L384 435 378 445 323 419Q305 407 309 381L333 299Q344 251 342 232Z" fill="#e4b58b"/>
+<path d="M383 430Q402 429 415 441L424 459 417 463 402 449 403 466 396 469 389 451 386 466 379 463 374 447Z" fill="#d8a77a"/>
+<!-- drapery swells around hips, then extends beyond frame -->
+<path d="M0 446Q109 419 200 415Q245 432 283 429Q327 415 359 401Q387 418 411 439Q452 469 478 486L600 533V600H0Z" fill="url(#cloth)"/>
+<path d="M0 446Q111 421 201 415Q251 444 283 429L359 401Q378 407 398 428Q320 473 264 466Q198 461 154 453L0 493Z" fill="#7897aa"/>
+<path d="M0 493Q109 439 165 458Q228 488 270 481Q349 466 400 430L438 458Q366 505 304 516Q232 537 146 518L0 563Z" fill="#506f90"/>
+<path d="M0 562Q92 532 145 518Q227 535 304 515Q371 504 437 457L476 483Q389 550 307 561Q215 581 166 566L64 600H0Z" fill="#25465f"/>
+<path d="M174 456Q236 481 283 463Q338 446 385 421M122 506Q223 548 318 513Q377 495 433 459M102 568Q213 594 318 553Q407 522 461 480" fill="none" stroke="#9db0bd" stroke-width="2" opacity=".6"/>
+<path d="M370 550Q418 506 478 486L600 534V600H275Z" fill="#1e394f"/>
+<path d="M393 550Q447 525 490 514L600 552V575L486 537Z" fill="#426581"/>
+<!-- restrained fine drawing texture -->
+<g fill="none" stroke="#684838" stroke-width=".75" opacity=".32">
+<path d="M180 214l12 3m-15 4 13 4m-17 3 13 4m-17 3 14 4m-15 4 13 3M303 205l13 7m-10 0 13 8m-10 0 13 8m-8 0 11 7M295 345l-8 25m12-19-8 25m12-17-7 22"/>
+</g>
+<rect width="600" height="600" filter="url(#paper)" opacity=".75"/>
+</svg>
