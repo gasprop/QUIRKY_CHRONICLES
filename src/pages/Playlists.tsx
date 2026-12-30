@@ -12,7 +12,7 @@ import {
   restoreFromTrash, restorePlaylist, useDownloads, setPlaylistPinned, setPlaylistSlugs, toggleFavourite,
   trash, updatePlaylist, useFavourites, type Playlist,
 } from '../lib/prefs';
-import { requireAccount, useLibraryStatus, syncFromServer } from '../lib/account';
+import { requireAccount, useMe, useLibraryStatus, syncFromServer } from '../lib/account';
 import { PLAYLIST_ART, playlistArtCover, playlistArtUrl, poolArtOf, poolIndexFor, randomPoolArt } from '../lib/playlistArt';
 import { appendMany, addLast, addNext, shuffled } from '../lib/queue';
 import { inApp } from '../lib/router';
@@ -127,6 +127,7 @@ const safeName = (n: string) => n.replace(/[\\/:*?"<>|]/g, '-').trim() || 'playl
 export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path: string) => void }) {
   const lists = useLists(songs);
   const sync = useLibraryStatus();
+  const account = useMe();
   const [name, setName] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -150,9 +151,12 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
   return (
     <main className="page">
       <div className="page-head"><h1>Playlists</h1><small>{lists.filter((l) => !SMART.has(l.id)).length} of your own</small></div>
+      {sync === 'connecting' && <p role="status" className="muted small">Reconnecting to your account…</p>}
       {sync === 'loading' && <p role="status" className="muted small">Checking your library…</p>}
       {(sync === 'offline' || sync === 'profile') && <div role="status" className="sync-note">
-        <span>Saved on this device · Sync paused</span>
+        <span>{!navigator.onLine ? 'Offline · Changes stay here until you reconnect.' :
+          !account ? 'Couldn’t check your sign-in. Retrying automatically…' :
+          'Couldn’t sync your library. Local changes are safe. Retrying…'}</span>
         <button className="btn" onClick={() => void syncFromServer()}>Retry sync</button>
       </div>}
       <div className="row wrap create-row">

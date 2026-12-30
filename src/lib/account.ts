@@ -101,17 +101,31 @@ export const avatarUrl = (u: { username: string; avatar?: number; isOfficial?: b
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if(typeof navigator!=='undefined'&&navigator.onLine===false)throw Error('Offline');
   const res = await fetch(path, {
-    signal:AbortSignal.timeout(init?.method?8000:3900),
+    signal:AbortSignal.timeout(path==='/api/library'?15000:init?.method?8000:3900),
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     ...init,
   });
   if(path==='/api/auth'&&!init?.method&&res.status===401)return {user:null} as T;
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  const data = await res.json() as { error?: string };
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`),{status:res.status});
   return data as T;
 }
 const post = <T>(path: string, body: unknown) => api<T>(path, { method: 'POST', body: JSON.stringify(body) });
+
+// Only replay background reads. A response to a timed-out write may still
+// have committed, so reconcile from a fresh full library before writing again.
+async function accountRead<T>(path:'/api/auth'|'/api/library', ticket:number):Promise<T>{
+  try {
+    return await api<T>(path,{signal:AbortSignal.timeout(path==='/api/auth'?6000:10000),cache:'no-store'});
+  } catch(error){
+    const status=(error as {status?:number})?.status;
+    if(ticket!==generation || !navigator.onLine || (status && status<500))throw error;
+    await new Promise(resolve=>setTimeout(resolve,750));
+    if(ticket!==generation || !navigator.onLine)throw error;
+    return api<T>(path,{signal:AbortSignal.timeout(12000),cache:'no-store'});
+  }
+}
 
 // ---------- sign-in flows ----------
 
@@ -269,7 +283,7 @@ let pushTimer: ReturnType<typeof setTimeout> | undefined;
  */
 let pulledFor: string | null = null;
 
-type SyncState = 'idle' | 'loading' | 'ready' | 'profile' | 'offline';
+type SyncState = 'connecting' | 'idle' | 'loading' | 'ready' | 'profile' | 'offline';
 let state: SyncState = 'idle';
 let generation = 0;
 let retryTimer:ReturnType<typeof setTimeout>;
@@ -278,7 +292,7 @@ const watchers = new Set<() => void>();
 function publish(next: SyncState) {
   state = next;
   clearTimeout(retryTimer);
-  if((next==='offline'||next==='profile')&&navigator.onLine)retryTimer=setTimeout(reconnect,30000);
+  if((next==='offline'||next==='profile')&&navigator.onLine)retryTimer=setTimeout(reconnect,10000);
   watchers.forEach(fn => fn());
 }
 export const useLibraryStatus = () => useSyncExternalStore(
@@ -309,7 +323,7 @@ export function pushLibraryNow() {
   // keepalive: a delete followed by a refresh must still reach the server, and a request that
   // dies with the page is exactly how "I deleted it and it came back" happens. Large libraries
   // go without it — the browser caps a keepalive body at 64 KB and would drop the request.
-  return api<ServerLibrary>('/api/library', { method: 'PUT', body: payload, ...(payload.length < 60000 ? { keepalive: true } : {}) })
+  return api<ServerLibrary>('/api/library', { method: 'PUT', body: payload, ...(new TextEncoder().encode(payload).byteLength < 60000 ? { keepalive: true } : {}) })
     .then((lib) => {
       if (ticket !== generation) return;
       writePref(libraryName('syncedLikes'),body.favourites);
@@ -374,13 +388,13 @@ export function declineMoveOffer() { setMoveOffer(false); }
 // Only a complete GET /library may unlock the destructive full-library PUT.
 export async function syncFromServer() {
   const who = me?.username;
-  if(who&&!verified){void reconnect();return}
-  if (!who || state === 'loading' || currentLibraryOwner() !== who.toLowerCase()) return;
+  if(!who || !verified)return reconnect();
+  if (state === 'loading' || currentLibraryOwner() !== who.toLowerCase()) return;
   const ticket = generation;
   const current = () => ticket === generation && me?.username === who && currentLibraryOwner() === who.toLowerCase();
   publish('loading');
   try {
-    const lib = await api<ServerLibrary>('/api/library');
+    const lib = await accountRead<ServerLibrary>('/api/library',ticket);
     if (!current()) return;
     if (![lib.playlists, lib.history, lib.favourites].every(Array.isArray)) throw Error('Incomplete library');
     applyLibrary(lib);
@@ -432,9 +446,10 @@ async function reconnect(){
   if(checking===boot)return;
   checking=boot;
   try{
-    const r=await api<{user:Me|null}>('/api/auth');
+    if(state==='offline'||state==='profile')publish('connecting');
+    const r=await accountRead<{user:Me|null}>('/api/auth',boot);
     if(boot!==generation)return;
-    if(r.user===null){setMe(null);useLibraryOf(null);return}
+    if(r.user===null){verified=false;setMe(null);useLibraryOf(null);return}
     if(!r.user?.username)throw Error('Missing session response');
     verified=true;
     if(currentLibraryOwner()!==r.user.username.toLowerCase())useLibraryOf(r.user.username);

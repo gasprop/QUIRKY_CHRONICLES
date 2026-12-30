@@ -106,7 +106,7 @@ export function TopNav({ route, nowSlug, navigate }: { route: Route; nowSlug: st
         ))}
       </nav>
       <div className="nav-end">
-        {sync==="offline"&&<small className="offline-pill" title="Feed, Discover, likes and sync are paused">Offline</small>}
+        {sync==="offline"&&!navigator.onLine&&<small className="offline-pill" title="Feed, Discover, likes and sync are paused">Offline</small>}
         <PrivateIndicator />
         <button className="icon nav-settings" title="Settings" aria-label="Settings"
           onClick={() => window.dispatchEvent(new Event('vault-settings'))}>
