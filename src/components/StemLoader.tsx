@@ -138,10 +138,36 @@ export function StemLoader({ progress, ready, deck, what = 'stems' }: { progress
   if (!show) return null;
   const p = ready ? 1 : Math.min(1, Math.max(0, progress));
   return (
-    <div className={`stem-loader ${ready ? 'done' : ''}`} style={{ '--liquid': stageFor(p).color, '--full': `${Math.round(p * 100)}%` } as CSSProperties} aria-hidden="true">
+    <div className={`stem-loader ${ready ? 'done' : ''}`} style={{ '--liquid': 'light-dark('+stageFor(p).color+', color-mix(in srgb, '+stageFor(p).color+' 43%, #fff1d6))', '--full': `${Math.round(p * 100)}%` } as CSSProperties} aria-hidden="true">
       <Listener progress={p} done={ready} />
       <p className="loader-title"><span>{ready ? 'Ready!' : what === 'video' ? 'Downloading video' : 'Downloading stems'}</span>{!ready && <><i>.</i><i>.</i><i>.</i></>}</p>
       <p className="loader-note">{ready ? 'Here comes your video' : `${Math.round(p * 100)}%${deck ? ' · full mix is playing' : p >= 0.86 ? ' · almost there' : ''}`}</p>
     </div>
   );
+}
+
+/** Float above the transport so loading never changes the height of the stage. */
+export function StemProgress({loading,ready,progress,deck}:{
+  loading:boolean; ready:boolean; progress:number; deck:boolean;
+}) {
+  const [visible,setVisible]=useState(false);
+  useEffect(()=>{
+    if(!loading&&!ready){setVisible(false);return;}
+    // Skip a flash on cache hits. Only the indicator waits, never the audio.
+    // In motion mode, let the actual CSS animation finish before unmounting.
+    // A fixed 540ms deadline can win the race with a delayed animation frame.
+    const delay=loading ? 180 : matchMedia('(prefers-reduced-motion: reduce)').matches ? 200 : 1500;
+    const timer=window.setTimeout(()=>setVisible(loading),delay);
+    return ()=>clearTimeout(timer);
+  },[loading,ready]);
+  if(!visible || (!loading && !ready))return null;
+  const fraction=ready ? 1 : Math.min(.99,Math.max(0,progress));
+  return <div className="stem-progress" data-done={ready||undefined} aria-hidden="true"
+    onAnimationEnd={e=>{if(ready && e.target===e.currentTarget && e.animationName==='stem-dismiss')setVisible(false)}}>
+    <Listener mini progress={fraction} done={ready}/>
+    <div><strong>{ready?'Stems ready':deck?'Full mix playing · loading stems':'Loading stems'}</strong>
+      <div className="progress-track"><span style={{transform:'scaleX('+fraction+')'}}/></div>
+    </div>
+    <b>{Math.round(fraction*100)}%</b>
+  </div>;
 }

@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { PlaylistDownload, BatchProgress, DownloadBadge } from '../components/Downloads';
+import { dragRow } from '../components/reorder';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
 import { ArtLabel } from '../components/ArtLabel';
@@ -7,14 +9,14 @@ import { Sheet } from '../components/Sheet';
 import { INK_TOTAL, TOTAL, songArt } from '../lib/art';
 import {
   createPlaylist, duplicatePlaylist, emptyTrash, history, playlists, purgeTrash, removePlaylist,
-  restoreFromTrash, restorePlaylist, saved, setPlaylistPinned, setPlaylistSlugs, toggleFavourite,
+  restoreFromTrash, restorePlaylist, useDownloads, setPlaylistPinned, setPlaylistSlugs, toggleFavourite,
   trash, updatePlaylist, useFavourites, type Playlist,
 } from '../lib/prefs';
-import { requireAccount } from '../lib/account';
+import { requireAccount, useLibraryStatus, syncFromServer } from '../lib/account';
 import { PLAYLIST_ART, playlistArtCover, playlistArtUrl, poolArtOf, poolIndexFor, randomPoolArt } from '../lib/playlistArt';
-import { addLast, addNext, shuffled } from '../lib/queue';
+import { appendMany, addLast, addNext, shuffled } from '../lib/queue';
 import { inApp } from '../lib/router';
-import { openMenu, toast } from '../lib/ui';
+import { openMenu, toast, editToast } from '../lib/ui';
 import type { Song } from '../lib/types';
 
 /** The lists that fill themselves. */
@@ -28,7 +30,7 @@ function useLists(songs: Song[]): Playlist[] {
   const own = playlists.use();
   const liked = useFavourites();
   const heard = history.use();
-  const kept = saved.use();
+  const kept = useDownloads();
   const known = new Set(songs.map((s) => s.slug));
   const smart = (id: string, name: string, slugs: string[]): Playlist => ({ id, name, slugs });
   const smartLists = [
@@ -124,6 +126,7 @@ const safeName = (n: string) => n.replace(/[\\/:*?"<>|]/g, '-').trim() || 'playl
 
 export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path: string) => void }) {
   const lists = useLists(songs);
+  const sync = useLibraryStatus();
   const [name, setName] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -147,6 +150,11 @@ export function Playlists({ songs, navigate }: { songs: Song[]; navigate: (path:
   return (
     <main className="page">
       <div className="page-head"><h1>Playlists</h1><small>{lists.filter((l) => !SMART.has(l.id)).length} of your own</small></div>
+      {sync === 'loading' && <p role="status" className="muted small">Checking your library…</p>}
+      {(sync === 'offline' || sync === 'profile') && <div role="status" className="sync-note">
+        <span>Saved on this device · Sync paused</span>
+        <button className="btn" onClick={() => void syncFromServer()}>Retry sync</button>
+      </div>}
       <div className="row wrap create-row">
         <form className="row grow" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; if (!requireAccount()) return; const id = createPlaylist(name); setName(''); navigate(`/playlist/${id}`); }}>
           <input type="text" placeholder="New playlist name" aria-label="New playlist name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
@@ -242,7 +250,7 @@ function TrashSection() {
 
 type Sort = 'mine' | 'title' | 'artist';
 
-export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: string; songs: Song[]; onPlay: (slug: string, context: string[]) => void; current: string | null; navigate: (path: string) => void }) {
+export function PlaylistPage({ id, songs, onPlay: start, current, navigate }: { id: string; songs: Song[]; onPlay: (slug: string, context: string[], name?:string, id?:string) => void; current: string | null; navigate: (path: string) => void }) {
   const list = useLists(songs).find((l) => l.id === id);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('mine');
@@ -255,8 +263,6 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
   const [confirmDelete, setConfirmDelete] = useState(false);
   // who saved a copy — the server only answers this for the playlist's owner
   const [copiedBy, setCopiedBy] = useState<{ username: string; name: string; avatar: number; isOfficial: boolean }[]>([]);
-  const drag = useRef<{ slug: string; startY: number; lastY: number; rowH: number; row: HTMLElement } | null>(null);
-
   const pubId = list?.pub;
   useEffect(() => {
     setCopiedBy([]);
@@ -304,6 +310,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
   const shownSlugs = visible.map((t) => t.song.slug);
   const playSlugs = shownSlugs.length ? shownSlugs : items.map((t) => t.song.slug);
   const canDrag = own && sort === 'mine' && !q;
+  const onPlay=(slug:string,order:string[])=>start(slug,order,list.name,own?id:undefined);
   const removable = own || id === FAVOURITES;
 
   const reorder = (from: number, to: number) => {
@@ -311,6 +318,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
     const [s] = next.splice(from, 1);
     next.splice(to, 0, s);
     setPlaylistSlugs(id, next);
+    editToast('Song moved', {label:'Undo',run:()=>setPlaylistSlugs(id,list.slugs)});
   };
   const moveBy = (slug: string, by: number) => {
     const from = list.slugs.indexOf(slug);
@@ -324,18 +332,18 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
     const label = `Removed ${victims.length} ${victims.length === 1 ? 'song' : 'songs'}`;
     if (id === FAVOURITES) {
       victims.forEach(toggleFavourite);
-      toast(label, { label: 'Undo', run: () => victims.forEach(toggleFavourite) });
+      editToast(label, { label: 'Undo', run: () => victims.forEach(toggleFavourite) });
       return;
     }
     if (!own) return;
     const before = [...list.slugs];
     const gone = victims.flatMap((s) => { const i = before.indexOf(s); return i >= 0 ? [{ s, i }] : []; }).sort((a, b) => a.i - b.i);
     setPlaylistSlugs(id, before.filter((s) => !gone.some((g) => g.s === s)));
-    toast(label, {
+    editToast(label, {
       label: 'Undo',
       run: () => {
         const next = [...(playlists.get().find((p) => p.id === id)?.slugs ?? [])];
-        for (const { s, i } of gone) next.splice(Math.min(i, next.length), 0, s);
+        for (const { s, i } of gone) if(!next.includes(s))next.splice(Math.min(i, next.length), 0, s);
         setPlaylistSlugs(id, next);
       },
     });
@@ -351,60 +359,12 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
     setMenuOpen(false);
     const removed = removePlaylist(id);
     navigate('/playlists');
-    if (removed) toast(`Deleted “${removed.playlist.name}”`, { label: 'Undo', run: () => restorePlaylist(removed.playlist, removed.index) });
+    if (removed) editToast(`Deleted “${removed.playlist.name}”`, { label: 'Undo', run: () => restorePlaylist(removed.playlist, removed.index) });
   };
 
   const queueAll = () => {
-    playSlugs.forEach(addLast);
+    appendMany(playSlugs);
     toast(`Added ${playSlugs.length} ${playSlugs.length === 1 ? 'song' : 'songs'} to the queue`);
-  };
-
-  // drag a row by its handle: it follows the finger/pointer and swaps past its neighbours.
-  // Pointer moves are batched through requestAnimationFrame so the row tracks the
-  // finger exactly, with no lag between events.
-  const dragFrame = useRef(0);
-  const dragStart = (e: RPointerEvent, slug: string) => {
-    if (e.button > 0) return;
-    const row = (e.currentTarget as HTMLElement).closest('li') as HTMLElement | null;
-    if (!row) return;
-    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* the move may be lost; the list is unharmed */ }
-    e.preventDefault();
-    drag.current = { slug, startY: e.clientY, lastY: e.clientY, rowH: row.offsetHeight || 56, row };
-    row.classList.add('dragging');
-    row.style.transition = 'none';
-    row.style.willChange = 'transform';
-    row.closest('ul')?.classList.add('dragging-rows');
-  };
-  const applyDrag = () => {
-    dragFrame.current = 0;
-    const d = drag.current;
-    if (!d) return;
-    let dy = d.lastY - d.startY;
-    let guard = 0;
-    while (guard++ < 8) {
-      const from = list.slugs.indexOf(d.slug);
-      if (dy > d.rowH / 2 && from < list.slugs.length - 1) { reorder(from, from + 1); d.startY += d.rowH; dy = d.lastY - d.startY; }
-      else if (dy < -d.rowH / 2 && from > 0) { reorder(from, from - 1); d.startY -= d.rowH; dy = d.lastY - d.startY; }
-      else break;
-    }
-    d.row.style.transform = `translateY(${dy}px) scale(1.015)`;
-  };
-  const dragMove = (e: RPointerEvent) => {
-    const d = drag.current;
-    if (!d) return;
-    d.lastY = e.clientY;
-    if (!dragFrame.current) dragFrame.current = requestAnimationFrame(applyDrag);
-  };
-  const dragEnd = () => {
-    const d = drag.current;
-    if (dragFrame.current) { cancelAnimationFrame(dragFrame.current); dragFrame.current = 0; }
-    if (!d) return;
-    d.row.style.transition = '';
-    d.row.style.willChange = '';
-    d.row.style.transform = '';
-    d.row.classList.remove('dragging');
-    d.row.closest('ul')?.classList.remove('dragging-rows');
-    drag.current = null;
   };
 
   const rowExtras = (slug: string) => [
@@ -467,6 +427,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
             <button className="btn on" disabled={!items.length} onClick={() => onPlay(playSlugs[0], playSlugs)}><Icon name="play" size={16} />Play</button>
             <button className="btn" disabled={items.length < 2} onClick={() => { const mixed = shuffled(playSlugs); onPlay(mixed[0], mixed); }}><Icon name="shuffle" size={16} />Shuffled</button>
             <button className="btn ghost" disabled={!items.length} aria-label="Add playlist to queue" onClick={queueAll}><Icon name="queue" size={16} />Queue</button>
+            <PlaylistDownload id={id} name={list.name} songs={items.map(t=>t.song)}/>
             {own && <button className="btn ghost" onClick={() => { if (requireAccount()) setAdding(true); }}><Icon name="plus" size={16} />Add songs</button>}
             {items.length > 1 && (
               <button className={`btn ghost ${selecting ? 'on' : ''}`} aria-pressed={selecting} aria-label="Select songs" onClick={() => { setSelecting((s) => !s); setSelected([]); }}>
@@ -478,6 +439,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
         </div>
       </div>
 
+      <BatchProgress id={id}/>
       {items.length > 0 && (
         <div className="row wrap playlist-tools">
           <label className="grow">
@@ -504,12 +466,16 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
         </p>
       )}
 
+      {own && !canDrag && <p className="muted small">Clear search and choose your own order to drag songs.</p>}
       <ul className="rows tracks">
         {visible.map(({ song, index }) => (
           <li key={song.slug} className={current === song.slug ? 'playing' : undefined}>
             {canDrag && (
               <button type="button" className="icon grip" aria-label={`Drag to reorder ${song.title}`}
-                onPointerDown={(e) => dragStart(e, song.slug)} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd}>
+                onPointerDown={e=>dragRow(e,(a,b)=>{
+                  if(JSON.stringify(playlists.get().find(p=>p.id===id)?.slugs)===JSON.stringify(list.slugs))
+                    reorder(list.slugs.indexOf(shownSlugs[a]),list.slugs.indexOf(shownSlugs[b]));
+                })}>
                 <Icon name="grip" size={18} />
               </button>
             )}
@@ -524,6 +490,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
               <Cover slug={song.slug} index={index} stem={song.stem} />
               <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
             </button>
+            <DownloadBadge song={song}/>
             {current === song.slug && <span className="eq" aria-label="Playing now"><i /><i /><i /></span>}
             {removable && !selecting && (
               <button className="icon" aria-label={`Remove ${song.title}`} onClick={() => removeSongs([song.slug])}><Icon name="trash" size={18} /></button>
@@ -537,7 +504,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
       {selecting && (
         <div className="select-bar" role="toolbar" aria-label="Selected songs">
           <span>{selected.length} selected</span>
-          <button className="btn" disabled={!selected.length} onClick={() => { selected.forEach(addLast); toast(`Added ${selected.length} to the queue`); }}>Add to queue</button>
+          <button className="btn" disabled={!selected.length} onClick={() => { appendMany(selected); toast(`Added ${selected.length} to the queue`); }}>Add to queue</button>
           <button className="btn" disabled={!selected.length} onClick={() => { removeSongs(selected); setSelected([]); }}>Remove</button>
           <button className="btn ghost" onClick={() => { setSelecting(false); setSelected([]); }}>Done</button>
         </div>
@@ -554,14 +521,14 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
             const ordered = songs.map((s) => s.slug).filter((s) => picked.includes(s));
             setPlaylistSlugs(id, [...before, ...ordered]);
             setAdding(false);
-            toast(`Added ${ordered.length} ${ordered.length === 1 ? 'song' : 'songs'}`, { label: 'Undo', run: () => setPlaylistSlugs(id, before) });
+            editToast(`Added ${ordered.length} ${ordered.length === 1 ? 'song' : 'songs'}`, { label: 'Undo', run: () => setPlaylistSlugs(id, before) });
           }}
         />
       )}
 
       {confirmDelete && own && (
         <Sheet title="Delete playlist?" onClose={() => setConfirmDelete(false)}>
-          <p className="muted">“{list.name}” will be removed from your playlists. You can undo right after it’s gone — just be sure.</p>
+          <p className="muted">“{list.name}” moves to Trash — you can restore it anytime.</p>
           <div className="row wrap">
             <button type="button" className="btn danger-btn" onClick={deleteThis}><Icon name="trash" size={16} />Delete</button>
             <button type="button" className="btn ghost" onClick={() => setConfirmDelete(false)}>Keep it</button>
@@ -599,7 +566,7 @@ export function PlaylistPage({ id, songs, onPlay, current, navigate }: { id: str
             {own && list.visibility !== 'private' && list.pub && (
               <button onClick={() => {
                 setMenuOpen(false);
-                void navigator.clipboard?.writeText(`${location.origin}/p/${list.pub}`).then(() => toast('Link copied')).catch(() => toast(`/p/${list.pub}`));
+                void navigator.clipboard?.writeText(`https://stemv.in/p/${list.pub}`).then(() => toast('Link copied')).catch(() => toast(`/p/${list.pub}`));
               }}>
                 <Icon name="share" size={18} />Copy link
               </button>

@@ -28,12 +28,13 @@ const apart: Draw = (g, w, h, t) => {
     g.strokeStyle = rgba(color, 0.9); g.lineWidth = 1.2; g.stroke();
     g.save(); sheet(); g.clip();
     g.strokeStyle = color; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath();
     for (let k = -30; k <= 30; k++) {
       const x = cx + (k / 30) * hw * 0.8;
       const a = Math.abs(Math.sin(k * (0.33 + i * 0.11) - t * (2.4 + i * 0.5)) * Math.cos(k * 0.09 + i * 2 + t)) * hh * 0.6 * (1 - Math.abs(k) / 34);
-      g.beginPath(); g.moveTo(x, y - a - 0.5); g.lineTo(x, y + a + 0.5); g.stroke();
+      g.moveTo(x, y - a - 0.5); g.lineTo(x, y + a + 0.5);
     }
-    g.restore();
+    g.stroke(); g.restore();
   });
 };
 
@@ -130,8 +131,8 @@ function Scene({ draw, rest }: { draw: Draw; rest: number }) {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let frame = 0, started = 0;
     const paint = (t: number) => {
-      const dpr = Math.min(devicePixelRatio || 1, 2), w = el.clientWidth, h = el.clientHeight;
-      if (el.width !== Math.round(w * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); }
+      const dpr = Math.min(devicePixelRatio || 1, 1.5), w = el.clientWidth, h = el.clientHeight;
+      if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, w, h);
       draw(g, w, h, t);

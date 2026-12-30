@@ -1,0 +1,166 @@
+.art-slot .cover { border-radius:0 }
+.art-slot { background:var(--deep) }
+.library li.return-song { outline:3px solid var(--forest); outline-offset:-3px; border-radius:14px }
+@property --glow { syntax:'<color>'; inherits:true; initial-value:#d9a23c }
+@property --reflection { syntax:'<color>'; inherits:true; initial-value:#21382c }
+/* Rasterize the room light once. Meter and lyric updates must not repaint
+   two full-window gradients every frame. */
+[data-chromatic]::before, .shell[data-full]::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  border-radius:inherit; transform:translateZ(0);
+  background:
+    radial-gradient(ellipse at 14% 0%,color-mix(in srgb,var(--glow) 24%,transparent),transparent 64%),
+    radial-gradient(ellipse at 95% 100%,color-mix(in srgb,var(--reflection) 23%,transparent),transparent 64%);
+}
+.shell[data-chromatic] .bar, .shell[data-full] .bar {
+  background:linear-gradient(110deg,color-mix(in srgb,var(--glow) 16%,var(--solid)),var(--solid) 50%,color-mix(in srgb,var(--reflection) 15%,var(--solid)));
+  border-color:var(--line);
+}
+.shell[data-full] { --bg:#101211; --solid:#181b19; --ink:#fff5de; --cream:#171916; --text:#fff7e8; --muted:#cecac2; --line:#ffffff25; color:var(--text); color-scheme:dark }
+.shell[data-full] .np-top { padding:16px 3vw; gap:2vw }
+.shell[data-full] .np-top .who { min-width:0 }
+.shell[data-full] h1 { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.shell[data-full] .np-top .back { display:none }
+.scene-picker { display:flex; padding:4px; gap:2px; border-radius:30px; border:1px solid #fff2; background:#0003 }
+.scene-picker button { color:#fff8e8; padding:8px 16px; font-size:14px; font-weight:650; border:0; border-radius:22px; background:none; cursor:pointer }
+.scene-picker button[aria-pressed=true] { color:#181812; background:#fff4df }
+.next-button-wrap { display:inline-flex; position:relative; flex:none; }
+.mini .mini-next-wrap { overflow:visible; }
+.mini .mini-next-button { width:100%; min-width:0; overflow:visible; }
+.mini[data-idle] .mini-next-button { padding:0; }
+.mini[data-idle] .mini-row > .mini-next-wrap:has(:focus-visible) { width:34px; min-width:34px; margin-left:0; opacity:1; pointer-events:auto; }
+.queue-peek { z-index:6; position:absolute; bottom:calc(100% + 10px); left:50%; transform:translateX(-50%); width:252px; display:grid; gap:10px; text-align:left; border:1px solid var(--line); border-radius:18px; background:var(--solid); color:var(--text); padding:14px; box-shadow:0 12px 40px #0003; pointer-events:auto }
+.queue-peek::after { content:""; position:absolute; top:100%; left:0; right:0; height:11px; }
+.queue-peek>span:first-child { font-size:11px; font-weight:750; text-transform:uppercase; letter-spacing:.12em; color:var(--muted) }
+.peek-song { display:flex; align-items:center; gap:10px; font:inherit; font-size:14px; min-width:0; width:100%; padding:0; border:0; border-radius:8px; background:none; color:inherit; text-align:left; cursor:pointer; }
+.peek-song:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--text) 7%,transparent); }
+.peek-song:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.peek-song .who { min-width:0 }
+.queue-peek .peek-song .cover { width:38px; height:38px }
+.mini .queue-peek { left:auto; right:-36px; transform:none }
+.compare-mix { border:1px solid var(--line); background:var(--solid); color:var(--text); border-radius:22px; padding:6px 10px; font-size:12px; font-weight:650; touch-action:none; user-select:none; cursor:pointer }
+.compare-mix[aria-pressed=true] { background:var(--ink); color:var(--cream) }
+@media(prefers-reduced-motion:no-preference) {
+  .library li.return-song { animation:remember 1.8s both }
+  @keyframes remember { 0%,55% {outline-color:var(--forest)} 100% {outline-color:transparent} }
+  .queue-peek { animation:peek .15s .22s backwards }
+  @keyframes peek { from { opacity:0; translate:0 6px } }
+}
+.side .cover-stem { display:none }
+.song-context { min-height:1.1rem }
+.shell[data-full] .np-top .who small { font-size:1rem }
+.shell[data-full] .np-top h1 { font-size:clamp(1.3rem,2.3vw,2.4rem) }
+@media(prefers-reduced-motion:reduce) {
+  .living { transition:none }
+}
+.scene-words[aria-busy=true] .none { visibility:hidden }
+
+/* The stage always fills the screen. Controls float on top and never resize it. */
+.shell[data-full] { display:block; isolation:isolate }
+.shell[data-full] .stage {
+  position:absolute; inset:0; margin:0; border-radius:0; outline:none;
+  container-type:size;
+}
+.shell[data-full] .stage::before { opacity:.16 }
+.shell[data-full] .stage::after {
+  background:radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--glow) 25%,transparent),transparent 65%),
+    radial-gradient(ellipse at 90% 100%,color-mix(in srgb,var(--reflection) 24%,transparent),transparent 75%),
+    color-mix(in srgb,var(--deep) 54%,#101211);
+}
+.shell[data-full]::before { display:none }
+.shell[data-full] :is(.np-top,.bar) {
+  position:absolute; inset-inline:0; z-index:5;
+  color:var(--text); border:0; transform:translateZ(0);
+}
+.shell[data-full] .np-top {
+  top:0; display:flex; padding:16px 3vw; background:linear-gradient(#090c0ce0,transparent);
+
+}
+.shell[data-full] .np-top .who { overflow:hidden }
+.shell[data-full] .np-top small { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.shell[data-full] .bar {
+  bottom:0; padding:12px 3vw 10px;
+  background:linear-gradient(transparent,#0c101085 25%,#0c1010eb);
+}
+/* Fixed text measure avoids line rewrap and repeated scroll corrections while moving. */
+.scene-sleeve {
+  display:grid; place-items:center; position:absolute; inset:0;
+  pointer-events:none; transform:translate3d(-26%,0,0);
+}
+.scene-sleeve span {
+  display:block; width:min(68cqh,78cqw); aspect-ratio:1;
+  border-radius:4%; box-shadow:0 2px 3px #0004,0 20px 52px #0006,inset 0 0 0 1px #ffffff2b;
+  background-size:cover; transform:scale(min(.9,calc(41cqw / min(68cqh,78cqw))));
+}
+.shell[data-full] .scene-words {
+  position:absolute; inset:0 0 0 47%; transform:translateZ(0);
+}
+.shell[data-full] .lyrics {
+  padding:clamp(132px,22cqh,225px) 3vw 50cqh;
+  font-size:calc(clamp(1.5rem,3.12vw,3.4rem)*var(--scale,1));
+  mask-image:linear-gradient(transparent 120px,#000 28%,#000 70%,transparent calc(100% - 94px));
+}
+.shell[data-full] .modes { top:clamp(72px,10vh,115px) }
+.shell[data-full] :is(.chips,.sync) { bottom:120px }
+.shell[data-scene=Split] .lyrics { text-align:left }
+.shell[data-scene=Split] .lyrics p { transform-origin:left center }
+.shell[data-scene=Artwork] .scene-sleeve { transform:translateZ(0) }
+.shell[data-scene=Artwork] .scene-sleeve span { transform:scale(1) }
+.shell[data-scene=Artwork] .scene-words { opacity:0; transform:translate3d(20%,0,0); pointer-events:none }
+.shell[data-scene=Lyrics] .scene-sleeve { opacity:0; transform:translate3d(-38%,0,0) }
+.shell[data-scene=Lyrics] .scene-words { transform:translate3d(-23.5cqw,0,0) }
+.shell[data-quiet], .shell[data-quiet] * { cursor:none }
+.shell[data-quiet] :is(.np-top,.bar,.modes,.chips,.sync) { opacity:0; pointer-events:none }
+.shell[data-quiet] .np-top { transform:translateY(-24px) }
+.shell[data-quiet] .bar { transform:translateY(24px) }
+.shell[data-quiet][data-scene=Artwork] .scene-sleeve span { transform:scale(1.16) }
+@media (prefers-reduced-motion:no-preference) {
+  .shell[data-full] :is(.scene-sleeve,.scene-sleeve span,.scene-words) {
+    transition:transform .48s cubic-bezier(.2,.85,.18,1),opacity .3s ease;
+    will-change:transform,opacity;
+  }
+  .shell[data-full] :is(.np-top,.bar,.modes,.chips,.sync) {
+    transition:transform .25s ease-out,opacity .18s ease-out;
+  }
+  .shell[data-quiet] :is(.np-top,.bar,.modes,.chips,.sync) { transition-duration:.45s }
+}
+@media (max-width:980px) {
+  .scene-picker button { padding-inline:10px }
+  .shell[data-full] .np-top { gap:10px; padding-inline:16px }
+  .shell[data-full] .bar { padding-inline:10px }
+}
+
+/* Only these two small, prepainted light layers respond to the music. */
+.stage .living { pointer-events:none; opacity:1 }
+.living-print { position:absolute; inset:0; opacity:.21; background:center / cover }
+.living :is(.low-light,.high-light) {
+  position:absolute; width:74%; height:85%; opacity:0; will-change:opacity;
+}
+.low-light { bottom:0; left:0; background:radial-gradient(ellipse at 0 100%,color-mix(in srgb,var(--accent) 42%,transparent),transparent 70%) }
+.high-light { top:0; right:0; background:radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--glow,var(--accent)) 35%,transparent),transparent 70%) }
+
+.shell .bar { position:relative }
+.stem-progress {
+  pointer-events:none; position:absolute; z-index:2; bottom:calc(100% + 10px); left:50%;
+  transform:translateX(-50%); display:flex; align-items:center; gap:10px;
+  background:var(--solid); color:var(--ink); border:1px solid var(--line);
+  padding:6px 15px 6px 9px; border-radius:24px; font-size:12px; line-height:1.35;
+  box-shadow:0 5px 18px #0002;
+}
+.stem-progress .listener { height:34px; width:34px }
+.stem-progress > div { min-width:180px }
+.stem-progress b { font-variant-numeric:tabular-nums; min-width:4ch; text-align:right }
+.progress-track { margin-top:4px; height:3px; background:color-mix(in srgb,currentColor 12%,transparent); border-radius:4px; overflow:hidden }
+.progress-track span { display:block; height:100%; background:var(--red); transform-origin:left }
+@media (prefers-reduced-motion:no-preference) {
+  .progress-track span { transition:transform .16s ease-out }
+  .stem-progress { animation:stem-enter .22s ease-out both }
+  .stem-progress[data-done] { animation:stem-dismiss .32s .20s cubic-bezier(.35,0,.35,1) both }
+  @keyframes stem-enter { from { opacity:0; transform:translate(-50%,6px) } }
+  @keyframes stem-dismiss { to { opacity:0; transform:translate(-50%,8px) scale(.97) } }
+}
+
+.living-waves { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.shell[data-scene=Artwork] .living { z-index:1 }
+.shell[data-scene=Artwork] .living-print { display:none }
+.living :is(.low-light,.high-light) { transition:opacity .06s linear }

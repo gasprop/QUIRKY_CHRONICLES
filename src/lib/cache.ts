@@ -83,3 +83,46 @@ export async function cacheDrop(prefix: string): Promise<void> {
     } catch { resolve(); }
   });
 }
+
+// Store timestamps separately so sweeping never reads audio bytes into memory.
+const lastUse = (slug:string) => 'sv:media-used:'+slug;
+export function touchMedia(slug:string) {
+  try { localStorage.setItem(lastUse(slug),String(Date.now())); } catch { /* storage can be disabled */ }
+}
+
+export async function clearPlayback(force=false) {
+  const db=await open();
+  if(!db)return 0;
+  const cutoff=Date.now()-2*60*60*1000;
+  const removed=new Set<string>();
+  const protect=new Set<string>();
+  let kept:Record<string,string>;
+  try {
+    kept=JSON.parse(localStorage.getItem('sv:saved')||'{}');
+    const playing=JSON.parse(localStorage.getItem('sv:now')||'null');
+    if(playing?.slug)protect.add(playing.slug);
+  }catch{return 0}
+  if(!kept||typeof kept!=='object')return 0;
+  return new Promise<number>((resolve,reject)=>{
+    const tx=db.transaction(STORE,'readwrite');
+    const store=tx.objectStore(STORE);
+    const keys=store.openKeyCursor();
+    keys.onsuccess=()=>{
+      const c=keys.result;
+      if(!c)return;
+      const [slug]=String(c.key).split(':');
+      if(!kept[slug]&&!protect.has(slug)&&!saving.has(slug)){
+        const touched=Number(localStorage.getItem(lastUse(slug)))||0;
+        if(force||touched<cutoff){store.delete(c.key);removed.add(slug)}
+        else protect.add(slug);
+      }
+      c.continue();
+    };
+    tx.oncomplete=()=>{
+      removed.forEach(slug=>localStorage.removeItem(lastUse(slug)));
+      resolve(removed.size);
+    };
+    tx.onabort=()=>reject(tx.error);
+  });
+}
+export const saving=new Set<string>();

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { autoNext } from '../lib/prefs';
+import { useFrame } from './hooks';
+import { autoNext,transition } from '../lib/prefs';
 import type { Song } from '../lib/types';
 import { Icon } from './Icon';
 
@@ -22,32 +23,47 @@ interface Props {
   next: { song: Song; art: string } | null;
   /** false at the end of the list: nothing moves by itself, but the first song is still one press away */
   carriesOn: boolean;
+  remaining: number | null;
+  secondsToEnd: () => number;
   mini: boolean;
   onReplay: () => void;
   onNext: () => void;
   onClose: () => void;
 }
 
-export function EndCard({ song, next, carriesOn, mini, onReplay, onNext, onClose }: Props) {
+export function EndCard({ song, next, carriesOn, remaining, secondsToEnd, mini, onReplay, onNext, onClose }: Props) {
   const counting = autoNext.use() && carriesOn && !!next;
-  const [left, setLeft] = useState(COUNTDOWN);
+  const wait=transition.use()==='standard'?2:0;
+  const [after, setAfter] = useState(2);
+  const left = remaining === null ? after : remaining + wait;
+  const finished = remaining === null;
   const go = useRef(onNext);
   go.current = onNext;
 
+  // The label changes once per second. Paint the arc independently so a seek
+  // or speed change stays in sync without rendering the player every frame.
+  const circle = useRef<SVGCircleElement>(null);
+  const deadline = useRef(0);
   useEffect(() => {
-    if (!counting) return;
-    setLeft(COUNTDOWN);
-    const started = Date.now();
-    const id = setInterval(() => {
-      const rest = COUNTDOWN - Math.floor((Date.now() - started) / 1000);
-      // a locked phone would stretch the wait and may then refuse to start the sound
-      if (rest <= 0 || document.visibilityState === 'hidden') { clearInterval(id); go.current(); } else setLeft(rest);
-    }, 250);
-    return () => clearInterval(id);
-  }, [counting]);
+    if (!counting || !finished) return;
+    if (!wait) {go.current();return;}
+    deadline.current = performance.now() + 2000;
+    setAfter(2);
+    const label = setTimeout(() => setAfter(1), 1000);
+    // Auto-advance must keep working even when the window is hidden.
+    const advance = setTimeout(() => go.current(), 2000);
+    return () => { clearTimeout(label); clearTimeout(advance); };
+  }, [counting, finished,wait]);
+  useFrame(() => {
+    if (!circle.current) return;
+    const seconds = finished ? (deadline.current - performance.now()) / 1000
+                             : wait + Math.max(0, secondsToEnd());
+    const progress = 1 - Math.min(1, Math.max(0, seconds / (wait ? COUNTDOWN : 3)));
+    circle.current.style.strokeDashoffset = (100 * progress).toFixed(3);
+  }, counting);
 
   return (
-    <aside className={`endcard ${mini ? 'over-mini' : ''}`} aria-label="Song finished">
+    <aside className={`endcard ${mini ? 'over-mini' : ''}`} aria-label={finished ? 'Song finished' : 'Up next'}>
       <button className="icon end-close" aria-label="Stay on this song" title="Stay on this song" onClick={onClose}>✕</button>
       {next && (
         <div className="end-next">
@@ -55,13 +71,13 @@ export function EndCard({ song, next, carriesOn, mini, onReplay, onNext, onClose
             <span className="cover" />
             {counting && (
               <span className="ring">
-                <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" /><circle className="run" cx="20" cy="20" r="17" pathLength="100" style={{ animationDuration: `${COUNTDOWN}s` }} /></svg>
+                <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" /><circle className="run" cx="20" cy="20" r="17" pathLength="100" ref={circle} /></svg>
                 <b>{left}</b>
               </span>
             )}
           </button>
           <div className="who">
-            <p className="end-label" role="status">{counting ? `Playing next in ${COUNTDOWN} seconds` : carriesOn ? 'Up next' : 'Start the list again'}</p>
+            <p className="end-label" role="status">{counting ? `Playing next in ${left} second${left === 1 ? '' : 's'}` : carriesOn ? 'Up next' : 'Start the list again'}</p>
             <strong>{next.song.title}</strong><small>{next.song.artist}</small>
           </div>
         </div>

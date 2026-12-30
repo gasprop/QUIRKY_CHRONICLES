@@ -1,0 +1,57 @@
+/* A flying cover uses its original container query sizes, including the title. */
+.travel-cover {
+  position:fixed; z-index:110; pointer-events:none; overflow:hidden; container-type:inline-size;
+  transform-origin:top left; border-radius:12px; box-shadow:0 10px 32px #0004;
+}
+.art-slot { position:relative; display:block; flex:none; border-radius:8px; overflow:hidden }
+.art-slot .outgoing-cover { position:absolute; pointer-events:none }
+.lyrics { overflow-anchor:none; padding-inline:clamp(16px,3.3vw,52px) }
+.lyrics p { position:relative; transform-origin:left center }
+.shell[data-full] .lyrics p { transform-origin:center }
+.word[data-held] { position:relative }
+.word[data-held].now::after {
+  content:""; position:absolute; inset:auto .15em .02em; height:.07em; border-radius:1em;
+  background:var(--on); opacity:.8; transform-origin:left; transform:scaleX(var(--fill));
+}
+.interlude { height:24px; display:inline-flex; gap:2px; align-items:center; margin-right:5px }
+.interlude i { width:2px; height:100%; border-radius:3px; background:#f4c579; transform:scaleY(.45) }
+.interlude i:nth-child(3n) { height:72% }
+@media(prefers-reduced-motion:no-preference) {
+  .lyrics[data-follow] p:not(.none) { transition:transform .38s cubic-bezier(.2,.85,.24,1),opacity .32s,filter .28s }
+  .lyrics[data-follow] p.live { transform:scale(1.042) }
+  .lyrics[data-follow] p:not(.live,.none), .lyrics[data-gap][data-follow] p.live {
+    opacity:.84;
+  }
+  .lyrics[data-follow] p.live + p, .lyrics[data-follow] p:has(+ p.live) { filter:blur(.45px) }
+  .lyrics[data-follow] p:is(:hover,:focus-within) { opacity:1; filter:none }
+  .word[data-held].now::after { transition:opacity .2s }
+}
+@media(min-width:740px) {
+  .shell:not([data-full]) {
+    grid-template: "side top aside" auto "side stage aside" minmax(0,1fr) "bar bar bar" auto /
+      clamp(0px, 95vw - 912px, clamp(252px,21vw,310px)) minmax(0,1fr) clamp(306px,28vw,395px);
+    column-gap:clamp(8px,1vw,12px);
+  }
+  .shell:not([data-full]) .np-top h1 { font-size:clamp(1.24rem,2.25vw,2.05rem) }
+  .shell:not([data-full]) .np-top h1.long { font-size:clamp(1.06rem,1.75vw,1.52rem) }
+  .shell:not([data-full]) .stage { margin-left:0 }
+  .shell:not([data-full]) .lyrics { font-size:calc(clamp(1.36rem,2.62vw,2.4rem)*var(--scale,1)) }
+  .bar-song .cover { width:clamp(42px,5vw,66px); height:auto; aspect-ratio:1 }
+  .side { padding-inline:clamp(2px,4vw - 38px,10px); min-width:0; overflow:hidden; container:sidebar / inline-size }
+  .side .cover { width:clamp(32px,17cqw,48px); height:auto; aspect-ratio:1 }
+  .side li button { gap:clamp(4px,4cqw,10px) }
+  .aside .channel { row-gap:clamp(0px,1.2dvh - 7px,6px); padding-block:clamp(3px,1dvh - 2px,8px) }
+  .aside .channel .name { font-size:clamp(.8rem,1.1vw,.98rem) }
+  .bar .controls { gap:clamp(4px,1.5vw - 8px,12px) }
+}
+@container sidebar (width < 150px) {
+  .side .who, .side .eq, .side input, .side .source-tag { display:none }
+  .side li button { justify-content:center; padding-inline:0 }
+}
+@media(min-width:740px) and (max-width:899px) {
+  .shell .bar { grid-template-columns:42px minmax(0,1fr) auto; grid-template-areas:"song controls tools" "wave wave wave" "status status status"; column-gap:4px }
+  .bar-song { display:flex }
+  .bar-song .who { display:none }
+  .shell .controls .icon { width:30px }
+  .shell .tools .master input { width:54px }
+}

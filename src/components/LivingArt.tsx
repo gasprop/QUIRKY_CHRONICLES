@@ -1,113 +1,155 @@
-/** The song's artwork, moved by its own stems: bass breathes, drums ripple, the voice draws a ring, the rest sparkles. */
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { bands, liveSamples } from '../audio/output';
 import type { Engine } from '../audio/engine';
 import type { Art } from '../lib/art';
+import { artIntensity, artStyle, type ArtStyle } from '../lib/prefs';
 import { useFrame } from './hooks';
+import { reduced } from './motion';
 
-const SIZE = 1024;
+const circle = Math.PI * 2;
+const steps = Array.from({length:120},(_,i)=>[Math.cos(i*circle/120),Math.sin(i*circle/120)]);
+const ease = (a:number,b:number,dt:number,ms:number) => a+(b-a)*(1-Math.exp(-dt/ms));
 
+export function ArtworkControls(){
+  const style=artStyle.use(), strength=artIntensity.use();
+  return <>
+    <label className="setting-row">Visual style
+      <select value={style} onChange={e=>artStyle.set(e.target.value as ArtStyle)}>
+        <option value="both">Waves + lighting</option>
+        <option value="rings">Circular waves</option>
+        <option value="light">Lighting only</option>
+      </select>
+    </label>
+    <label className="setting-row">Intensity
+      <input aria-label="Artwork intensity" type="range" min="0" max="100" value={strength} onChange={e=>artIntensity.set(+e.target.value)}/>
+      <output>{strength}%</output>
+    </label>
+  </>;
+}
+
+// The print stays still. Only the transparent waveform layer is redrawn.
 export function LivingArt({ engine, art, peaks }: { engine: Engine; art: Art; peaks: number[] | null }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const picture = useMemo(() => { const img = new Image(); img.src = art.url; return img; }, [art]);
-  const s = useRef({ bass: 0, drums: 0, vocals: 0, other: 0, usual: 0, lastHit: 0, spin: 0, rings: [] as { born: number; power: number }[] });
-  const calm = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
-  useEffect(() => { s.current.rings = []; }, [engine]);
+  const low = useRef<HTMLSpanElement>(null), high = useRef<HTMLSpanElement>(null);
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const [calm,setCalm]=useState(reduced);
+  const style=artStyle.use(), intensity=artIntensity.use()/100;
+  const rings=style!=='light', lights=style!=='rings';
+  const active=engine.playing&&!calm&&intensity>0;
+  const state=useRef({bass:0,voice:0,other:0,usual:0,spin:0,last:0,start:0,hit:0,
+    pulses:[] as {born:number;energy:number}[]});
+  useEffect(()=>{
+    const motion=matchMedia('(prefers-reduced-motion: reduce)');
+    const sync=()=>setCalm(motion.matches);
+    motion.addEventListener('change',sync);
+    return ()=>motion.removeEventListener('change',sync);
+  },[]);
+  useEffect(()=>{
+    const el=canvas.current;
+    if(!el)return;
+    const resize=new ResizeObserver(([entry])=>{
+      const {width,height}=entry.contentRect;
+      if(!width||!height)return;
+      const scale=Math.min(devicePixelRatio,1280/Math.max(width,height));
+      el.width=Math.round(width*scale);
+      el.height=Math.round(height*scale);
+    });
+    resize.observe(el);
+    return ()=>resize.disconnect();
+  },[rings]);
 
-  useFrame(() => {
-    const el = canvas.current;
-    if (!el || !el.clientWidth) return;
-    const ratio = el.clientHeight / el.clientWidth;
-    const w = SIZE, h = Math.round(SIZE * ratio);
-    if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
-    const g = el.getContext('2d')!;
-    const now = performance.now();
-    const st = s.current;
-    const t = engine.position();
-    const tracks = engine.tracks();
-
-    const level = (name: string) => {
-      if (!engine.playing) return 0;
-      const track = tracks.find((x) => x.name === name);
-      if (!track) {
-        if (tracks.length || !peaks?.length || !engine.duration) return 0; // stems still loading: follow the waveform
-        return (peaks[Math.floor((t / engine.duration) * peaks.length)] ?? 0) * 0.5;
+  useFrame(()=>{
+    const st=state.current, el=canvas.current;
+    if(!active){
+      st.pulses.length=0;
+      st.bass=st.voice=st.other=st.usual=st.last=st.start=0;
+      if(low.current)low.current.style.opacity='0';
+      if(high.current)high.current.style.opacity='0';
+      if(el)el.getContext('2d')?.clearRect(0,0,el.width,el.height);
+      return;
+    }
+    const now=performance.now(),dt=Math.min(50,now-(st.last||now));
+    if(!st.start)st.start=now;
+    st.last=now;
+    const t=engine.position();
+    let bass=0,drums=0,voice=0,other=0,offset=0,gain=1;
+    let samples:Float32Array|undefined;
+    const tracks=engine.tracks();
+    if(tracks.length){
+      for(const track of tracks){
+        if(!track.gain)continue;
+        const data=track.buffer.getChannelData(0);
+        const from=Math.max(0,Math.floor(t*track.buffer.sampleRate));
+        let power=0;
+        for(let i=from;i<from+1024&&i<data.length;i+=8)power+=data[i]*data[i];
+        const energy=Math.min(1,Math.sqrt(power/128)*4*track.gain);
+        if(track.name==='bass')bass=energy;
+        else if(track.name==='drums')drums=energy;
+        else if(track.name==='vocals'){voice=energy;samples=data;offset=from;gain=track.gain}
+        else other=Math.max(other,energy);
       }
-      const data = track.buffer.getChannelData(0);
-      const from = Math.floor(t * track.buffer.sampleRate);
-      let sum = 0;
-      for (let i = from; i < from + 1024 && i < data.length; i += 4) sum += data[i] * data[i];
-      return Math.min(1, Math.sqrt(sum / 256) * 4) * Math.min(1, track.gain);
-    };
-    const other = Math.max(level('other'), level('guitar'), level('piano'));
-    const drums = level('drums');
-    st.bass += (level('bass') - st.bass) * 0.25;
-    st.vocals += (level('vocals') - st.vocals) * 0.3;
-    st.other += (other - st.other) * 0.2;
-    if (drums > 0.06 && drums > st.usual * 1.3 && now - st.lastHit > 140) {
-      st.lastHit = now;
-      st.rings.push({ born: now, power: Math.min(1, drums * 1.6) });
+    }else{
+      const [b,d,v,g,h]=bands();
+      bass=b;drums=d;voice=v;other=Math.max(g,h);
+      if(rings)samples=liveSamples();
+      if(!bass&&!voice&&peaks?.length&&engine.duration){
+        bass=peaks[Math.floor(t/engine.duration*peaks.length)]??0;
+        drums=bass;voice=bass*.5;
+      }
     }
-    st.usual += (drums - st.usual) * 0.08;
-    st.drums += (drums - st.drums) * 0.4;
-    st.spin += engine.playing ? 0.002 + st.other * 0.02 : 0;
-
-    g.fillStyle = art.deep;
-    g.fillRect(0, 0, w, h);
-    const move = calm ? 0.25 : 1;
-    const cover = Math.max(w, h) * (1.04 + st.bass * 0.22 * move);
-    if (picture.complete) {
-      g.save();
-      g.translate(w / 2, h / 2);
-      g.rotate(Math.sin(st.spin) * 0.04 * move);
-      g.drawImage(picture, -cover / 2, -cover / 2, cover, cover);
-      g.restore();
+    const attack=Math.min(1,(now-st.start)/360)*intensity;
+    st.bass=ease(st.bass,Math.max(bass,drums),dt,105);
+    st.voice=ease(st.voice,voice,dt,80);
+    st.other=ease(st.other,other,dt,145);
+    if(low.current)low.current.style.opacity=(st.bass*attack).toFixed(3);
+    if(high.current)high.current.style.opacity=(Math.max(st.voice,st.other*.55)*attack).toFixed(3);
+    if(!el)return;
+    const g=el.getContext('2d');
+    if(!g)return;
+    const w=el.width,h=el.height,cx=w/2,cy=h/2,r=Math.min(w,h)*.30;
+    g.clearRect(0,0,w,h);
+    if(drums>.06 && drums>st.usual*1.25 && now-st.hit>155){
+      st.hit=now;
+      st.pulses.push({born:now,energy:Math.min(1,drums*1.6)});
     }
-
-    const cx = w / 2, cy = h / 2, base = Math.min(w, h) * 0.3;
-    st.rings = st.rings.filter((r) => now - r.born < 900);
-    for (const r of st.rings) {
-      const age = (now - r.born) / 900;
+    st.usual=ease(st.usual,drums,dt,195);
+    while(st.pulses.length && now-st.pulses[0].born>900)st.pulses.shift();
+    g.strokeStyle=art.light;
+    for(const pulse of st.pulses){
+      const age=(now-pulse.born)/900;
+      g.globalAlpha=attack*(1-age)*pulse.energy*.34;
+      g.lineWidth=1+r*.046*pulse.energy*(1-age);
+      g.beginPath();g.arc(cx,cy,r*(.6+age*2.2),0,circle);g.stroke();
+    }
+    if(st.voice>.01||st.bass>.01||st.other>.01){
       g.beginPath();
-      g.arc(cx, cy, base * (0.6 + age * 2.2 * move), 0, Math.PI * 2);
-      g.strokeStyle = art.light;
-      g.globalAlpha = (1 - age) * r.power;
-      g.lineWidth = 3 + 22 * r.power * (1 - age);
-      g.stroke();
-    }
-
-    const voice = tracks.find((x) => x.name === 'vocals');
-    if (voice && st.vocals > 0.01) {
-      const data = voice.buffer.getChannelData(0);
-      const from = Math.floor(t * voice.buffer.sampleRate);
-      g.beginPath();
-      for (let i = 0; i <= 120; i++) {
-        const a = (i / 120) * Math.PI * 2;
-        const sample = data[from + (i % 120) * 12] ?? 0;
-        const r = base * (1 + st.vocals * 0.25 * move) + sample * voice.gain * base * 1.4;
-        if (i) g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); else g.moveTo(cx + r, cy);
+      const base=1+st.voice*.17+st.bass*.08;
+      for(let i=0;i<steps.length;i++){
+        const [x,y]=steps[i];
+        const sample=(samples?.[offset+i*8]??0)*gain;
+        const radius=r*(base+Math.max(-.36,Math.min(.36,sample*1.2))*intensity);
+        if(i)g.lineTo(cx+radius*x,cy+radius*y);else g.moveTo(cx+radius*x,cy+radius*y);
       }
       g.closePath();
-      g.globalAlpha = Math.min(0.8, 0.4 + st.vocals * 3);
-      g.lineJoin = 'round';
-      g.strokeStyle = '#1008';
-      g.lineWidth = 16;
-      g.stroke();
-      g.strokeStyle = art.light;
-      g.lineWidth = 8;
-      g.stroke();
+      g.globalAlpha=attack*Math.min(.48,.17+st.voice*.6);
+      g.lineJoin='round';g.lineWidth=Math.max(1.5,r*.017);g.stroke();
     }
-
-    g.fillStyle = art.light;
-    for (let i = 0; i < 36; i++) {
-      const a = st.spin * (i % 2 ? 1.4 : -1) + i * 2.4;
-      const r = base * (1.25 + ((i * 37) % 100) / 110);
-      g.globalAlpha = Math.min(0.9, st.other * 2.5);
-      g.beginPath();
-      g.arc(cx + r * Math.cos(a), cy + r * Math.sin(a), 2 + st.other * 16 * ((i % 3) + 1) / 3, 0, Math.PI * 2);
-      g.fill();
+    st.spin+=dt*(.00012+st.other*.001);
+    g.fillStyle=art.light;
+    g.globalAlpha=Math.min(.46,st.other*1.25)*attack;
+    g.beginPath();
+    for(let i=0;i<36;i++){
+      const angle=st.spin*(i%2?1.4:-1)+i*2.4;
+      const distance=r*(1.25+((i*37)%100)/110);
+      const x=cx+distance*Math.cos(angle),y=cy+distance*Math.sin(angle);
+      const size=1+st.other*r*.01*((i%3)+1);
+      g.moveTo(x+size,y);g.arc(x,y,size,0,circle);
     }
-    g.globalAlpha = 1;
-  });
+    g.fill();
+  },active);
 
-  return <canvas ref={canvas} className="living" role="img" aria-label="Living artwork" />;
+  return <div className="living" data-style={style} data-ready role="img" aria-label="Living artwork">
+    <span className="living-print" style={{backgroundImage:art.flat}}/>
+    {rings&&<canvas ref={canvas} className="living-waves" aria-hidden="true"/>}
+    {lights&&<><span ref={low} className="low-light"/><span ref={high} className="high-light"/></>}
+  </div>;
 }

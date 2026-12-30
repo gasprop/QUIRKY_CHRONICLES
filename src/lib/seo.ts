@@ -107,7 +107,7 @@ export function seoFor(route: Route, songs: Song[]): Seo {
     case 'apps':
       return indexable(
         'Apps for iPhone, Android and Mac',
-        'Stem Vault apps for iPhone, Android and Mac are in development: offline downloads, background playback and native media controls, with the same library and account.',
+        'Download Stem Vault for Apple silicon Macs or install the web player on your phone. Play offline, practise with synced lyrics and mix individual stems.',
         '/apps',
       );
 

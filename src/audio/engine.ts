@@ -1,3 +1,4 @@
+import {deckGain,output} from './output';
 import { positionAt, stemGain, type Loop } from './math';
 import { correction, loadStretch, type Shifter } from './stretch';
 
@@ -23,6 +24,9 @@ export class Engine {
   private stems = new Map<string, { buffer: AudioBuffer; gain: GainNode }>();
   private voices: Voice[] = [];
   private master: GainNode;
+  private bus: GainNode;
+  private prepared: AudioBufferSourceNode | null = null;
+  comparing = false;
   private dry: GainNode; // the untouched path, used at 1×
   private wet: GainNode; // through the pitch corrector, used at every other speed
   private shifter: Shifter | null = null;
@@ -49,6 +53,7 @@ export class Engine {
 
   constructor(readonly ctx: BaseAudioContext, private deck: Deck | null = null) {
     this.master = ctx.createGain();
+    this.bus = ctx.createGain();
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -1;
     limiter.knee.value = 0;
@@ -58,7 +63,7 @@ export class Engine {
     this.dry = ctx.createGain();
     this.wet = ctx.createGain();
     this.wet.gain.value = 0;
-    this.master.connect(this.dry).connect(limiter).connect(ctx.destination);
+    this.master.connect(this.dry).connect(limiter).connect(this.bus).connect(output(ctx));
     this.wet.connect(limiter);
   }
 
@@ -70,15 +75,17 @@ export class Engine {
 
   get ready() { return this.stems.size > 0; }
   /** True when there is something to hear right now, stems or not. */
-  get audible() { return this.ready || !!this.original; }
+  get audible() { return this.ready || !!this.original || !!this.prepared; }
   /** Which output is live: the MP3 element or the separate stems. */
-  get output(): 'deck' | 'stems' { return this.onDeck ? 'deck' : 'stems'; }
+  get output(): 'deck' | 'stems' { return this.onDeck || this.prepared ? 'deck' : 'stems'; }
   /** All stems at full level: the finished MP3 sounds the same. */
   get neutral() { return !this.mute.size && !this.solo.size && Object.values(this.volume).every((v) => v === 1); }
 
+  failed=false;
   setOriginal(url: string | null) {
-    this.original = url;
-    if (this.playing) this.route(this.position()); else this.emit();
+    if (this.original === url) return;
+    this.failed=false;this.original = url;
+    if (this.playing && !this.prepared && (this.onDeck || this.wantDeck())) this.route(this.position()); else this.emit();
   }
 
   /** A rendered copy of the current custom mix, for playing in the background. */
@@ -110,9 +117,9 @@ export class Engine {
       gain.connect(this.master);
       this.stems.set(name, { buffer, gain });
     }
-    this.duration = Math.max(...[...this.stems.values()].map((s) => s.buffer.duration));
+    this.duration = this.prepared?.buffer?.duration ?? Math.max(...[...this.stems.values()].map((s) => s.buffer.duration));
     // an untouched mix that is already playing from the MP3 carries straight on
-    if (this.playing && !(this.onDeck && this.wantDeck())) this.route(this.position()); else this.emit();
+    if (this.playing && !this.prepared && !(this.onDeck && this.wantDeck())) this.route(this.position()); else this.emit();
   }
 
   /** The decoded stems with the level each one has right now (for artwork and mixdowns). */
@@ -127,16 +134,68 @@ export class Engine {
       if (this.loop && t >= this.loop.b) return (this.deck.currentTime = this.loop.a);
       return t;
     }
-    if (!this.voices.length) return this.anchorPos;
+    if (!this.voices.length && !this.prepared) return this.anchorPos;
     // the pitch corrector holds the sound back a moment: report what is being heard, not what was just scheduled
     const lag = this.shifting ? this.shifter!.latency : 0;
     return positionAt(this.anchorPos, this.ctx.currentTime - this.anchorTime - lag, this.rate, this.duration || Infinity, this.loop);
+  }
+
+  /** Schedule the incoming audio on the shared Web Audio clock. A decoded
+   * full mix keeps running through the React handover and stem loading. */
+  schedule(when:number, fade:number, mix?:AudioBuffer) {
+    this.playing=true;
+    if (fade>0) {
+      this.bus.gain.setValueAtTime(0,when);
+      this.bus.gain.linearRampToValueAtTime(1,when+fade);
+    }
+    if (!mix) { this.startVoices(0,when); return; }
+    this.duration=mix.duration;
+    this.anchorTime=when;
+    const source=this.prepared=this.ctx.createBufferSource();
+    source.buffer=mix;
+    source.connect(this.bus);
+    source.onended=()=>{
+      if(this.prepared!==source)return;
+      this.prepared=null;
+      this.finish();
+    };
+    source.start(when);
+  }
+
+  get secondsLeft(){
+    const end=this.onDeck && this.deck && Number.isFinite(this.deck.duration)
+      ? this.deck.duration : this.prepared?.buffer?.duration ?? this.duration;
+    return (end-this.position())/this.rate;
+  }
+
+  fadeOut(when:number, seconds:number) {
+    const params=[this.bus.gain,deckGain?.gain];
+    for (const p of params) {
+      if (!p) continue;
+      p.setValueAtTime(1,when);
+      p.linearRampToValueAtTime(0,when+seconds);
+    }
+    return ()=>{
+      for(const p of params)if(p){
+        p.cancelScheduledValues(this.ctx.currentTime);
+        p.setValueAtTime(1,this.ctx.currentTime);
+      }
+    };
+  }
+
+  private stopPrepared(){
+    if(!this.prepared)return;
+    this.prepared.onended=null;
+    this.prepared.stop();
+    this.prepared.disconnect();
+    this.prepared=null;
   }
 
   /** May be called before anything has loaded: playback then begins as soon as it can. */
   play() {
     if (this.playing) return;
     if (this.duration && this.anchorPos >= this.duration - 0.05) this.anchorPos = this.loop?.a ?? 0;
+    if('resume' in this.ctx && this.ctx.state==='suspended')void (this.ctx as AudioContext).resume().catch(()=>{});
     this.playing = true;
     this.route(this.anchorPos);
   }
@@ -145,13 +204,21 @@ export class Engine {
     if (!this.playing) return;
     this.anchorPos = this.position();
     this.playing = false;
+    this.stopPrepared();
     this.stopVoices();
     this.stopDeck();
     this.fade(this.wet, 0); // cut what the corrector still holds
     this.emit();
   }
 
+  seekSerial=0;
+  undoPosition:number|null=null;
+  jump(sec:number){
+    this.undoPosition=this.position();
+    this.seek(sec);
+  }
   seek(sec: number) {
+    this.seekSerial++;
     const to = Math.max(0, this.duration ? Math.min(sec, this.duration) : sec);
     if (this.loop && to >= this.loop.b) this.loop = null; // jumping past B leaves the loop
     this.anchorPos = to;
@@ -170,6 +237,12 @@ export class Engine {
 
   setRate(rate: number) {
     const r = Math.min(1.5, Math.max(0.5, rate));
+    if(this.prepared){
+      const pos=this.position();
+      this.rate=r;
+      this.route(pos);
+      return;
+    }
     if (this.playing && this.onDeck && this.deck) this.deck.playbackRate = r;
     else if (this.playing && this.voices.length) {
       // all sources switch at the same scheduled instant, so they stay sample-locked
@@ -228,28 +301,44 @@ export class Engine {
     try { this.master.disconnect(node); node.disconnect(this.wet); } catch { /* already out */ }
   }
 
+  compare(original:boolean) {
+    if(this.comparing===original || this.disposed)return;
+    const at=this.position();
+    this.comparing=original;
+    // Bypass mix decisions without ever modifying the saved faders.
+    this.applyGains();
+    if(this.playing && !this.prepared && this.wantDeck()!==this.onDeck)this.route(at);
+    else this.emit();
+  }
+
   setMix(volume: Record<string, number>, mute: ReadonlySet<string>, solo: ReadonlySet<string>) {
     const at = this.position();
     this.volume = volume;
     this.mute = mute;
     this.solo = solo;
     this.rendered = null; // it was a copy of the old mix
+    this.applyGains();
+    if (this.playing && (this.prepared ? !this.neutral : this.wantDeck() !== this.onDeck)) this.route(at); else this.emit();
+  }
+
+  private applyGains() {
     const now = this.ctx.currentTime;
     this.stems.forEach(({ gain }, name) => {
       const p = gain.gain;
       const current = p.value;
       p.cancelScheduledValues(now);
       p.setValueAtTime(current, now);
-      p.linearRampToValueAtTime(stemGain(name, volume, mute, solo), now + RAMP);
+      p.linearRampToValueAtTime(this.comparing ? 1 : stemGain(name, this.volume, this.mute, this.solo), now + RAMP);
     });
-    if (this.playing && this.wantDeck() !== this.onDeck) this.route(at); else this.emit();
   }
 
   dispose() {
+    this.stopPrepared();
+    this.bus.disconnect();
     this.stopVoices();
     this.stopDeck();
     if (this.deck && Engine.deckOwner === this) {
-      this.deck.onended = this.deck.onpause = this.deck.ontimeupdate = null;
+      this.deck.onloadedmetadata = this.deck.onended = this.deck.onpause = this.deck.ontimeupdate = null;
       Engine.deckOwner = null;
     }
     this.playing = false;
@@ -266,14 +355,15 @@ export class Engine {
   private wantDeck(): boolean {
     if (!this.deck) return false;
     // a remembered custom mix waits for its stems rather than playing the parts you muted (unless nobody could hear them)
-    if (!this.ready) return !!this.original && (this.neutral || this.hidden);
+    if (!this.ready) return !!this.original && (this.neutral || this.hidden || this.original.startsWith('blob:'));
     // until the copy of a custom mix exists, the MP3 that is already playing is better than silence
     if (this.hidden) return !!(this.neutral ? this.original : this.rendered ?? (this.onDeck && this.original));
-    return this.neutral && !this.loop && !!this.original;
+    return (this.neutral || this.comparing) && !this.loop && !!this.original;
   }
 
   /** Sends playback, from \`at\`, to whichever output fits the current state. */
   private route(at: number) {
+    this.stopPrepared();
     this.anchorPos = at;
     if (this.wantDeck()) {
       this.stopVoices();
@@ -294,6 +384,12 @@ export class Engine {
     }
     Engine.deckOwner = this;
     this.onDeck = true;
+    deck.onloadedmetadata = () => {
+      if (this.onDeck && !this.ready && Number.isFinite(deck.duration) && deck.duration > 0) {
+        this.duration = deck.duration;
+        this.emit();
+      }
+    };
     deck.onended = () => {
       if (!this.onDeck || !this.playing) return;
       if (this.loop) { deck.currentTime = this.loop.a; void deck.play(); return; }
@@ -320,7 +416,7 @@ export class Engine {
         this.emit();
       } else { // the MP3 is missing or broken: the stems will do
         this.original = null;
-        this.route(at);
+        if(!this.ready){this.pause();this.failed=true;this.emit()}else this.route(at);
       }
     });
     this.emit();
@@ -339,9 +435,8 @@ export class Engine {
     this.onEnded?.();
   }
 
-  private startVoices(offset: number) {
+  private startVoices(offset: number, when = this.ctx.currentTime + LEAD) {
     this.stopVoices();
-    const when = this.ctx.currentTime + LEAD;
     this.anchorPos = offset;
     this.anchorTime = when;
     this.stems.forEach(({ buffer, gain }) => {

@@ -9,13 +9,13 @@ describe('the apps page as it renders', () => {
     const html = renderToStaticMarkup(<Apps navigate={go} />);
     expect((html.match(/class="apps-card"/g) || []).length).toBe(3);
     for (const id of ['ios', 'android', 'mac']) expect(html).toContain(`href="/apps/${id}"`);
-    expect(html).toContain('Coming soon');
+    expect(html).toContain('releases/latest/download/StemVault-arm64.dmg');
   });
 
   it('says what changes and what does not, without promising a date', () => {
     const html = renderToStaticMarkup(<Apps navigate={go} />);
     expect(html).toContain('What stays the same');
-    expect(html).toContain('no release date yet');
+    expect(html).toContain('native apps are in development');
     expect(html).not.toMatch(/promise we broke|in the press|ticket/i);
   });
 

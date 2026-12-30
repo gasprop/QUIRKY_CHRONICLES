@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { nowPlaying } from '../lib/nowPlaying';
 
-const RED = '#a43d30', MUSTARD = '#c48a1c', TEAL = '#24565a', FOREST = '#3f5540', INK = '#1c2b29';
-const STEMS = [RED, MUSTARD, TEAL, FOREST];
+import { useDarkMode } from './hooks';
 const TAU = Math.PI * 2;
 
 /** A repeatable scatter, so the composition is the same every visit. */
@@ -32,9 +31,13 @@ function note(g: CanvasRenderingContext2D, pair: boolean, size: number) {
  * It follows the song that is playing; when nothing is, it keeps its own slow beat. Press the page for a ripple.
  */
 export function SoundStage() {
+  const dark = useDarkMode();
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    const INK = dark ? '#fae7c7' : '#1c2b29';
+    const STEMS = dark ? ['#ee785e', '#efb75a', '#6dc1be', '#96bd90']
+                       : ['#a43d30', '#c48a1c', '#24565a', '#3f5540'];
     const el = canvas.current!;
     const hero = el.parentElement!;
     const g = el.getContext('2d')!;
@@ -43,12 +46,26 @@ export function SoundStage() {
     let px = 0, py = 0, tx = 0, ty = 0;
     let ripples: { x: number; y: number; at: number }[] = [];
 
-    const size = () => {
-      const dpr = Math.min(devicePixelRatio || 1, 1.75);
-      w = el.clientWidth; h = el.clientHeight;
-      el.width = Math.round(w * dpr); el.height = Math.round(h * dpr);
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (still) draw(0);
+    // Reuse the backing store through a native zoom or drag. CSS and the
+    // transform keep the geometry aligned, then we resolve at final density.
+    let settle = 0;
+    const size = (final = false) => {
+      const dpr = Math.min(devicePixelRatio || 1, 1.5);
+      const width = el.clientWidth, height = el.clientHeight;
+      if (!width || !height) return;
+      const pixelsX = Math.round(width * dpr), pixelsY = Math.round(height * dpr);
+      if (width === w && height === h && el.width === pixelsX && el.height === pixelsY) return;
+      if (final || !w) {
+        if (el.width !== pixelsX) el.width = pixelsX;
+        if (el.height !== pixelsY) el.height = pixelsY;
+      } else {
+        clearTimeout(settle);
+        settle = window.setTimeout(() => size(true), 100);
+      }
+      w = width; h = height;
+      g.setTransform(el.width / w, 0, 0, el.height / h, 0, 0);
+      // Resize paints the current frame. Only the animation clock advances it.
+      draw();
     };
 
     /** How loud it is right now, and how hard the beat is hitting. */
@@ -63,15 +80,22 @@ export function SoundStage() {
       return { loud: 0.22 + beat * 0.3 + Math.sin(t * 0.7) * 0.08, live: false };
     };
 
-    function draw(now: number) {
-      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+    function tick(now: number) {
+      const dt = last ? Math.min(0.05, Math.max(0, (now - last) / 1000)) : 0;
       last = now;
       const { loud, live } = listen(clock);
-      level += (loud - level) * Math.min(1, dt * 12);
+      level += (loud - level) * (1 - Math.pow(.8,dt*60));
       clock += dt;
       spin += dt * (0.05 + level * (live ? 0.3 : 0.1));
-      px += (tx - px) * 0.05; py += (ty - py) * 0.05;
+      const glide = 1 - Math.pow(.95,dt*60);
+      px += (tx - px) * glide; py += (ty - py) * glide;
 
+      draw();
+      frame = requestAnimationFrame(tick);
+    }
+
+    function draw() {
+      if (!w || !h) return;
       g.clearRect(0, 0, w, h);
       const narrow = w < 700;
       const cx = w / 2 + px * 14, cy = h * (narrow ? 0.5 : 0.47) + py * 10;
@@ -79,7 +103,7 @@ export function SoundStage() {
 
       // a halo of warm light
       const glow = g.createRadialGradient(cx, cy, 0, cx, cy, R * 2);
-      glow.addColorStop(0, `rgba(234,184,90,${0.28 + level * 0.22})`);
+      glow.addColorStop(0, `rgba(234,184,90,${dark ? 0.12 + level * 0.10 : 0.28 + level * 0.22})`);
       glow.addColorStop(1, 'rgba(234,184,90,0)');
       g.fillStyle = glow;
       g.fillRect(0, 0, w, h);
@@ -121,30 +145,39 @@ export function SoundStage() {
       // the ring of level bars, coloured by stem, with a dot riding above each
       const bars = narrow ? 96 : 160;
       g.lineCap = 'round';
-      for (let i = 0; i < bars; i++) {
-        const a = (i / bars) * TAU - Math.PI / 2 + spin * 0.25;
-        const mirror = Math.abs((i / bars) * 2 - 1);
-        const wave = Math.abs(Math.sin(mirror * 17 + clock * 3.1) * Math.sin(mirror * 41 - clock * 1.7) + 0.35 * Math.sin(mirror * 7 + clock * 5));
-        const len = 4 + wave * (10 + level * R * 0.34);
-        const r0 = R * 1.02 * (1 + level * 0.025);
-        const cos = Math.cos(a), sin = Math.sin(a);
-        g.strokeStyle = g.fillStyle = STEMS[Math.floor((i / bars) * 4)];
-        g.globalAlpha = 0.75;
-        g.lineWidth = Math.max(2, (TAU * r0) / bars - 3.5);
-        g.beginPath(); g.moveTo(cos * r0, sin * r0); g.lineTo(cos * (r0 + len), sin * (r0 + len)); g.stroke();
-        g.globalAlpha = 0.45;
-        g.beginPath(); g.arc(cos * (r0 + len + 9 + level * 6), sin * (r0 + len + 9 + level * 6), 1.4, 0, TAU); g.fill();
+      const r0 = R * 1.02 * (1 + level * 0.025);
+      g.lineWidth = Math.max(2, (TAU * r0) / bars - 3.5);
+      // A single stroke and fill per colour, instead of hundreds of draw calls.
+      for (let group = 0; group < 4; group++) {
+        const dots = new Path2D();
+        g.strokeStyle = g.fillStyle = STEMS[group];
+        g.beginPath();
+        for (let i = group * bars/4; i < (group+1)*bars/4; i++) {
+          const a = (i / bars) * TAU - Math.PI / 2 + spin * 0.25;
+          const mirror = Math.abs((i / bars) * 2 - 1);
+          const wave = Math.abs(Math.sin(mirror * 17 + clock * 3.1) * Math.sin(mirror * 41 - clock * 1.7) + 0.35 * Math.sin(mirror * 7 + clock * 5));
+          const len = 4 + wave * (10 + level * R * 0.34);
+          const cos = Math.cos(a), sin = Math.sin(a);
+          g.moveTo(cos * r0, sin * r0); g.lineTo(cos * (r0 + len), sin * (r0 + len));
+          const r = r0 + len + 9 + level * 6;
+          dots.moveTo(cos*r+1.4,sin*r);
+          dots.arc(cos*r,sin*r,1.4,0,TAU);
+        }
+        g.globalAlpha = 0.75; g.stroke();
+        g.globalAlpha = 0.45; g.fill(dots);
       }
 
       // a compass of fine ticks
       g.strokeStyle = INK;
       g.lineWidth = 1;
       g.globalAlpha = 0.28;
+      g.beginPath();
       for (let i = 0; i < 240; i++) {
         const a = (i / 240) * TAU - spin * 0.4;
         const r = R * 1.56, long = i % 10 === 0 ? 11 : 4;
-        g.beginPath(); g.moveTo(Math.cos(a) * r, Math.sin(a) * r); g.lineTo(Math.cos(a) * (r + long), Math.sin(a) * (r + long)); g.stroke();
+        g.moveTo(Math.cos(a) * r, Math.sin(a) * r); g.lineTo(Math.cos(a) * (r + long), Math.sin(a) * (r + long));
       }
+      g.stroke();
 
       // notes on tilted orbits, each leaving a tail
       for (let i = 0; i < (narrow ? 8 : 14); i++) {
@@ -186,15 +219,17 @@ export function SoundStage() {
       g.globalAlpha = 1;
     }
 
-    const tick = (now: number) => { draw(now); frame = requestAnimationFrame(tick); };
     const run = () => {
       cancelAnimationFrame(frame);
       last = 0;
-      if (visible && !still) frame = requestAnimationFrame(tick);
+      if (visible && !still && !document.hidden && !document.documentElement.hasAttribute('data-locked')) frame = requestAnimationFrame(tick);
     };
-    const move = (e: PointerEvent) => { const r = hero.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width - 0.5; ty = (e.clientY - r.top) / r.height - 0.5; };
+    const playState=new MutationObserver(run);
+    playState.observe(document.documentElement,{attributes:true,attributeFilter:['data-locked']});
+    document.addEventListener('visibilitychange',run);
+    const move = (e: PointerEvent) => { const r = hero.getBoundingClientRect(); if (!r.width || !r.height) return; tx = (e.clientX - r.left) / r.width - 0.5; ty = (e.clientY - r.top) / r.height - 0.5; };
     const press = (e: PointerEvent) => { const r = el.getBoundingClientRect(); ripples.push({ x: e.clientX - r.left, y: e.clientY - r.top, at: clock }); };
-    const resize = new ResizeObserver(size);
+    const resize = new ResizeObserver(() => size());
     resize.observe(el);
     // no work while scrolled past it
     const seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); });
@@ -203,8 +238,8 @@ export function SoundStage() {
     hero.addEventListener('pointerdown', press);
     size();
     run();
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); seen.disconnect(); hero.removeEventListener('pointermove', move); hero.removeEventListener('pointerdown', press); };
-  }, []);
+    return () => { clearTimeout(settle); cancelAnimationFrame(frame); playState.disconnect();document.removeEventListener("visibilitychange",run);resize.disconnect(); seen.disconnect(); hero.removeEventListener('pointermove', move); hero.removeEventListener('pointerdown', press); };
+  }, [dark]);
 
   return <canvas ref={canvas} className="soundstage" aria-hidden="true" />;
 }

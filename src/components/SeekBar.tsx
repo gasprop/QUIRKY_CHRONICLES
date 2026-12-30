@@ -30,10 +30,12 @@ export function SeekBar({ engine, duration }: { engine: Engine; duration: number
     if (!el || !duration) return;
     const pos = drag != null ? drag * duration : engine.position();
     el.style.setProperty('--at', `${Math.min(100, (pos / duration) * 100)}%`);
-    el.setAttribute('aria-valuenow', pos.toFixed(1));
-    el.setAttribute('aria-valuetext', `${fmt(pos)} of ${fmt(duration)}`);
-    if (time.current) time.current.textContent = fmt(pos);
-  });
+    if (el.ariaValueNow !== pos.toFixed(1)) el.ariaValueNow = pos.toFixed(1);
+    const label = fmt(pos);
+    if (time.current && time.current.textContent !== label) time.current.textContent = label;
+    const description = label + ' of ' + fmt(duration);
+    if (el.ariaValueText !== description) el.ariaValueText = description;
+  },engine.playing||drag!=null);
 
   const tip = drag ?? hover;
   return (

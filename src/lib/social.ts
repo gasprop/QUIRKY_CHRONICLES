@@ -50,7 +50,8 @@ export const emptySocial = (slug: string): SongSocial => ({
 export async function loadSongSocial(slug: string): Promise<SongSocial> {
   const res = await fetch(`/api/song?slug=${encodeURIComponent(slug)}`, { credentials: 'same-origin' });
   if (!res.ok) throw new Error('Could not read the song');
-  return (await res.json()) as SongSocial;
+  const data = await res.json() as SongSocial;
+  return data?.live && data.playlists && data.likers ? data : emptySocial(slug);
 }
 
 /**

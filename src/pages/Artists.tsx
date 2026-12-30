@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import { ArtistFace } from '../components/ArtistFace';
 import { Cover } from '../components/Cover';
 import { Icon } from '../components/Icon';
@@ -28,7 +29,10 @@ export function ArtistsSection({ songs, artist, navigate, onPlay }: {
   songs: Song[]; artist?: string; navigate: (path: string) => void;
   onPlay: (slug: string, context: string[]) => void;
 }) {
+  const [query,setQuery]=useState(''),[sort,setSort]=useState('count');
   const artists = artistsOf(songs);
+  const matches=artists.filter(a=>a.name.toLowerCase().includes(query.trim().toLowerCase()));
+  if(sort==='name')matches.sort((a,b)=>a.name.localeCompare(b.name));
   const chosen = artist ? artists.find((a) => a.slug === artist) : undefined;
 
   if (chosen) {
@@ -36,7 +40,7 @@ export function ArtistsSection({ songs, artist, navigate, onPlay }: {
     return (
       <>
         <div className="artist-hero">
-          <ArtistFace name={chosen.name} size={104} />
+          <ArtistFace name={chosen.name} size={130} />
           <div>
             <h2>{chosen.name}</h2>
             <p className="muted small">{chosen.songs.length} {chosen.songs.length === 1 ? 'song' : 'songs'} in the vault</p>
@@ -60,19 +64,24 @@ export function ArtistsSection({ songs, artist, navigate, onPlay }: {
   }
 
   return (
+    <><div className="artist-tools">
+      <input type="search" aria-label="Search artists" placeholder="Search artists" value={query} onChange={e=>setQuery(e.target.value)}/>
+      <select aria-label="Sort artists" value={sort} onChange={e=>setSort(e.target.value)}><option value="count">Most songs</option><option value="name">Name A–Z</option></select>
+    </div>
+    {!matches.length&&<p>No matching artists</p>}
     <ul className="artist-grid">
-      {artists.map((a) => {
+      {matches.map((a) => {
         const path = discoverPath('artists', { artist: a.slug });
         return (
           <li key={a.slug}>
             <a className="artist-card" href={path} onClick={(e) => inApp(e, () => navigate(path))}>
-              <ArtistFace name={a.name} size={92} />
+              <ArtistFace name={a.name} size={115} />
               <strong>{a.name}</strong>
               <small className="muted">{a.songs.length} {a.songs.length === 1 ? 'song' : 'songs'}</small>
             </a>
           </li>
         );
       })}
-    </ul>
+    </ul></>
   );
 }

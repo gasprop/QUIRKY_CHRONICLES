@@ -43,27 +43,38 @@ export function parseCatalog(raw: unknown): Catalog {
 
 export type CatalogResult = { status: 'ok'; catalog: Catalog } | { status: 'missing' };
 
+// Start from the last working public index while the source and catalogue revalidate.
+export function cachedCatalog(): Catalog | null {
+  if (import.meta.env.VITE_USE_MOCK === '1') return null;
+  try {
+    const saved = parseCatalog(readPref('catalog', null));
+    if (!saved.songs.length) return null;
+    return saved;
+  } catch { return null; }
+}
+
 export async function fetchCatalog(): Promise<CatalogResult> {
   if (import.meta.env.VITE_USE_MOCK === '1') {
     return { status: 'ok', catalog: (await import('../mock/mock')).mockCatalog };
   }
+  if(!navigator.onLine){const catalog=cachedCatalog();if(catalog)return {status:'ok',catalog};throw Error('Connect to load your first catalog.')}
+  const last = cachedCatalog();
   try {
-    const res = await fetch(`${BASE_URL}catalog.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (res.status === 404) return { status: 'missing' };
-    if (!res.ok) throw new Error(`catalog.json request failed (HTTP ${res.status})`);
-    const catalog = parseCatalog(await res.json());
-    writePref('catalog', catalog);
-    return { status: 'ok', catalog };
-  } catch (e) { // no connection: the list as it was last time, so downloaded songs can be played
-    const last = readPref<Catalog | null>('catalog', null);
-    if (!last) throw e;
-    return { status: 'ok', catalog: parseCatalog(last) };
+    const res = await fetch(BASE_URL+'catalog.json?t='+Date.now(), {cache:'no-store', signal:AbortSignal.timeout(last ? 4500 : 12000)});
+    if(res.status===404 && !last)return {status:'missing'};
+    if(!res.ok)throw Error('Catalog HTTP '+res.status);
+    const catalog=parseCatalog(await res.json());
+    writePref('catalog',catalog);
+    return {status:'ok',catalog};
+  } catch(error) {
+    if(!last)throw error;
+    return {status:'ok',catalog:last};
   }
 }
 
 /** Per-song JSON. `no-cache` = keep it cached but revalidate, so re-processed songs show up. */
 async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(mediaUrl(path), { cache: 'no-cache' });
+  const res = await fetch(freshUrl(path,''), { cache: 'no-cache',signal:AbortSignal.timeout(5500) });
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
   return res.json() as Promise<T>;
 }
@@ -80,7 +91,10 @@ export async function loadSongData(song: Song, onPart: (part: Partial<SongData>)
     if (!path) return;
     try {
       let value: T;
-      try { value = await getJson<T>(path); }
+      try {
+        if(!navigator.onLine) throw Error('Offline');
+        value=await getJson<T>(path);
+      }
       catch (e) { // offline: the saved copy
         const bytes = await cacheGet(fileKey(song.slug, versionFor(song), path));
         if (!bytes) throw e;
@@ -109,8 +123,8 @@ export function loadLyrics(song: Song): Promise<LyricCue[]> {
     hit = (async () => {
       let pure: LyricCue[] | undefined, long: LyricCue[] = [];
       // search the clean words; the stretched format only when there is nothing else
-      await loadSongData({ ...song, paths: { ...song.paths, peaks: null, checkpoints: null, lyricsPractice: null } }, (part) => {
-        if (part.pure) pure = part.pure;
+      await loadSongData({ ...song, paths: { ...song.paths, peaks: null, checkpoints: null, lyricsPractice: song.paths.lyricsPure || song.paths.lyrics ? null : song.paths.lyricsPractice } }, (part) => {
+        if (part.pure || part.practice) pure = part.pure ?? part.practice;
         if (part.lyrics) long = part.lyrics;
       }).then((failed) => { if (failed.length) lyricCache.delete(key); });
       return pure?.length ? pure : long;

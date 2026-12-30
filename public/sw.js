@@ -8,7 +8,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+    for (const key of await caches.keys()) if (key.startsWith('sv-app-') && key !== CACHE) await caches.delete(key);
     // drop files left over from earlier builds
     const c = await caches.open(CACHE);
     for (const req of await c.keys()) if (!FILES.includes(new URL(req.url).pathname)) await c.delete(req);

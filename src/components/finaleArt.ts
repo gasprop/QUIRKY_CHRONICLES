@@ -10,9 +10,9 @@ const ROWS = 30, HISTORY = 0.045; // seconds between one ridge and the one behin
 /** What is sounding right now, each 0 … 1. `idle` music is the slow breathing of the poster when nothing plays. */
 export interface Sound { drums: number; bass: number; vocals: number; other: number; playing: boolean }
 
-type Draw = (g: CanvasRenderingContext2D) => void;
+type Draw = (g: OffscreenCanvasRenderingContext2D) => void;
 
-export function createFinale(canvas: HTMLCanvasElement) {
+export function createFinale(canvas: OffscreenCanvas) {
   const g = canvas.getContext('2d')!;
   let frame: ((time: number) => void) | null = null;
   let travel = 0, spin = 0, last = 0, pushed = 0, beat = 0, usual = 0, hitAt = 0;
@@ -20,7 +20,7 @@ export function createFinale(canvas: HTMLCanvasElement) {
   const history = new Array<number>(ROWS).fill(0);
   let rings: { born: number; power: number }[] = [];
 
-  function resize(W: number, H: number) {
+  function resize(W: number, H: number, devicePixelRatio: number) {
     const dpr = Math.min(W < 700 ? 1.5 : 1.15, devicePixelRatio || 1); // fine lines lose little, and every pixel is redrawn
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -32,19 +32,19 @@ export function createFinale(canvas: HTMLCanvasElement) {
 
     /** Paints once, off screen, in page units. */
     const sprite = (w: number, h: number, paint: Draw) => {
-      const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(w * dpr));
-      c.height = Math.max(1, Math.round(h * dpr));
-      const p = c.getContext('2d')!;
+      const c = new OffscreenCanvas(Math.max(1, Math.round(w * dpr)), Math.max(1, Math.round(h * dpr)));
+      // Rasterize these static engravings once. The animated canvas reuses
+      // their bitmaps without compiling a new GPU pipeline while scrolling.
+      const p = c.getContext('2d', { willReadFrequently: true })!;
       p.scale(dpr, dpr);
       paint(p);
       return c;
     };
-    const style = (p: CanvasRenderingContext2D, colour: string, alpha: number, width = 0.7) => { p.strokeStyle = `rgba(${colour},${alpha})`; p.lineWidth = width; };
-    const circle = (p: CanvasRenderingContext2D, x: number, y: number, r: number) => { p.beginPath(); p.arc(x, y, r, 0, TAU); };
+    const style = (p: OffscreenCanvasRenderingContext2D, colour: string, alpha: number, width = 0.7) => { p.strokeStyle = `rgba(${colour},${alpha})`; p.lineWidth = width; };
+    const circle = (p: OffscreenCanvasRenderingContext2D, x: number, y: number, r: number) => { p.beginPath(); p.arc(x, y, r, 0, TAU); };
 
     // lace, as engraved on banknotes: one wavy ring drawn again and again, a little turned each time
-    const lace = (p: CanvasRenderingContext2D, x: number, y: number, r: number, depth: number, lobes: number, turns: number, colour: string, alpha: number) => {
+    const lace = (p: OffscreenCanvasRenderingContext2D, x: number, y: number, r: number, depth: number, lobes: number, turns: number, colour: string, alpha: number) => {
       style(p, colour, alpha, 0.6);
       for (let k = 0; k < turns; k++) {
         p.beginPath();
@@ -56,7 +56,7 @@ export function createFinale(canvas: HTMLCanvasElement) {
       }
     };
     /** A square sprite centred on its own middle. */
-    const round = (r: number, paint: (p: CanvasRenderingContext2D, c: number) => void) => ({ r, image: sprite(r * 2, r * 2, (p) => paint(p, r)) });
+    const round = (r: number, paint: (p: OffscreenCanvasRenderingContext2D, c: number) => void) => ({ r, image: sprite(r * 2, r * 2, (p) => paint(p, r)) });
 
     const sky = sprite(W, H, (p) => {
       const night = p.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.7);
@@ -141,7 +141,7 @@ export function createFinale(canvas: HTMLCanvasElement) {
       return { lift: peaks.reduce((sum, p) => sum + p.h * Math.exp(-(((t - p.at) / p.w) ** 2)), 0), base: Math.sin(t * 37 + row) * 1.6 + rough * 2.2, rough };
     }));
 
-    const put = (s: { r: number; image: HTMLCanvasElement }, x: number, y: number, turn: number, scale = 1) => {
+    const put = (s: { r: number; image: OffscreenCanvas }, x: number, y: number, turn: number, scale = 1) => {
       g.save();
       g.translate(x, y);
       g.rotate(turn);
@@ -260,15 +260,15 @@ export function createFinale(canvas: HTMLCanvasElement) {
   /** Moves the scene on to `time` (ms) and draws it. Levels rise at once and fall gently, so hits read as hits. */
   function draw(time: number, sound: Sound) {
     if (!frame) return;
-    const dt = Math.min(0.05, last ? (time - last) / 1000 : 0.016);
+    const dt = Math.min(0.05, last ? Math.max(0, time - last) / 1000 : 0.016);
     last = time;
-    for (const key of ['drums', 'bass', 'vocals', 'other'] as const) now[key] += (sound[key] - now[key]) * (sound[key] > now[key] ? 0.6 : 0.14);
+    for (const key of ['drums', 'bass', 'vocals', 'other'] as const) now[key] += (sound[key] - now[key]) * (1 - Math.pow(sound[key] > now[key] ? .4 : .86,dt*60));
     if (sound.playing && sound.drums > 0.22 && sound.drums - usual > 0.12 && time - hitAt > 180) {
       hitAt = time;
       beat = 1;
       rings.push({ born: time, power: sound.drums });
     }
-    usual += (sound.drums - usual) * 0.2;
+    usual += (sound.drums - usual) * (1 - Math.pow(.8,dt*60));
     beat *= Math.exp(-dt * 7);
     spin += dt * (sound.playing ? 0.25 + now.other * 0.9 : 0.08);
     travel += dt * (sound.playing ? 0.012 + now.other * 0.05 : 0.004);

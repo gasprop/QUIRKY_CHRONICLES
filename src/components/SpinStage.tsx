@@ -140,7 +140,7 @@ export function SpinStage({ song, art, eyebrow, onLoad, children }: Props) {
       if (`${through}` !== needle) { needle = `${through}`; arm.current!.innerHTML = armSvg(through); }
       if (playing !== lamp) { lamp = playing; deck.current!.querySelector('[data-lamp]')?.setAttribute('fill', playing ? '#ffb52e' : '#5a2620'); }
       rail.current!.style.setProperty('--at', clamp(at / length).toFixed(4));
-      rail.current!.setAttribute('aria-valuenow', String(Math.round(at)));
+      if (rail.current!.ariaValueNow !== String(Math.round(at))) rail.current!.ariaValueNow = String(Math.round(at));
       const label = `${fmt(at)} / ${fmt(length)}`;
       if (clock.current!.textContent !== label) clock.current!.textContent = label;
 

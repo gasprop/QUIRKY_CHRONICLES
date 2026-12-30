@@ -88,7 +88,7 @@ function InstallNow() {
 
 function StoreLink({ app }: { app: AppRelease }) {
   if (!app.url) return null;
-  return <a className="btn on apps-store" href={app.url} rel="noreferrer noopener">Get it on {app.store}</a>;
+  return <a className="btn on apps-store" href={app.url} rel="noreferrer noopener">{app.id==='mac'?'Download for Mac · DMG':'Get it on '+app.store}</a>;
 }
 
 export function Apps({ navigate }: { navigate: (path: string) => void }) {
@@ -98,10 +98,9 @@ export function Apps({ navigate }: { navigate: (path: string) => void }) {
         <p className="apps-eyebrow">Apps</p>
         <h1>Stem Vault for iPhone, Android and Mac</h1>
         <p>
-          Native apps are in development. They will play the same library, keep songs on the device and
-          work without a connection. Nothing about the website changes.
+          Stem Vault is available for Apple silicon Macs. On iPhone and Android, install the web player from your browser while the native apps are in development.
         </p>
-        <p className="apps-status">Coming soon — no release date yet</p>
+        {APPS.filter(app=>app.url).map(app=><StoreLink key={app.id} app={app}/>)}
       </header>
 
       <ul className="apps-grid">
@@ -172,6 +171,7 @@ export function AppSheet({ id, navigate }: { id: string; navigate: (path: string
           <h1 className="apps-sheet-title">{app.name}</h1>
           <p className="apps-meta">{app.system} · {app.url ? `Available on ${app.store}` : `Coming soon to ${app.store}`}</p>
           <p className="apps-line">{app.line}</p>
+          <StoreLink app={app}/>
         </div>
       </header>
 
@@ -195,12 +195,12 @@ export function AppSheet({ id, navigate }: { id: string; navigate: (path: string
       </section>
 
       <section className="apps-section" aria-labelledby="apps-meanwhile">
-        <h2 id="apps-meanwhile">Until it is released</h2>
+        <h2 id="apps-meanwhile">{app.url?'Install Stem Vault':'Until it is released'}</h2>
         <div className="apps-panel">
           <p>The website runs on the same system today, including downloads for offline listening.</p>
           <InstallNow />
           <p className="apps-when">
-            <StoreLink app={app} />
+
             {!app.url && <>When released it will be available on {app.store}. No date has been announced.</>}
           </p>
         </div>

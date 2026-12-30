@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Cover } from '../components/Cover';
 import { SongCard } from '../components/SongCard';
 import { loadLyrics } from '../lib/catalog';
 import { credit, fmt } from '../lib/format';
-import { saved, useFavourites } from '../lib/prefs';
+import { useDownloads, useFavourites } from '../lib/prefs';
 import { plain, searchLyrics, type Hit } from '../lib/search';
 import type { Song } from '../lib/types';
 
@@ -54,7 +54,7 @@ function LyricResults({ songs, query, onOpenAt }: Omit<Props, 'onOpen'> & { quer
       <p className="muted small" role="status">{searching ? 'Searching the words…' : `Found in ${found.hits.length} of ${songs.length} songs`}</p>
       <ul className="hits">
         {current && found.hits.map(({ song, index, lines }) => (
-          <li key={song.slug}>
+          <li key={song.slug} data-slug={song.slug}>
             <Cover slug={song.slug} index={index} stem={song.stem} />
             <div>
               <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
@@ -72,15 +72,50 @@ function LyricResults({ songs, query, onOpenAt }: Omit<Props, 'onOpen'> & { quer
 }
 
 const PAGE = 72;
+type Place = {slug:string; top:number; visible:number; offset?:number};
+let returnTo:Place|undefined;
 
 export function Library({ songs, onOpen, onOpenAt }: Props) {
   const [view, setView] = useState(remembered);
-  const [visible, setVisible] = useState(PAGE);
+  const [place] = useState(returnTo);
+  const [visible, setVisible] = useState(place?.visible ?? PAGE);
+  const root = useRef<HTMLElement>(null);
+  function remember(slug:string) {
+    const row=root.current?.querySelector('[data-slug="'+CSS.escape(slug)+'"]');
+    returnTo={slug,top:window.scrollY,visible,offset:row?.getBoundingClientRect().top};
+  }
+  useLayoutEffect(()=>{
+    if(!place)return;
+    returnTo=undefined;
+    let timer:number|undefined;
+    let observer:MutationObserver|undefined;
+    const restore=()=>{
+      const row=root.current?.querySelector('[data-slug="'+CSS.escape(place.slug)+'"]');
+      if(!row)return false;
+      window.scrollTo(0,place.top);
+      if(place.offset!=null)window.scrollBy(0,row.getBoundingClientRect().top-place.offset);
+      row.classList.add('return-song');
+      timer=window.setTimeout(()=>row.classList.remove('return-song'),1800);
+      return true;
+    };
+    if(!restore() && root.current && remembered.by==='lyrics'){
+      // Lyric hits arrive asynchronously. Stop waiting if the user moves on.
+      observer=new MutationObserver(()=>{if(restore())observer?.disconnect()});
+      observer.observe(root.current,{childList:true,subtree:true});
+    }
+    const cancel=()=>observer?.disconnect();
+    window.addEventListener('wheel',cancel,{once:true});
+    window.addEventListener('input',cancel,{once:true});
+    return ()=>{
+      clearTimeout(timer);
+      cancel();
+      window.removeEventListener('wheel',cancel);
+      window.removeEventListener('input',cancel);
+    };
+  },[place]);
   const sentinel = useRef<HTMLDivElement>(null);
-  // a new search starts from the top of the list again
-  useEffect(() => setVisible(PAGE), [view.query, view.filter, view.sort, view.by]);
   const favourites = useFavourites();
-  const downloaded = saved.use();
+  const downloaded = useDownloads();
   const search = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const slash = (e: KeyboardEvent) => {
@@ -91,7 +126,7 @@ export function Library({ songs, onOpen, onOpenAt }: Props) {
     addEventListener('keydown', slash);
     return () => removeEventListener('keydown', slash);
   }, []);
-  const update = (patch: Partial<LibraryView>) => { remembered = { ...view, ...patch }; setView(remembered); };
+  const update = (patch: Partial<LibraryView>) => { setVisible(PAGE); remembered = { ...view, ...patch }; setView(remembered); };
 
   const words = view.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = songs
@@ -115,7 +150,7 @@ export function Library({ songs, onOpen, onOpenAt }: Props) {
   }, [visible, shown.length]);
 
   return (
-    <main className="page library">
+    <main className="page library" ref={root}>
       <div className="page-head">
         <h1>Library</h1>
         <div className="search">
@@ -124,11 +159,11 @@ export function Library({ songs, onOpen, onOpenAt }: Props) {
               <button key={by} className={view.by === by ? 'on' : ''} aria-pressed={view.by === by} onClick={() => { update({ by }); search.current?.focus(); }}>{by === 'songs' ? 'Songs' : 'Lyrics'}</button>
             ))}
           </div>
-          <input ref={search} type="search" placeholder={view.by === 'songs' ? 'Search title or artist' : 'Search the words of songs'}
+          <input ref={search} type="search" onKeyDown={e=>{if(e.key==='Escape')update({query:''})}} placeholder={view.by === 'songs' ? 'Search title or artist' : 'Search the words of songs'}
             aria-label={view.by === 'songs' ? 'Search songs' : 'Search lyrics'} value={view.query} onChange={(e) => update({ query: e.target.value })} />
         </div>
       </div>
-      {view.by === 'lyrics' ? <LyricResults songs={songs} query={view.query} onOpenAt={onOpenAt} /> : (
+      {view.by === 'lyrics' ? <LyricResults songs={songs} query={view.query} onOpenAt={(slug,at,context)=>{remember(slug);onOpenAt(slug,at,context)}} /> : (
         <>
           <div className="filters">
             <div role="group" aria-label="Filter">
@@ -145,14 +180,14 @@ export function Library({ songs, onOpen, onOpenAt }: Props) {
           </div>
           <p className="muted small" role="status">{shown.length} of {songs.length} songs{visible < shown.length ? ` · showing ${visible}` : ''}</p>
           <ul className="songs">
-            {shown.slice(0, visible).map(({ song, index }) => <li key={song.slug}><SongCard song={song} index={index} onOpen={(slug) => onOpen(slug, shown.map((x) => x.song.slug))} /></li>)}
+            {shown.slice(0, visible).map(({ song, index }) => <li key={song.slug} data-slug={song.slug}><SongCard song={song} index={index} onOpen={slug => {remember(slug); onOpen(slug, shown.map(x=>x.song.slug))}} /></li>)}
           </ul>
           {visible < shown.length && <div ref={sentinel} aria-hidden="true" />}
           {!shown.length && (
             <div className="notice">
               <p>{view.filter === 'fav' && !favourites.size ? 'No favourites yet. Tap the heart while a song is open.'
                 : view.filter === 'saved' && !Object.keys(downloaded).length ? 'Nothing downloaded yet. Use ⋯ on a song, then “Save for offline”.' : 'Nothing matches that.'}</p>
-              <button className="btn" onClick={() => update({ query: '', filter: 'all' })}>Clear search and filters</button>
+              <button className="btn" onClick={() => update({ query: '', filter: 'all' })}>Clear filters</button>
             </div>
           )}
         </>

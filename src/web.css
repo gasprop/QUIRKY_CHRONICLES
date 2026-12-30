@@ -1,0 +1,61 @@
+.web-options {display:grid;gap:7px;margin-bottom:12px}
+.web-options button {display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--line);background:var(--solid);color:var(--ink);border-radius:15px;padding:10px 14px;font:inherit;cursor:pointer}
+.web-options button:is(:hover,:focus-visible){border-color:var(--forest);color:var(--forest)}
+.web-options small,.web-progress small {display:block;color:var(--muted);margin-top:2px;font-size:.78rem}
+.web-progress {padding:12px 15px;border:1px solid var(--line);border-radius:16px;background:var(--panel);margin:12px 0;overflow-wrap:anywhere}
+.web-progress .transfer-meter{margin-block:8px}
+.web-progress button{margin-top:10px}
+.offline-options {margin:10px 0 18px}
+.offline-options h3 {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nav-end .icon,.nav-account {flex-shrink:0}
+@media (hover:none) {
+  .card .disc {opacity:.86;transform:none}
+  .card-more {min-width:36px;min-height:36px}
+}
+@media(max-width:990px){
+  .nav-start{display:none}
+  .app .nav nav a.to-home{display:flex}
+}
+@media(max-width:700px){
+  .nav nav svg {display:block}
+  .app .nav {padding-inline:10px;gap:6px}
+  .app .nav nav {border-radius:18px;justify-content:flex-start;overflow:auto;scroll-padding-inline:5px}
+  .app .nav nav a {height:40px;flex:1 0 auto;padding-inline:6px;gap:1px;font-size:10px}
+  .nav-end{gap:0}
+  .nav-end .nav-settings,.nav-end .nav-account {display:grid;place-items:center;width:34px;height:38px;padding:0}
+  .nav-end .nav-account-label {display:none}
+  .nav-end .offline-pill{position:absolute;top:100%;right:10px}
+  .nav-pill {border-radius:14px;width:100px}
+  .sheet:has(.vault-settings)>div {padding-inline:15px}
+  .vault-settings .setting-row{gap:6px;flex-wrap:wrap}
+  .vault-settings .settings-tabs button{padding-inline:6px;font-size:12px}
+}
+@media(max-width:700px) {
+  .app .nav nav a{flex:1 1 0;min-width:0;padding-inline:0;font-size:clamp(9px,2.4vw,11px)}
+  .nav nav{gap:1px}
+  .nav nav a span{letter-spacing:-.025em}
+  .shell[data-full] .np-top {justify-content:space-between;padding:10px 9px}
+  .shell[data-full] .np-top .who,.shell[data-full] .np-actions > :not(.wide){display:none}
+  .shell[data-full] .np-actions .icon.wide{display:grid}
+  .shell[data-full] .scene-words {inset:0}
+  .shell[data-scene=Lyrics] .scene-words {transform:none}
+  .shell[data-scene=Split] .scene-sleeve {transform:translateY(-25%)}
+  .shell[data-scene=Split] .scene-sleeve span {width:min(31cqh,72cqw);transform:none}
+  .shell[data-scene=Split] .scene-words {inset:42% 0 0}
+  .shell[data-scene=Split] .lyrics {padding:10vh 5vw 45vh;mask-image:linear-gradient(transparent,#000 18%,#000 54%,transparent 85%)}
+  .shell[data-scene=Split] .modes {top:0}
+  .mini .master input{display:none}
+  .controls .queue-peek{left:auto;right:-28px;transform:none}
+}
+@media(max-width:379px) {
+  .nav nav a span,.nav:has(.private-pill) nav a span {display:none}
+  .app .nav nav svg {width:18px;height:18px}
+  .bar .tools .master input {width:46px}
+  .bar .tools .master {padding-left:1px;margin-left:1px}
+  .bar .tools .speed select{width:62px;padding-left:5px}
+  .bar .tools .icon{width:28px}
+  .mini .master{display:none}
+}
+@media(max-width:459px) {
+  .nav:has(.private-pill) nav a span {display:none}
+}

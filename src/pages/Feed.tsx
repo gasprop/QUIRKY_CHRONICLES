@@ -1,3 +1,4 @@
+import { peek, remember, viewerEpoch, unchanged } from '../lib/snapshots';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
@@ -54,12 +55,13 @@ export function FeedPage({ songs, navigate, onPlay }: {
   const me = useMe();
   const ready = useSessionReady();
   const [wantFollowing, setWantFollowing] = useState(false);
-  const [feeds, setFeeds] = useState<Record<FeedScope, FeedData | null>>({ foryou: null, following: null, history: null });
+  const [feeds, setFeeds] = useState<Record<FeedScope, FeedData | null>>(()=>({ foryou:peek<FeedData>('feed','foryou'), following:peek<FeedData>('feed','following'), history:null }));
   const [failed, setFailed] = useState<Record<FeedScope, boolean>>({ foryou: false, following: false, history: false });
   const [scope, setScope] = useState<FeedScope>('foryou');
   const [tab, setTab] = useState<FeedTab>('playlists');
 
   const loadFeed = useCallback(async (s: FeedScope) => {
+    const ticket=viewerEpoch()
     try {
       const res = await fetch(s === 'foryou' ? '/api/feed?scope=foryou' : '/api/feed', { credentials: 'same-origin' });
       if (res.status === 401) { setScope('foryou'); requireAccount(); return; }
@@ -67,7 +69,9 @@ export function FeedPage({ songs, navigate, onPlay }: {
       const r = (await res.json().catch(() => ({}))) as FeedData;
       if (!r || !Array.isArray(r.playlists) || !Array.isArray(r.listens) || !Array.isArray(r.following)) throw new Error('bad feed');
       if (!Array.isArray(r.songs)) r.songs = [];
-      setFeeds((prev) => ({ ...prev, [s]: r }));
+      if(ticket!==viewerEpoch())return
+      remember('feed',s,r,ticket)
+      setFeeds(prev=>unchanged(prev[s],r)?prev:{ ...prev,[s]:r });
       setFailed((prev) => (prev[s] ? { ...prev, [s]: false } : prev));
     } catch {
       setFailed((prev) => ({ ...prev, [s]: true }));
@@ -81,8 +85,8 @@ export function FeedPage({ songs, navigate, onPlay }: {
     if (me && wantFollowing) { setScope('following'); setWantFollowing(false); }
   }, [me, wantFollowing]);
   useEffect(() => {
-    if (me && scope === 'following' && !feeds.following) void loadFeed('following');
-  }, [me, scope, feeds.following, loadFeed]);
+    if (me && scope === 'following') void loadFeed('following');
+  }, [me, scope, loadFeed]);
 
   const songOf = useCallback((slug: string) => songs.find((s) => s.slug === slug), [songs]);
   // History is this device's own listening, so it works signed out too
@@ -184,7 +188,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
       {data.following.map((u) => (
         <li key={u.username}>
           <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
-            <Avatar user={u} size={44} />
+            <Avatar user={u} size={53} />
             <span className="who">
               <strong>{u.name}</strong>
               <ProfileBadges badges={u.badges ?? []} compact />
@@ -248,7 +252,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
                         <strong>{p.name}</strong>
                         {p.owner && (
                           <span className="feed-owner">
-                            <Avatar user={p.owner} size={18} />
+                            <Avatar user={p.owner} size={22} />
                             <span className="feed-owner-name">@{p.owner.username}</span>
                             {p.owner.isOfficial && <FounderBadge />}
                           </span>
@@ -282,7 +286,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
                           <small>{song.artist}</small>
                           {s.by && (
                             <small className="feed-byline">
-                              <Avatar user={s.by} size={18} />@{s.by.username}{ago ? ` · ${ago}` : ''}
+                              <Avatar user={s.by} size={22} />@{s.by.username}{ago ? ` · ${ago}` : ''}
                             </small>
                           )}
                         </span>
@@ -313,7 +317,7 @@ export function FeedPage({ songs, navigate, onPlay }: {
                           <small>{song.artist}</small>
                           {(l.by || ago) && (
                             <small className="feed-byline">
-                              {l.by && <><Avatar user={l.by} size={18} />@{l.by.username}</>}
+                              {l.by && <><Avatar user={l.by} size={22} />@{l.by.username}</>}
                               {ago ? `${l.by ? ' · ' : ''}${ago}` : ''}
                             </small>
                           )}
@@ -384,7 +388,7 @@ function Suggested({ navigate, exclude, onFollowed }: {
         {shown.map((u) => (
           <li key={u.username} className="user-row static suggest-row">
             <a href={`/u/${u.username}`} className="who-link" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
-              <Avatar user={u} size={44} />
+              <Avatar user={u} size={53} />
               <span className="who">
                 <strong>{u.name}</strong>
                 <ProfileBadges badges={u.badges ?? []} compact />

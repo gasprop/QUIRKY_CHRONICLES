@@ -2,12 +2,28 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import type { Engine } from '../audio/engine';
 import { activeCue, gapCountdown, groupLines, stamp, startsStanza } from '../lib/lyrics';
 import type { LyricCue } from '../lib/types';
+import { bands } from '../audio/output';
+import { Spring, reduced } from './motion';
 import { useFrame } from './hooks';
+
+function Instrumental({playing}: {playing:boolean}) {
+  const meter = useRef<HTMLSpanElement>(null);
+  useFrame(()=>{
+    if (!meter.current) return;
+    const energy = bands(), t = performance.now() / 1000;
+    Array.from(meter.current.children).forEach((bar,i) => {
+      const pulse = Math.sin(i*.67 - t*5)*.15 + Math.sin(i*.36 + t*3)*.1;
+      const level = .36 + pulse + .55 * energy[Math.min(4, Math.floor(i/5))];
+      (bar as HTMLElement).style.transform = 'scaleY('+Math.min(1,level * Math.sin((i+1)*Math.PI/26)+.11)+')';
+    });
+  },playing && !reduced());
+  return <span className="interlude" ref={meter} aria-hidden="true">{Array.from({length:25},(_,i)=><i key={i}/>)}</span>;
+}
 
 export const TEXT_SIZES = [0.8, 1, 1.2, 1.45];
 
 /** Word-by-word lyrics: the sung word fills up in time, and tapping any word jumps to it. */
-export function Lyrics({ engine, cues, practice, size, children }: { engine: Engine; cues: LyricCue[]; practice: boolean; size: number; children?: ReactNode }) {
+export function Lyrics({ minimized,engine, cues, practice, size, children }: { minimized?:boolean;engine: Engine; cues: LyricCue[]; practice: boolean; size: number; children?: ReactNode }) {
   const lines = useMemo(() => groupLines(cues), [cues]);
   const [active, setActive] = useState(-1);
   const [gap, setGap] = useState<number | null>(null);
@@ -19,15 +35,36 @@ export function Lyrics({ engine, cues, practice, size, children }: { engine: Eng
 
   const currentWord = () => words.current[Math.max(0, activeCue(cues, engine.position() * 1000 + 1))] ?? null;
 
-  /** Scrolls only the lyrics box (never the page) so the sung line sits about a third of the way down. */
+  const motion = useRef({ axis: new Spring(0), frame: 0, last: 0 });
+  const stop = () => {
+    cancelAnimationFrame(motion.current.frame);
+    motion.current.frame = 0;
+  };
+  useEffect(() => stop, []);
   const center = (always: boolean) => {
-    const el = box.current;
-    const word = currentWord();
-    if (!el || !word || !el.clientHeight) return;
-    const offset = word.getBoundingClientRect().top - el.getBoundingClientRect().top;
-    if (always || offset < el.clientHeight * 0.2 || offset > el.clientHeight * 0.55) {
-      el.scrollTo({ top: el.scrollTop + offset - el.clientHeight * 0.32, behavior: 'smooth' });
+    const el = box.current, word = currentWord();
+    if (!el || !word || !word.isConnected || !el.clientHeight) return;
+    const row = word.closest('p')!;
+    const offset = row.offsetTop + word.offsetTop;
+    const top = Math.max(0,Math.min(el.scrollHeight-el.clientHeight,offset-el.clientHeight*.32));
+    const m = motion.current;
+    if (!always && Math.abs(top-(m.frame ? m.axis.target : el.scrollTop)) < 2) return;
+    if (reduced() || Math.abs(top-el.scrollTop) > el.clientHeight * 2) {
+      stop();
+      el.scrollTop = top;
+      return;
     }
+    if (!m.frame) m.axis.snap(el.scrollTop);
+    m.axis.target = top;
+    if (m.frame) return;
+    m.last = performance.now();
+    function tick(time: number) {
+      const moving = m.axis.step(Math.max(0,time-m.last)/1000, 17);
+      m.last = time;
+      el!.scrollTop = m.axis.value;
+      m.frame = moving ? requestAnimationFrame(tick) : 0;
+    }
+    m.frame = requestAnimationFrame(tick);
   };
 
   // Some browsers report an <audio> position only a few times a second: glide between the reports.
@@ -36,7 +73,7 @@ export function Lyrics({ engine, cues, practice, size, children }: { engine: Eng
     const real = engine.position() * 1000, now = performance.now(), c = clock.current;
     const guess = c.ms + (now - c.at) * engine.rate;
     const drift = real - guess;
-    const ms = !engine.playing || drift > 250 || drift < -90 ? real : guess + drift * 0.1;
+    const ms = !engine.playing || drift > 250 || drift < -90 ? real : guess + drift * (1 - Math.pow(.9, (now - c.at) * .06));
     clock.current = { ms, at: now };
     return ms;
   };
@@ -61,7 +98,7 @@ export function Lyrics({ engine, cues, practice, size, children }: { engine: Eng
     if (!el || !at) return setAway(null);
     const offset = at.getBoundingClientRect().top - el.getBoundingClientRect().top;
     setAway(offset < 0 ? 'up' : offset > el.clientHeight - 48 ? 'down' : null);
-  });
+  },engine.playing&&!minimized);
 
   useEffect(() => { if (following) center(false); }, [active, following, size]);
 
@@ -77,14 +114,21 @@ export function Lyrics({ engine, cues, practice, size, children }: { engine: Eng
   }, [cues]);
 
   const sync = () => { setFollowing(true); setAway(null); center(true); };
-  const browse = () => { if (cues.length) setFollowing(false); };
+  const scroll=useRef({at:0,distance:0});
+  const serial=engine.seekSerial;
+  useEffect(()=>{clock.current.at=0;sync()},[serial]);
+  const browse = () => { if (cues.length) { stop(); setFollowing(false); } };
 
   let n = 0;
   return (
     <>
       <div
-        className="lyrics" ref={box} style={{ '--scale': TEXT_SIZES[size] ?? 1 } as CSSProperties}
-        onWheel={browse} onTouchMove={browse}
+        className="lyrics" data-follow={following || undefined} data-gap={gap!=null || undefined} ref={box} style={{ '--scale': TEXT_SIZES[size] ?? 1 } as CSSProperties}
+        onWheel={e=>{
+          const now=performance.now(),v=scroll.current;
+          v.distance=(now-v.at>160?0:v.distance)+Math.abs(e.deltaY);v.at=now;
+          if(v.distance>24)browse();
+        }} onTouchMove={browse}
         onKeyDown={(e) => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) browse(); }}
       >
         {!cues.length && <p className="none">No synced lyrics for this song.</p>}
@@ -95,11 +139,11 @@ export function Lyrics({ engine, cues, practice, size, children }: { engine: Eng
             {line.map((cue) => {
               const i = n++;
               const current = i === active;
-              const jump = () => { engine.seek(cue.startMs / 1000); setFollowing(true); };
+              const jump = () => { engine.jump(cue.startMs / 1000); setFollowing(true); };
               const key = `${cue.i}-${cue.startMs}`;
               const word = (
                 <button key={key} ref={(el) => { if (el) words.current[i] = el; }}
-                  className={`word ${current ? 'now' : i < active ? 'past' : ''}`} data-current={current || undefined} onClick={jump}>
+                  className={`word ${current ? 'now' : i < active ? 'past' : ''}`} data-held={cue.isHeld || undefined} data-current={current || undefined} onClick={jump}>
                   {cue.text}
                 </button>
               );
@@ -123,7 +167,7 @@ export function Lyrics({ engine, cues, practice, size, children }: { engine: Eng
         </button>
       )}
       <div className="chips">
-        {gap != null && <span className="chip" role="status">♪ Instrumental · words in {gap}s</span>}
+        {gap != null && <span className="chip" role="status"><Instrumental playing={engine.playing&&!minimized}/> Instrumental · words in {gap}s</span>}
         {children}
       </div>
     </>

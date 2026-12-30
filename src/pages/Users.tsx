@@ -1,3 +1,5 @@
+import { PrivateIcon, setPrivate } from '../components/PrivateListening';
+import { peek, remember, viewerEpoch, unchanged } from '../lib/snapshots';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { MutualMark } from '../components/MutualMark';
@@ -113,7 +115,7 @@ export function UsersSection({ navigate }: { navigate: (path: string) => void })
             {users.map((u) => (
               <li key={u.username}>
                 <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
-                  <Avatar user={u} size={48} />
+                  <Avatar user={u} size={58} />
                   <span className="who">
                     <strong>{u.name}{u.followsMe && <MutualMark />}</strong>
                     <ProfileBadges badges={u.badges ?? []} compact />
@@ -150,6 +152,84 @@ interface ProfileData {
   followingList: PublicUser[];
   badges: { id: string; label: string }[];
   playlists: (Playlist & { serverId?: string; likes?: number; views?: number; copies?: number })[];
+}
+
+type PeopleTab = 'followers' | 'following';
+
+function Connections({profile, initial, close, navigate, onSelf}: {
+  profile:ProfileData; initial:PeopleTab; close:()=>void; navigate:(path:string)=>void;
+  onSelf:(data:ProfileData)=>void;
+}) {
+  const viewer = useMe();
+  const [tab,setTab] = useState(initial);
+  const [query,setQuery] = useState('');
+  const [busy,setBusy] = useState('');
+  const [self,setSelf] = useState<ProfileData|null>(()=>profile.isMe ? profile : peek('self', viewer?.username ?? ''));
+  const [ticket] = useState(viewerEpoch);
+  const source = profile.isMe && self ? self : profile;
+  const followers = source.followersList ?? [];
+  const following = source.followingList ?? [];
+  const list = tab === 'followers' ? followers : following;
+  const q = query.toLowerCase().trim().replace(/^@/,'');
+  const rows = list.filter(person=>(person.name+' '+person.username).toLowerCase().includes(q));
+  useEffect(()=>{
+    if (!viewer || self) return;
+    let live=true;
+    getJson<ProfileData>('/api/user?username='+encodeURIComponent(viewer.username)).then(data=>{
+      if(live && ticket===viewerEpoch() && data.isMe && data.user.username===viewer.username){
+        setSelf(data);
+        remember('self',viewer.username,data,ticket);
+      }
+    }).catch(()=>{});
+    return ()=>{live=false};
+  },[viewer,self,ticket]);
+  async function toggle(person:PublicUser){
+    if (!self || busy || !viewer || ticket!==viewerEpoch()) return;
+    setBusy(person.username);
+    try {
+      const res=await fetch('/api/user',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'follow',username:person.username})});
+      const result=await res.json();
+      if(!res.ok || typeof result.following!=='boolean')throw Error('Couldn’t update following');
+      if(ticket!==viewerEpoch())return;
+      const old=self.followingList??[];
+      const others=old.filter(u=>u.username!==person.username);
+      const next=result.following?[person,...others]:others;
+      const updated={...self,followingList:next,stats:{...self.stats,following:Math.max(0,self.stats.following+next.length-old.length)}};
+      setSelf(updated);
+      remember('self',viewer.username,updated,ticket);
+      if(profile.isMe)onSelf(updated);
+    }catch{toast('Couldn’t update following. Please try again.')}
+    finally{setBusy('')}
+  }
+  return <Sheet title={profile.user.name} onClose={close}>
+    <div className="connections">
+      <div className="switch-list">
+        {(['followers','following'] as const).map(t=><button key={t} aria-pressed={tab===t}
+          onClick={()=>{setTab(t);setQuery('')}}>{t==='followers'?'Followers':'Following'} <span>{source.stats[t]}</span></button>)}
+      </div>
+      <input type="search" aria-label="Search connections" placeholder="Search names or @usernames" value={query} onChange={e=>setQuery(e.target.value)} />
+      {source.stats[tab]>list.length && <small className="muted">Showing the latest {list.length} people</small>}
+      <ul key={tab}>
+        {rows.map(person=>{
+          const joined=self?.followingList?.some(u=>u.username===person.username);
+          const known=joined || (self && (self.followingList?.length??0)>=self.stats.following);
+          const path='/u/'+person.username;
+          return <li key={person.username}>
+            <a className="who-link" href={path} onClick={e=>inApp(e,()=>{close();navigate(path)})}>
+              <Avatar user={person} size={50} />
+              <span className="who"><strong>{person.name}</strong><small>@{person.username}</small></span>
+            </a>
+            {viewer && viewer.username!==person.username && known && <button type="button" disabled={!!busy}
+              className={'btn '+(joined?'ghost':'on')} aria-pressed={!!joined} onClick={()=>void toggle(person)}>
+              {joined?'Following':'Follow'}
+            </button>}
+          </li>
+        })}
+        {!rows.length && <li className="no-people">{q?'No matching people':tab==='followers'?'No followers yet':'Nobody followed yet'}</li>}
+      </ul>
+    </div>
+  </Sheet>;
 }
 
 function EditProfileSheet({ user, onClose, onSaved }: {
@@ -209,37 +289,41 @@ export function UserPage({ username, songs, navigate }: {
   username: string; songs: Song[]; navigate: (path: string) => void;
   onPlay?: (slug: string, context: string[]) => void;
 }) {
-  const [data, setData] = useState<ProfileData | null>(null);
+  const viewer=useMe()
+  const group=viewer?.username===username?'self':'people'
+  const [data, setData] = useState<ProfileData | null>(()=>peek<ProfileData>(group,username));
   const [failed, setFailed] = useState(false);
-  const [following, setFollowing] = useState(false);
-  const [followers, setFollowers] = useState(0);
+  const [following, setFollowing] = useState(!!data?.isFollowing);
+  const [followers, setFollowers] = useState(data?.stats.followers??0);
   const [newCode, setNewCode] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [openList, setOpenList] = useState<'followers' | 'following' | null>(null);
-  const [hideLikes, setHideLikes] = useState(false);
+  const [hideLikes, setHideLikes] = useState(!!data?.hideLikes);
   // hooks must run on every render, so this stays above the early returns
   const privateListen = incognito.use();
 
   useEffect(() => {
     let alive = true;
-    setFailed(false); setData(null);
+    const ticket=viewerEpoch();
     getJson<ProfileData>(`/api/user?username=${encodeURIComponent(username)}`)
       .then((r) => {
         if (!alive) return;
         if (!r.user || !r.stats) throw new Error('bad profile');
-        setData(r); setFollowing(r.isFollowing); setFollowers(r.stats.followers); setHideLikes(!!r.hideLikes);
+        if(ticket!==viewerEpoch())return
+        const {user,isMe,isFollowing,followsMe,streak,hideLikes,stats,followersList,followingList,badges,playlists}=r
+        const snapshot={user,isMe,isFollowing,followsMe,streak,hideLikes,stats,followersList,followingList,badges,playlists}
+        if(isMe===(group==='self'))remember(group,username,snapshot,ticket)
+        setData(prev=>unchanged(prev,snapshot)?prev:snapshot); setFollowing(r.isFollowing); setFollowers(r.stats.followers); setHideLikes(!!r.hideLikes);
       })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [username]);
+  }, [username,group]);
 
-  if (failed) return <main className="page notice"><h2>That profile isn’t here</h2><button className="btn" onClick={() => navigate('/discover')}>Discover people</button></main>;
+  if (failed && !data) return <main className="page notice"><h2>That profile isn’t here</h2><button className="btn" onClick={() => navigate('/discover')}>Discover people</button></main>;
   if (!data) return <main className="page"><SkeletonRows n={3} /></main>;
 
   const { user, isMe, stats, playlists, badges } = data;
-  const followersList = data.followersList ?? [];
-  const followingList = data.followingList ?? [];
-  const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null;
+  const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
 
   const topArtists = (() => {
     const byArtist = new Map<string, number>();
@@ -289,14 +373,14 @@ export function UserPage({ username, songs, navigate }: {
   return (
     <main className="page">
       <div className="profile-head">
-        <Avatar user={user} size={104} />
+        <Avatar user={user} size={125} />
         <div>
           <h1>
             {user.name}
             {user.isOfficial && <FounderBadge />}
             {data.followsMe && !isMe && <MutualMark />}
           </h1>
-          <p className="muted profile-handle">@{user.username}{since ? ` · Joined ${since}` : ''}</p>
+          <p className="muted profile-handle"><span>@{user.username}</span>{since && <time dateTime={user.createdAt ?? undefined}>Joined {since}</time>}</p>
           <ProfileBadges badges={badges ?? []} />
           <p className="muted small profile-stats">
             <button type="button" className="stat-btn" aria-expanded={openList === 'followers'}
@@ -331,9 +415,9 @@ export function UserPage({ username, songs, navigate }: {
                   <Icon name={hideLikes ? 'eyeOff' : 'eye'} size={16} />Name on likes
                 </button>
                 <button type="button" className={`btn ghost private-toggle${privateListen ? ' on' : ''}`}
-                  aria-pressed={privateListen} title="Nothing you play is recorded while this is on"
-                  onClick={() => incognito.set(!privateListen)}>
-                  <Icon name={privateListen ? 'eyeOff' : 'eye'} size={16} />Private listening
+                  aria-pressed={privateListen} title="Pause play history and live activity"
+                  onClick={() => setPrivate(!privateListen)}>
+                  <PrivateIcon />{privateListen ? 'Exit private listening' : 'Private listening'}
                 </button>
               </>
             ) : (
@@ -352,23 +436,8 @@ export function UserPage({ username, songs, navigate }: {
         </div>
       </div>
 
-      {openList && (
-        <ul className="user-list">
-          {(openList === 'followers' ? followersList : followingList).map((u) => (
-            <li key={u.username}>
-              <a href={`/u/${u.username}`} className="user-row" onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
-                <Avatar user={u} size={40} />
-                <span className="who">
-                  <strong>{u.name}</strong>
-                  <ProfileBadges badges={u.badges ?? []} compact />
-                  <small>@{u.username}</small>
-                </span>
-              </a>
-            </li>
-          ))}
-          {!(openList === 'followers' ? followersList : followingList).length && <li className="muted small">Nobody here yet.</li>}
-        </ul>
-      )}
+      {openList && <Connections profile={data} initial={openList} close={()=>setOpenList(null)}
+        navigate={navigate} onSelf={setData} />}
 
       {!!topArtists.length && (
         <section>
@@ -379,7 +448,7 @@ export function UserPage({ username, songs, navigate }: {
               return (
                 <li key={name}>
                   <a className="artist-card" href={path} onClick={(e) => inApp(e, () => navigate(path))}>
-                    <ArtistFace name={name} size={68} />
+                    <ArtistFace name={name} size={85} />
                     <strong>{name}</strong>
                     <small className="muted">{plays} {plays === 1 ? 'play' : 'plays'}</small>
                   </a>
@@ -451,31 +520,36 @@ export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange, 
 }) {
   // tab and period live in the address, so a view can be linked, refreshed and stepped back through
   const range = LISTEN_RANGES.some((r) => r.key === askedRange) ? askedRange! : '7d';
-  const [data, setData] = useState<TopData | null>(null);
+  const [data, setData] = useState<TopData | null>(()=>peek('discover','top'));
   const [failed, setFailed] = useState(false);
   const [listeners, setListeners] = useState<Record<string, ListenerRow[]>>({});
   const [listenersFailed, setListenersFailed] = useState(false);
   const me = useMe();
 
   useEffect(() => {
-    if (tab !== 'listeners' || listeners[range]) return;
+    if (tab !== 'listeners') return;
+    const ticket=viewerEpoch()
+    const cached=peek<ListenerRow[]>('discover',range)
+    if(cached)setListeners(prev=>({...prev,[range]:cached}))
     let alive = true;
     getJson<TopData>(`/api/top?range=${range}`)
       .then((r) => {
         if (!alive) return;
         if (!Array.isArray(r.topListeners)) throw new Error('bad listeners');
-        setListeners((prev) => ({ ...prev, [range]: r.topListeners ?? [] }));
+        remember('discover',range,r.topListeners,ticket)
+        setListeners(prev=>unchanged(prev[range],r.topListeners)?prev:{ ...prev, [range]: r.topListeners ?? [] });
         setListenersFailed(false);
       })
       .catch(() => { if (alive) setListenersFailed(true); });
     return () => { alive = false; };
-  }, [tab, range, listeners]);
+  }, [tab, range]);
 
   useEffect(() => {
     if (tab === 'users' || tab === 'listeners' || tab === 'artists') return; // these fetch themselves
     let alive = true;
+    const ticket=viewerEpoch()
     getJson<TopData>('/api/top')
-      .then((r) => { if (!alive) return; if (!Array.isArray(r.topPlaylists)) throw new Error('bad top'); setData(r); })
+      .then((r) => { if (!alive) return; if (!Array.isArray(r.topPlaylists)) throw new Error('bad top'); remember('discover','top',r,ticket); setData(prev=>unchanged(prev,r)?prev:r); })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [tab]);
@@ -513,7 +587,7 @@ export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange, 
 
       {tab === 'artists' ? <ArtistsSection songs={songs} artist={artist} navigate={navigate} onPlay={onPlay} />
         : tab === 'users' ? <UsersSection navigate={navigate} /> : tab === 'listeners' ? (
-        listenersFailed ? <p className="muted">Couldn’t be loaded.</p>
+        listenersFailed && !listeners[range] ? <p className="muted">Couldn’t be loaded.</p>
           : !listeners[range] ? <SkeletonRows />
             : !listeners[range].length ? <p className="muted">Nobody has listened in this period yet.</p>
               : (
@@ -521,7 +595,7 @@ export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange, 
                   {listeners[range].map((u) => (
                     <li key={u.username} className="user-row static">
                       <a className="who-link" href={`/u/${u.username}`} onClick={(e) => inApp(e, () => navigate(`/u/${u.username}`))}>
-                        <Avatar user={u} size={44} />
+                        <Avatar user={u} size={53} />
                         <span className="who">
                           <strong>{u.name}</strong>
                           <ProfileBadges badges={u.badges ?? []} compact />
@@ -533,7 +607,7 @@ export function DiscoverPage({ songs, navigate, onPlay, tab, range: askedRange, 
                   ))}
                 </ul>
               )
-      ) : failed ? (
+      ) : failed && !data ? (
         <p className="muted">Couldn’t be loaded.</p>
       ) : !data ? <SkeletonRows /> : tab === 'songs' ? (
         !data.topSongs.some((t) => songOf(t.slug)) ? <p className="muted">Nothing heard yet.</p> : (

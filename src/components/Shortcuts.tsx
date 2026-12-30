@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 
 const KEYS: [string, string][] = [
+  ['Ctrl / ⌘ K','Find a song'],['Ctrl / ⌘ F','Find lyrics'],['Ctrl / ⌘ Z','Undo playlist edit'],['M','Mute or unmute'],['↑ ↓','Master volume'],
   ['Space', 'Play or pause'], ['← →', 'Back or forward 5 seconds'], [', .', 'Previous or next lyric line'], ['R', 'Repeat this line'],
   ['A  B', 'Set loop start and end'], ['L', 'Loop on or off'], ['S', 'Sync lyrics'], ['F', 'Favourite'], ['Q', 'Queue'], ['V', 'Living artwork'], ['?', 'This list'],
 ];

@@ -111,6 +111,14 @@ export function setFavourites(slugs: string[]) {
 }
 export const getFavourites = () => favourites;
 
+// The settings sheet and player share the same persistent controls.
+export type ArtStyle = 'both' | 'rings' | 'light';
+export const artStyle = store<ArtStyle>('art-style','both',v=>v==='both'||v==='rings'||v==='light');
+export const artIntensity = store<number>('art-intensity',75,v=>typeof v==='number'&&v>=0&&v<=100);
+export const livingArtwork = store<boolean>('living', false, v=>typeof v==='boolean');
+export const lyricSize = store<number>('text', 1, v=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<4);
+export const lyricMode = store<import('./lyrics').LyricMode>('mode','pure',v=>v==='pure'||v==='practice'||v==='edit');
+
 /** Move on to the next song by itself, or wait to be asked. */
 export const autoNext = store<boolean>('autonext', true, (v) => typeof v === 'boolean');
 
@@ -223,6 +231,9 @@ export function noteHeard(slug: string): void {
 export const incognito = store<boolean>('incognito', false, (v) => typeof v === 'boolean');
 
 /** Songs kept on this device: slug → the catalog version they were saved from. */
+export const useDownloads = () => saved.use();
+export type OfflineTier = 'lite' | 'video' | 'full';
+export const tiers = store<Record<string, OfflineTier>>('offline-tiers', {}, v=>!!v && typeof v==='object');
 export const saved = store<Record<string, string>>('saved', {}, (v) => !!v && typeof v === 'object');
 
 /** The last song that was actually heard, kept after the player is closed. */
@@ -267,3 +278,9 @@ export function adoptGuestLibrary(): void {
   writePref('history', []);
   writePref('trash', []);
 }
+
+export type Transition = 'standard' | 'gapless' | 'crossfade';
+export const transition = store<Transition>('transition','gapless', v=>v==='standard'||v==='gapless'||v==='crossfade');
+export const chromatic = store('chromatic',true,v=>typeof v==='boolean');
+export type Scene = 'Artwork' | 'Lyrics' | 'Split';
+export const scene = store<Scene>('scene','Split',v=>v==='Artwork'||v==='Lyrics'||v==='Split');

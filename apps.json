@@ -40,18 +40,18 @@
     {
       "id": "mac",
       "name": "Mac",
-      "system": "macOS 13 or later",
-      "store": "the Mac App Store",
-      "url": null,
+      "system": "Apple silicon · macOS 13 or later",
+      "store": "GitHub",
+      "url": "https://github.com/thatonearyan-sh/StemVault-Releases/releases/latest/download/StemVault-arm64.dmg",
       "line": "The full library in its own window, with playback controls in the menu bar.",
       "extras": [
         "Menu bar playback controls",
         "Media keys and keyboard shortcuts",
-        "Drag a stem out to the Finder",
+        "Offline lyrics, videos and stems",
         "Offline library stored on disk"
       ],
       "notes": [
-        "Runs on Apple silicon and Intel Macs.",
+        "The Mac download is for Apple silicon. Open the disk image and drag Stem Vault into Applications.",
         "The offline library is a copy on disk; removing it does not affect your account or the website.",
         "Playlists, favourites and history stay on your account, as they do on the web."
       ]

@@ -1,8 +1,8 @@
-/** "Save for offline": everything a song needs (not the video) goes into this browser's storage. */
+/** "Save for offline": everything a song needs for the selected tier goes into this browser's storage. */
 import { USE_MOCK } from '../config';
-import { cacheForget, cacheGet, cachePut, stemKey } from './cache';
+import { cacheForget, cacheGet, cachePut, stemKey, saving, touchMedia } from './cache';
 import { mediaUrl } from './catalog';
-import { saved } from './prefs';
+import { saved, tiers, type OfflineTier } from './prefs';
 import type { Song } from './types';
 
 export const fileKey = (slug: string, version: string, path: string) => `${slug}:${version}:file:${path}`;
@@ -38,38 +38,83 @@ export const versionFor = (song: Song): string => {
   return songVersion(song);
 };
 
-export async function saveOffline(song: Song, onProgress: (done: number) => void): Promise<void> {
-  const version = songVersion(song);
-  const files: [string, string][] = [
-    ...song.stems.map((n): [string, string] => [stemKey(song.slug, version, n), song.paths.stems[n]]),
-    ...[song.paths.mp3, song.paths.lyrics, song.paths.lyricsPure, song.paths.lyricsPractice, song.paths.peaks, song.paths.checkpoints]
-      .filter((p): p is string => !!p)
-      .map((p): [string, string] => [fileKey(song.slug, version, p), p]),
-  ];
-  let done = 0;
-  for (const [key, path] of USE_MOCK ? [] : files) {
-    if (!(await cacheGet(key))) {
-      const res = await fetch(mediaUrl(path), { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      await cachePut(key, await res.arrayBuffer());
-      if (!(await cacheGet(key))) throw new Error('not enough storage on this device');
-    }
-    onProgress(++done / files.length);
-  }
-  await navigator.storage?.persist?.().catch(() => {});
-  saved.set({ ...saved.get(), [song.slug]: version });
+export const tierNames = {lite:'Lite',video:'+ Video',full:'Full Vault'};
+export function eligible(song: Song, tier: OfflineTier) {
+  if (tier==='video' && (!song.hasVideo || !song.paths.video)) return false;
+  if (tier==='full' && (!song.stems.length || !song.stems.every(key=>song.paths.stems[key]))) return false;
+  return tier==='full' || !!song.paths.mp3;
 }
 
-export async function removeOffline(slug: string): Promise<void> {
-  const next = { ...saved.get() };
-  delete next[slug];
-  saved.set(next);
+export function plan(song: Song, tier: OfflineTier) {
+  const version=songVersion(song), p=song.paths;
+  const files = new Map<string,string>();
+  for (const path of [p.mp3,p.lyrics,p.lyricsPure,p.lyricsPractice,p.lyricsLines,p.peaks,p.checkpoints,
+      tier!=='lite' && song.hasVideo && p.video]) {
+    if(path)files.set(fileKey(song.slug,version,path),path);
+  }
+  if(tier==='full')for(const name of song.stems)files.set(stemKey(song.slug,version,name),p.stems[name]);
+  return Array.from(files);
+}
+
+export async function saveOffline(song: Song, onProgress: (done:number,file:string)=>void, tier:OfflineTier='full', cancel?:AbortSignal) {
+  if(!eligible(song,tier))throw Error('This version is unavailable');
+  const version=songVersion(song);
+  const tasks=plan(song,tier);
+  touchMedia(song.slug);
+  const controller=new AbortController();
+  const signal=controller.signal;
+  const stop=()=>controller.abort();
+  cancel?.throwIfAborted();
+  cancel?.addEventListener('abort',stop,{once:true});
+  let index=0, done=0;
+  const space=await navigator.storage?.estimate?.().catch(()=>undefined);
+  let remaining=(space?.quota??Infinity)-(space?.usage??0);
+  async function worker(){
+    while(index<tasks.length){
+      signal.throwIfAborted();
+      const [key,path]=tasks[index++];
+      const file=path.split('/').pop()!;
+      onProgress(done/tasks.length,file);
+      if(!USE_MOCK && !(await cacheGet(key))){
+        const res=await fetch(mediaUrl(path),{signal,cache:'no-cache'});
+        if(!res.ok)throw Error(file+' · HTTP '+res.status);
+        const size=Number(res.headers.get('content-length'))||0;
+        if(size>remaining)throw Error('Not enough browser storage');
+        remaining-=size;
+        const bytes=await res.arrayBuffer();
+        signal.throwIfAborted();
+        if(!bytes.byteLength)throw Error(file+' is empty');
+        if(path.endsWith('.json'))JSON.parse(new TextDecoder().decode(bytes));
+        await cachePut(key,bytes);
+        if(!(await cacheGet(key)))throw Error('Couldn’t save '+file+' in this browser');
+      }
+      onProgress(++done/tasks.length,file);
+    }
+  }
+  try {
+    saving.add(song.slug);
+    const workers=[worker(),worker(),worker()];
+    try { await Promise.all(workers); }
+    catch(error){stop();await Promise.allSettled(workers);throw error}
+    signal.throwIfAborted();
+    tiers.set({...tiers.get(),[song.slug]:tier});
+    saved.set({...saved.get(),[song.slug]:version});
+    void navigator.storage?.persist?.().catch(()=>{});
+  } finally { saving.delete(song.slug); cancel?.removeEventListener('abort',stop); }
+}
+
+export async function removeOffline(slug: string) {
+  const next = {...saved.get()}, modes={...tiers.get()};
+  delete next[slug]; delete modes[slug];
+  saved.set(next); tiers.set(modes);
   await cacheForget(slug);
 }
 
-/** A local address for the saved MP3, if there is one. */
+export async function savedMix(song: Song) {
+  const version=saved.get()[song.slug];
+  return version && song.paths.mp3 ? cacheGet(fileKey(song.slug,version,song.paths.mp3)) : null;
+}
 export async function savedAudio(song: Song): Promise<string | null> {
-  if (!song.paths.mp3) return null;
-  const bytes = await cacheGet(fileKey(song.slug, saved.get()[song.slug] ?? versionFor(song), song.paths.mp3));
-  return bytes ? URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })) : null;
+  const bytes=await savedMix(song);
+  return bytes ? URL.createObjectURL(new Blob([bytes], {type:'audio/mpeg'})) : null;
 }

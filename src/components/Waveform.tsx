@@ -2,10 +2,20 @@ import { useRef, useState, type PointerEvent } from 'react';
 import type { Engine } from '../audio/engine';
 import { fmt } from '../lib/format';
 import type { Checkpoint } from '../lib/types';
-import { useFrame } from './hooks';
+import { useDarkMode, useFrame } from './hooks';
 import { fraction, TimeTip } from './SeekBar';
 
+const day = {
+  played:'#a43d30', remaining:'#a89f86', checkpoint:'#9a6b14', marker:'#2f5a3a',
+  cursor:'#1c2b29', loop:'rgba(63,85,64,.22)', selection:'rgba(28,43,41,.08)',
+};
+const night = {
+  played:'#ff9279', remaining:'#818d86', checkpoint:'#f4c46d', marker:'#9ce0b5',
+  cursor:'#fff3dc', loop:'rgba(132,215,164,.24)', selection:'rgba(255,243,220,.13)',
+};
+
 interface Props {
+  minimized?:boolean;
   engine: Engine;
   peaks: number[] | null;
   duration: number;
@@ -17,7 +27,9 @@ interface Props {
 type Drag = { kind: 'seek' | 'a' | 'b' | 'range'; from: number; to: number };
 
 /** Canvas waveform drawn from peaks.json, so it is scrubbable long before audio finishes decoding. */
-export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }: Props) {
+export function Waveform({ minimized,engine, peaks, duration, checkpoints, mark, onMarks }: Props) {
+  const dark = useDarkMode();
+  const palette = dark ? night : day;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const last = useRef('');
@@ -29,12 +41,13 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const w = Math.round(el.clientWidth * dpr);
     const h = Math.round(el.clientHeight * dpr);
+    if (!w || !h) return;
     const pos = drag?.kind === 'seek' ? drag.to : engine.position();
     let a = mark.a, b = mark.b;
     if (drag?.kind === 'range') { a = Math.min(drag.from, drag.to); b = Math.max(drag.from, drag.to); }
     if (drag?.kind === 'a') a = drag.to;
     if (drag?.kind === 'b') b = drag.to;
-    const key = [w, h, pos.toFixed(3), a, b, !!engine.loop, peaks?.length, checkpoints.length, duration].join();
+    const key = [dark, w, h, Math.round(pos*w/duration), a, b, !!engine.loop, peaks?.length, checkpoints.length, duration].join();
     if (key === last.current) return;
     last.current = key;
     el.setAttribute('aria-valuenow', pos.toFixed(1));
@@ -45,7 +58,7 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
     const x = (t: number) => (t / duration) * w;
 
     if (a != null && b != null) {
-      g.fillStyle = engine.loop || drag ? 'rgba(63,85,64,.22)' : 'rgba(28,43,41,.08)';
+      g.fillStyle = engine.loop || drag ? palette.loop : palette.selection;
       g.fillRect(x(a), 0, x(b) - x(a), h);
     }
 
@@ -60,23 +73,23 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
         for (let j = from; j < to; j++) v = Math.max(v, peaks[j] ?? 0);
       }
       const bh = Math.max(2 * dpr, Math.min(1, v) * (h - 16 * dpr));
-      g.fillStyle = i * step < played ? '#a43d30' : '#a89f86';
+      g.fillStyle = i * step < played ? palette.played : palette.remaining;
       g.fillRect(i * step, (h - bh) / 2, 2 * dpr, bh);
     }
 
-    g.fillStyle = '#9a6b14';
+    g.fillStyle = palette.checkpoint;
     for (const c of checkpoints) g.fillRect(x(c.timeMs / 1000), 0, dpr, 9 * dpr);
     g.font = `${10 * dpr}px system-ui, sans-serif`;
-    g.fillStyle = '#2f5a3a';
+    g.fillStyle = palette.marker;
     for (const [t, label] of [[a, 'A'], [b, 'B']] as const) {
       if (t == null) continue;
       const px = Math.min(w - 2 * dpr, x(t));
       g.fillRect(px, 0, 2 * dpr, h);
       g.fillText(label, label === 'A' ? px + 4 * dpr : px - 10 * dpr, h - 4 * dpr);
     }
-    g.fillStyle = '#1c2b29';
+    g.fillStyle = palette.cursor;
     g.fillRect(Math.min(w - 2 * dpr, played), 0, 2 * dpr, h);
-  });
+  },!minimized&&(engine.playing||!!drag));
 
   const timeAt = (e: PointerEvent) => {
     const r = canvas.current!.getBoundingClientRect();
@@ -88,7 +101,7 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
   return (
     <div className="wave-wrap">
     <canvas
-      ref={canvas} className="waveform" tabIndex={0} role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(duration)}
+      ref={canvas} title="Shift-drag to loop · Drag A or B to adjust" className="waveform" tabIndex={0} role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(duration)}
       onPointerDown={(e) => {
         e.preventDefault(); // no text selection or browser drag-and-drop while scrubbing
         e.currentTarget.focus({ preventScroll: true });
@@ -105,7 +118,7 @@ export function Waveform({ engine, peaks, duration, checkpoints, mark, onMarks }
         if (!drag) return;
         const t = timeAt(e);
         setDrag(null);
-        if (drag.kind === 'seek') engine.seek(t);
+        if (drag.kind === 'seek') engine.jump(t);
         else if (drag.kind === 'a') onMarks(t, mark.b);
         else if (drag.kind === 'b') onMarks(mark.a, t);
         else if (Math.abs(t - drag.from) > 0.1) {

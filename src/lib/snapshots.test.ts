@@ -1,0 +1,21 @@
+import {expect,it,vi} from 'vitest'
+import {changeViewer,remember,peek,viewerEpoch} from './snapshots'
+it('isolates accounts and rejects delayed updates after logout',()=>{
+ const store=new Map<string,string>()
+ vi.stubGlobal('localStorage',{getItem:(k:string)=>store.get(k),setItem:(k:string,v:string)=>store.set(k,v),removeItem:(k:string)=>store.delete(k)})
+ changeViewer('owner')
+ const ticket=viewerEpoch()
+ remember('self','owner',{name:'Saved'},ticket)
+ expect(peek('self','owner')).toEqual({name:'Saved'})
+ for(let i=0;i<6;i++)remember('people',String(i),{name:String(i)},ticket)
+ expect(peek('people','0')).toBeNull()
+ remember('feed','foryou','界'.repeat(200000),ticket)
+ expect(peek('feed','foryou')).toBeNull()
+ changeViewer('')
+ expect(store.size).toBe(0)
+ changeViewer('next')
+ remember('self','owner',{name:'Stale'},ticket)
+ expect(peek('self','owner')).toBeNull()
+ changeViewer('')
+ vi.unstubAllGlobals()
+})

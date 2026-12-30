@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { nowPlaying } from '../lib/nowPlaying';
 import { loudness } from './band';
-import { createFinale, type Sound } from './finaleArt';
+import type { Sound } from './finaleArt';
+import type { PosterFrame } from './finale.worker';
 
 /** One line of the poster: a solid block of colour thrown back behind a printed face. */
 const Line = ({ text, className }: { text: string; className: string }) => (
@@ -37,32 +38,50 @@ export function Finale() {
   const art = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = stage.current!, root = document.documentElement;
+    const canPaint = typeof art.current?.transferControlToOffscreen === 'function' && typeof Worker !== 'undefined';
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const scene = createFinale(art.current!);
-    let frame = 0, drawn = 0, seenAt = 0, gap = 16, near = false, sized = '';
+    const far = el.querySelector<HTMLElement>('.far')!;
+    const nearText = el.querySelector<HTMLElement>('.near')!;
+    const listener = el.querySelector('img')!;
+    let worker: Worker | undefined;
+    let frame = 0, near = false, busy = false;
+    let width = 0, height = 0, density = 0;
+    let pending: PosterFrame | undefined;
+    // Never queue a backlog while the worker draws its first set of sprites.
+    function paint(data: PosterFrame) {
+      if (busy) { pending = data; return; }
+      if (!worker) {
+        worker = new Worker(new URL('./finale.worker.ts', import.meta.url), { type: 'module' });
+        worker.onmessage = ({ data: { beat, bass } }) => {
+          busy = false;
+          // Avoid invalidating inherited styles on all the textured poster layers.
+          far.style.scale = (1 + bass * .025).toFixed(4);
+          nearText.style.scale = (1 + beat * .045).toFixed(4);
+          listener.style.scale = (1 + bass * .012).toFixed(4);
+          listener.style.translate = '-50% ' + (-7 * beat).toFixed(2) + 'px';
+          if (pending) { const next = pending; pending = undefined; paint(next); }
+        };
+        data.canvas = art.current!.transferControlToOffscreen();
+      }
+      busy = true;
+      worker.postMessage(data, data.canvas ? [data.canvas] : []);
+    }
     const size = () => {
-      const { clientWidth: w, clientHeight: h } = el;
-      if (!near || !w || sized === `${w}x${h}`) return;
-      sized = `${w}x${h}`;
-      scene.resize(w, h);
-      scene.draw(performance.now(), listen(0));
+      if (!near || !canPaint) return;
+      const w = el.clientWidth, h = el.clientHeight;
+      if (!w || !h || (width === w && height === h && density === devicePixelRatio)) return;
+      width = w; height = h; density = devicePixelRatio;
+      paint({ width, height, density, time: performance.now(), sound: listen(0) });
     };
     const tick = (time: number) => {
       frame = requestAnimationFrame(tick);
-      gap += (Math.min(100, time - seenAt) - gap) * 0.05;
-      seenAt = time;
-      // thirty pictures a second are plenty; a machine that is struggling gets fewer, so the page still scrolls
-      if (time - drawn < (gap > 34 ? 80 : 30)) return;
-      drawn = time;
-      scene.draw(time, listen(time));
-      el.style.setProperty('--beat', scene.beat.toFixed(3));
-      el.style.setProperty('--bass', scene.bass.toFixed(3));
+      if (width && height) paint({ width, height, density, time, sound: listen(time) });
     };
     // nothing is drawn until the reader is close, and nothing moves unless it is on screen
     const close = new IntersectionObserver(([e]) => { near = e.isIntersecting; size(); }, { rootMargin: '700px' });
     const seen = new IntersectionObserver(([e]) => {
       cancelAnimationFrame(frame);
-      if (e.isIntersecting && !still) { near = true; size(); frame = requestAnimationFrame(tick); }
+      if (canPaint && e.isIntersecting && !still) { near = true; size(); frame = requestAnimationFrame(tick); }
     });
     const filling = new IntersectionObserver(([e]) => root.toggleAttribute('data-finale', e.isIntersecting), { rootMargin: '0px 0px -75% 0px' });
     const resized = new ResizeObserver(size);
@@ -72,6 +91,7 @@ export function Finale() {
     resized.observe(el);
     return () => {
       cancelAnimationFrame(frame);
+      worker?.terminate();
       close.disconnect(); seen.disconnect(); filling.disconnect(); resized.disconnect();
       root.removeAttribute('data-finale');
     };

@@ -1,3 +1,7 @@
+import {writePref} from './prefs';
+import {clearUndo} from './ui';
+import {resetOrder} from './queue';
+import { changeViewer, peek, remember, viewerEpoch } from '../lib/snapshots';
 /**
  * Accounts: who is signed in, and keeping this device's library in step with the
  * server copy. Playlists, favourites and history live locally first (as they always
@@ -18,7 +22,12 @@ let me: Me | null = null;
 let applying = false; // true while server data is being written locally, so it does not echo back up
 const subs = new Set<() => void>();
 const sub = (fn: () => void) => { subs.add(fn); return () => { subs.delete(fn); }; };
-function setMe(next: Me | null) { me = next; subs.forEach((f) => f()); }
+function setMe(next: Me | null) {
+  if(me?.username && next?.username!==me.username){clearUndo();resetOrder()}
+  changeViewer(next?.username ?? '');
+  unreadCount=peek<number>('notes','unread')??0;
+  unreadSubs.forEach(f=>f());
+  me = next; subs.forEach((f) => f()); }
 export const useMe = () => useSyncExternalStore(sub, () => me);
 export const signedIn = () => me;
 
@@ -54,15 +63,12 @@ export function avatarIndexFor(username: string): number {
   return h % 28;
 }
 
-/** Quietly warm a public read so navigating to it feels instant. */
-export function prefetch(path: string) {
-  try { void fetch(path, { credentials: 'same-origin' }).catch(() => {}); } catch { /* warming is best-effort */ }
-}
-
 /** Re-read the signed-in profile (after an edit, say). */
 export async function refreshMe() {
   try {
     const r = await api<{ user: Me | null }>('/api/auth');
+    if(!('user' in r))return;
+    if(!r.user)useLibraryOf(null);
     setMe(r.user);
     if (r.user) void refreshUnread();
   } catch { /* keep what we have */ }
@@ -79,8 +85,11 @@ export const useUnread = () => useSyncExternalStore(
 export async function refreshUnread() {
   if (!me) { unreadCount = 0; unreadSubs.forEach((f) => f()); return; }
   try {
+    const ticket=viewerEpoch()
     const r = await api<{ unread: number }>('/api/notifications');
+    if(ticket!==viewerEpoch())return
     unreadCount = r.unread ?? 0;
+    remember('notes','unread',unreadCount,ticket)
   } catch { /* the dot is a courtesy, never a blocker */ }
   unreadSubs.forEach((f) => f());
 }
@@ -90,11 +99,14 @@ export const avatarUrl = (u: { username: string; avatar?: number; isOfficial?: b
   `${u.isOfficial ? '/avatars/p29.jpg' : `/avatars/p${String((u.avatar ?? avatarIndexFor(u.username)) + 1).padStart(2, '0')}.jpg`}?v=${AVATAR_VERSION}`;
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if(typeof navigator!=='undefined'&&navigator.onLine===false)throw Error('Offline');
   const res = await fetch(path, {
+    signal:AbortSignal.timeout(init?.method?8000:3900),
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     ...init,
   });
+  if(path==='/api/auth'&&!init?.method&&res.status===401)return {user:null} as T;
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data as T;
@@ -106,7 +118,7 @@ const post = <T>(path: string, body: unknown) => api<T>(path, { method: 'POST', 
 interface AuthResult { user: Me; code?: string }
 
 async function enter(result: AuthResult) {
-  useLibraryOf(result.user.username);
+  verified=true;useLibraryOf(result.user.username);
   setMe(result.user);
   authSheet.set(false);
   void refreshUnread();
@@ -128,6 +140,7 @@ export async function regenerateCode(): Promise<string> {
   return r.code;
 }
 export async function logOut() {
+  generation++;pulledFor=null;verified=false;
   try { await post('/api/auth', { action: 'logout' }); } catch { /* signed out locally either way */ }
   setMe(null);
   unreadCount = 0;
@@ -228,7 +241,7 @@ function applyLibrary(lib: ServerLibrary) {
       for (const t of [...here, ...lib.trash]) if (t && typeof t.id === 'string') byId.set(t.id, t);
       const next = [...byId.values()].sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0)).slice(0, 100);
       // drops the trash entry of anything that is live again on either side
-      const live = new Set([...sharedLibrary().map((p) => p.id), ...(lib.playlists ?? []).map((p) => p.id)]);
+      const live = new Set(sharedLibrary().filter(p=>p.synced!==playlistFingerprint(p)).map(p=>p.id));
       const kept = next.filter((t) => !live.has(t.id));
       if (JSON.stringify(kept) !== JSON.stringify(here)) trash.set(kept);
     }
@@ -236,7 +249,9 @@ function applyLibrary(lib: ServerLibrary) {
     // Only write when something actually changed: the write is what wakes the other windows.
     if (JSON.stringify(merged) !== JSON.stringify(playlists.get())) playlists.set(merged);
 
-    const favs = [...new Set([...(lib.favourites ?? []), ...getFavourites()])];
+    const previous=readPref<string[]>(libraryName('syncedLikes'),[]);
+    const local=getFavourites();
+    const favs=[...new Set([...(lib.favourites??[]).filter(s=>!previous.includes(s)||local.has(s)),...[...local].filter(s=>!previous.includes(s))])];
     if (favs.join() !== [...getFavourites()].join()) setFavourites(favs);
 
     const seen = [...(lib.history ?? [])];
@@ -254,9 +269,27 @@ let pushTimer: ReturnType<typeof setTimeout> | undefined;
  */
 let pulledFor: string | null = null;
 
-export function pushLibraryNow(force = false) {
+type SyncState = 'idle' | 'loading' | 'ready' | 'profile' | 'offline';
+let state: SyncState = 'idle';
+let generation = 0;
+let retryTimer:ReturnType<typeof setTimeout>;
+let verified=false;
+const watchers = new Set<() => void>();
+function publish(next: SyncState) {
+  state = next;
+  clearTimeout(retryTimer);
+  if((next==='offline'||next==='profile')&&navigator.onLine)retryTimer=setTimeout(reconnect,30000);
+  watchers.forEach(fn => fn());
+}
+export const useLibraryStatus = () => useSyncExternalStore(
+  fn => { watchers.add(fn); return () => { watchers.delete(fn); }; },
+  () => state,
+);
+
+export function pushLibraryNow() {
+  const ticket = generation;
   if (!me || applying) return Promise.resolve();
-  if (!force && pulledFor !== me.username) return Promise.resolve();
+  if (pulledFor !== me.username || currentLibraryOwner() !== me.username.toLowerCase()) return Promise.resolve();
   const sending = sharedLibrary();
   // What each copy looked like as it left, so the answer can tell which ones are now in step.
   const sent = new Map(sending.map((p) => [p.id, playlistFingerprint(p)]));
@@ -278,6 +311,8 @@ export function pushLibraryNow(force = false) {
   // go without it — the browser caps a keepalive body at 64 KB and would drop the request.
   return api<ServerLibrary>('/api/library', { method: 'PUT', body: payload, ...(payload.length < 60000 ? { keepalive: true } : {}) })
     .then((lib) => {
+      if (ticket !== generation) return;
+      writePref(libraryName('syncedLikes'),body.favourites);
       // adopt server ids and any fields the server settled, without echoing a push back
       applying = true;
       try {
@@ -297,15 +332,20 @@ export function pushLibraryNow(force = false) {
         }));
       } finally { applying = false; }
     })
-    .catch(() => { /* offline or server hiccup: the next change pushes again */ });
+    .catch(() => { if(ticket===generation){pulledFor=null;publish('offline')} });
 }
 /** Pick a library by the account it belongs to, or the device's own when signed out. Nothing
  *  has been pulled for it yet, so nothing may be pushed from it either. */
 function useLibraryOf(owner: string | null): void {
+  generation++;
+  clearTimeout(pushTimer);
+  pushTimer = undefined;
   pulledFor = null;
+  publish('idle');
   setLibraryOwner(owner);
 }
 function schedulePush() {
+  if (applying || !me || pulledFor !== me.username) return;
   clearTimeout(pushTimer);
   pushTimer = setTimeout(() => { pushTimer = undefined; void pushLibraryNow(); }, 700);
 }
@@ -330,16 +370,44 @@ export async function acceptMoveOffer() {
 }
 export function declineMoveOffer() { setMoveOffer(false); }
 
-async function syncFromServer() {
-  const who = me?.username ?? null;
+// The profile contains playlists but does not include the deletion log or history.
+// Only a complete GET /library may unlock the destructive full-library PUT.
+export async function syncFromServer() {
+  const who = me?.username;
+  if(who&&!verified){void reconnect();return}
+  if (!who || state === 'loading' || currentLibraryOwner() !== who.toLowerCase()) return;
+  const ticket = generation;
+  const current = () => ticket === generation && me?.username === who && currentLibraryOwner() === who.toLowerCase();
+  publish('loading');
   try {
     const lib = await api<ServerLibrary>('/api/library');
+    if (!current()) return;
+    if (![lib.playlists, lib.history, lib.favourites].every(Array.isArray)) throw Error('Incomplete library');
     applyLibrary(lib);
+    writePref(libraryName('syncedLikes'),lib.favourites);
     pulledFor = who;
+    publish('ready');
     if (serverIsEmpty(lib) && guestHasData()) setMoveOffer(true);
-    // a copy that was changed while the account was unreachable travels up now
-    if (playlists.get().some((p) => p.synced !== playlistFingerprint(p))) schedulePush();
-  } catch { /* not reachable in mock/dev: stay a local library */ }
+    if (JSON.stringify(lib.favourites)!==JSON.stringify([...getFavourites()]) || JSON.stringify((lib.trash??[]).map(t=>t.id).sort())!==JSON.stringify(trash.get().map(t=>t.id).sort()) || playlists.get().some((p) => p.synced !== playlistFingerprint(p))) schedulePush();
+    return;
+  } catch {
+    if (!current()) return;
+    pulledFor = null;
+  }
+  try {
+    const profile = await api<Pick<ServerLibrary,'playlists'|'favourites'> & {user: Me; isMe: boolean}>(
+      '/api/user?username=' + encodeURIComponent(who)
+    );
+    if (!current()) return;
+    if (!profile.isMe || profile.user?.username?.toLowerCase() !== who.toLowerCase() ||
+        !Array.isArray(profile.playlists)) throw Error('Profile mismatch');
+    const {favourites: _likes, ...profileView} = profile;
+    if ('stats' in profileView) remember('self',who,profileView,viewerEpoch());
+    applyLibrary({playlists: profile.playlists, favourites: profile.favourites ?? [...getFavourites()], history: []});
+    publish('profile');
+  } catch {
+    if (current()) publish('offline');
+  }
 }
 
 /** One quiet check at startup, and change-watching while signed in. */
@@ -348,15 +416,32 @@ export function bootAccount() {
   trash.subscribe(schedulePush);
   history.subscribe(schedulePush);
   subscribeFavourites(schedulePush);
-  void api<{ user: Me | null }>('/api/auth')
-    .then(async (r) => {
-      if (!r.user) { setSessionReady(); return; }
-      useLibraryOf(r.user.username);
-      setMe(r.user);
-      setSessionReady();
-      await syncFromServer();
-    })
-    .catch(() => { setSessionReady(); /* local-only mode stays exactly as before */ });
+  if(typeof window==='undefined')return;
+  window.addEventListener('online',reconnect);
+  window.addEventListener('offline',disconnect);
+  window.addEventListener('focus',()=>{if(state==='offline'||state==='profile')reconnect()});
+  void reconnect();
+}
+function disconnect(){
+  generation++;pulledFor=null;verified=false;publish('offline');setSessionReady();
+}
+let checking=-1;
+async function reconnect(){
+  if(navigator.onLine===false){disconnect();return}
+  const boot=generation;
+  if(checking===boot)return;
+  checking=boot;
+  try{
+    const r=await api<{user:Me|null}>('/api/auth');
+    if(boot!==generation)return;
+    if(r.user===null){setMe(null);useLibraryOf(null);return}
+    if(!r.user?.username)throw Error('Missing session response');
+    verified=true;
+    if(currentLibraryOwner()!==r.user.username.toLowerCase())useLibraryOf(r.user.username);
+    setMe(r.user);setSessionReady();
+    void refreshUnread();await syncFromServer();
+  }catch{if(boot===generation)disconnect()}
+  finally{if(checking===boot)checking=-1;setSessionReady()}
 }
 
 /* After the first frame, not before it: the session check is a courtesy, never a gate on

@@ -31,13 +31,15 @@ await page.getByRole('searchbox', { name: 'Search songs' }).fill('track b');
 check('search filters the library', (await page.locator('.song').count()) === 1);
 await page.getByRole('searchbox', { name: 'Search songs' }).fill('');
 await page.getByRole('button', { name: 'With video' }).click();
-check('video filter', (await page.locator('.song').count()) === 0);
+check('video filter', (await page.locator('.song').count()) === 1 && (await page.locator('.song').getAttribute('href')) === '/song/mock-partial');
 await page.getByRole('button', { name: 'All', exact: true }).click();
+// Play in title order so A leads to B independently of the newest uploads.
+await page.getByRole('combobox',{name:'Sort by'}).selectOption('az');
 const clipped = await page.locator('.cover-title > span').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.parentElement.offsetHeight > e.closest('.cover').offsetHeight).length);
 check('cover titles fit their art', clipped === 0, `${clipped} overflowing`);
 await page.getByRole('link', { name: /Demo Track A/ }).click();
 check('song has its own address', new URL(page.url()).pathname === '/song/mock-four-stems');
-await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 await page.getByRole('button', { name: 'Pause', exact: true }).waitFor(); // a tapped song starts by itself
 await wait(1500);
 const t1 = await time();
@@ -147,7 +149,7 @@ check('keeps playing in the mini player on the library page', true);
 await shot('library-mini');
 await main.getByRole('link', { name: 'Listening' }).click();
 await page.getByRole('button', { name: 'Back', exact: true }).isVisible();
-await page.getByText(/Stems ready/).waitFor();
+await page.locator('.status').getByText(/Stems ready/).waitFor();
 check('6 stems get 6 channels', (await page.locator('.channel').count()) === 6);
 
 for (const [name, w, h] of [['phone', 375, 700], ['tablet', 820, 1100], ['landscape', 1024, 700]]) {
@@ -161,7 +163,7 @@ for (const [name, w, h] of [['phone', 375, 700], ['tablet', 820, 1100], ['landsc
   await page.locator('.song >> nth=0').waitFor();
   await shot(`library-${name}`);
   await page.getByRole('link', { name: /Demo Track A/ }).click();
-  await page.getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
+  await page.locator('.status').getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
   await wait(2500);
   await shot(`player-${name}`);
   const fits = await page.evaluate(() => {
@@ -169,7 +171,7 @@ for (const [name, w, h] of [['phone', 375, 700], ['tablet', 820, 1100], ['landsc
     return box('.bar .play').bottom <= innerHeight && box('.waveform').right <= innerWidth && box('.shell').width <= innerWidth && box('.stage').height > 150;
   });
   check(`${name} player fits one screen`, fits);
-  if (w < 900) {
+  if (w < 740) {
     for (const [tab, sel] of [['Mixer', '.channel'], ['Practice', '.checkpoint'], ['Downloads', '.downloads a'], ['Lyrics', '.word']]) {
       await view(tab);
       check(`${name} ${tab} tab shows its content`, await page.locator(sel).first().isVisible());
@@ -181,7 +183,7 @@ for (const [name, w, h] of [['phone', 375, 700], ['tablet', 820, 1100], ['landsc
 await page.setViewportSize({ width: 1280, height: 860 });
 await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 await page.goto(`${APP}/song/mock-four-stems`);
-await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 await page.locator('.word').nth(10).click();
 await page.getByRole('button', { name: 'Play', exact: true }).click();
 const sync = page.getByRole('button', { name: /Sync lyrics/ });
@@ -224,19 +226,19 @@ await menuItem('Share');
 const link = await page.evaluate(() => navigator.clipboard.readText());
 check('share copies a link to the moment', /\/song\/mock-four-stems\?t=2\d$/.test(link), link);
 await page.reload();
-await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 check('mix and speed are remembered', (await page.locator('.speed select').inputValue()) === '0.8' && (await page.getByRole('button', { name: 'Mute drums' }).getAttribute('aria-pressed')) === 'true');
 check('a reload carries on from the same place', (await time()) > 20, `t=${await time()}`);
 // having listened to something else since, coming back offers the place instead of jumping to it
 await page.evaluate(() => localStorage.removeItem('sv:now'));
 await page.reload();
-await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 await page.getByRole('button', { name: /Resume from/ }).click();
 await wait(400);
 check('resume goes back to the place', (await time()) > 20, `t=${await time()}`);
 await page.getByRole('button', { name: 'Pause', exact: true }).click().catch(() => {});
 await page.goto(link);
-await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 check('shared link opens at that time', (await time()) >= 20 && new URL(page.url()).search === '', `t=${await time()}`);
 await page.goto(`${APP}/library`);
 await page.getByRole('button', { name: 'Favourites' }).click();
@@ -244,7 +246,7 @@ check('favourites filter', (await page.locator('.song').count()) === 1);
 await shot('library-favourites');
 await page.getByRole('button', { name: 'All', exact: true }).click();
 await page.goto(`${APP}/song/mock-six-stems`);
-await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 await page.locator('canvas').click({ position: { x: (await page.locator('canvas').boundingBox()).width * 0.25, y: 10 } });
 await page.getByText(/words in \d+s/).waitFor();
 check('instrumental countdown', true);
@@ -255,7 +257,7 @@ check('plays the next song at the end', true);
 
 // words: tapping one jumps to it, and the sung one fills up
 await page.goto(`${APP}/song/mock-four-stems`);
-await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 await page.locator('.word').nth(20).click();
 await wait(150);
 const at20 = await time();
@@ -306,7 +308,7 @@ await wait(150);
 check('click-to-seek works in edit', (await time()) < t12, `${t12} -> ${await time()}`);
 await shot('edit');
 await page.reload();
-await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 check('mode is remembered', (await modeButton('Edit (Stretched)').getAttribute('aria-pressed')) === 'true');
 await modeButton('Pure').click();
 await page.locator('.word').nth(12).click();
@@ -339,7 +341,7 @@ check('lyric card saves as an image', (await download).suggestedFilename().endsW
 await page.keyboard.press('Escape');
 await page.getByRole('button', { name: 'Living artwork' }).click();
 await wait(1500);
-const picture = () => page.locator('canvas.living').evaluate((c) => c.toDataURL());
+const picture = () => page.locator('canvas.living-waves').evaluate((c) => c.toDataURL());
 const frame = await picture(); await wait(400);
 check('living artwork moves with the music', frame !== (await picture()));
 check('lyrics stay on top of the living artwork', await page.locator('.word.now').isVisible());
@@ -355,8 +357,8 @@ check('escape leaves full screen', await page.locator('.aside').isVisible());
 await page.getByRole('button', { name: 'More', exact: true }).click();
 await page.getByRole('textbox', { name: 'New playlist name' }).fill('Road trip');
 await page.getByRole('button', { name: 'Create' }).click();
-await page.getByRole('dialog').getByRole('button', { name: 'Save for offline' }).click();
-await page.getByRole('dialog').getByRole('button', { name: 'Remove download' }).waitFor();
+await page.getByRole('dialog').getByRole('button', { name: /Full Vault/ }).click();
+await page.getByRole('dialog').getByRole('button', { name: 'Remove offline copy' }).waitFor();
 check('song can be saved for offline', true);
 await shot('menu');
 await page.keyboard.press('Escape');
@@ -399,7 +401,7 @@ await page.getByRole('button', { name: 'All', exact: true }).click();
 
 // a song without the newer files still shows its words
 await page.goto(`${APP}/song/mock-long-title`);
-await page.getByText(/Stems ready|device cache/).waitFor();
+await page.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 await page.getByRole('group', { name: 'Lyrics mode' }).getByRole('button', { name: 'Practice' }).click();
 check('old songs fall back to their lyrics', (await page.locator('.lyrics .word').count()) > 10);
 await page.getByRole('group', { name: 'Lyrics mode' }).getByRole('button', { name: 'Pure' }).click();
@@ -436,7 +438,7 @@ check('app can be installed', (await (await fetch(`${APP}/manifest.webmanifest`)
 for (const [w, h] of [[375, 640], [320, 568]]) {
   await page.setViewportSize({ width: w, height: h });
   await page.goto(`${APP}/song/mock-long-title`);
-  await page.getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
+  await page.locator('.status').getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
   await page.locator('.word').nth(3).click();
   await page.locator('.lyrics').hover();
   await page.mouse.wheel(0, 4000);
@@ -463,7 +465,7 @@ await locked.addInitScript(() => {
 });
 const deck = () => locked.evaluate(() => window.deck && { paused: window.deck.paused, t: window.deck.currentTime, src: window.deck.src });
 await locked.goto(`${APP}/song/mock-four-stems`);
-await locked.getByText(/Stems ready/).waitFor({ state: 'attached' });
+await locked.locator('.status').getByText(/Stems ready/).waitFor({ state: 'attached' });
 await locked.getByRole('button', { name: 'Play', exact: true }).click();
 await locked.waitForTimeout(1500);
 const d1 = await deck();
@@ -497,10 +499,10 @@ await fresh.addInitScript(() => {
   new MutationObserver(() => { if (document.querySelector('.hero')) window.sawHome = true; }).observe(document, { childList: true, subtree: true });
 });
 await fresh.goto(`${APP}/song/mock-six-stems`);
-await fresh.getByText(/Stems ready|device cache/).waitFor();
+await fresh.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 check('reload on a song page never shows home', !(await fresh.evaluate(() => window.sawHome)));
 await fresh.goto(`${APP}/?song=mock-four-stems`);
-await fresh.getByText(/Stems ready|device cache/).waitFor();
+await fresh.locator('.status').getByText(/Stems ready|device cache/).waitFor();
 check('old ?song= links redirect', new URL(fresh.url()).pathname === '/song/mock-four-stems');
 await fresh.goto(`${APP}/nope`);
 check('unknown address shows not found', await fresh.getByText('Page not found').isVisible());
@@ -509,7 +511,7 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
 {
   const tab = await browser.newPage();
   await tab.goto(`${APP}/song/mock-six-stems`);
-  await tab.getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
+  await tab.locator('.status').getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
   const title = () => tab.locator('.np-top h1').textContent();
   const toEnd = async () => {
     const w = await tab.locator('.waveform').boundingBox();
@@ -627,7 +629,7 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
   await tab.addInitScript(() => {
     const connect = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (to, ...rest) {
-      if (to === this.context.destination && this instanceof DynamicsCompressorNode) {
+      if (to === this.context.destination && this instanceof GainNode) {
         const probe = (window.probe = this.context.createAnalyser());
         probe.fftSize = 32768;
         probe.smoothingTimeConstant = 0;
@@ -637,7 +639,7 @@ check('no console errors or warnings', errors.length === 0, errors.join(' | '));
     };
   });
   await tab.goto(`${APP}/song/mock-six-stems`);
-  await tab.getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
+  await tab.locator('.status').getByText(/Stems ready|device cache/).waitFor({ state: 'attached' });
   await tab.getByRole('button', { name: 'Play', exact: true }).first().click();
   await tab.getByRole('button', { name: 'Solo vocals' }).click();
   const heard = [];

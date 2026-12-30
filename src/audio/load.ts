@@ -1,4 +1,5 @@
-import { cachePrune } from '../lib/cache';
+import { saved } from '../lib/prefs';
+import { cachePrune,touchMedia } from '../lib/cache';
 import { versionFor } from '../lib/offline';
 import type { Song } from '../lib/types';
 import { download } from './downloads';
@@ -17,8 +18,9 @@ export async function loadStems(
     signal.throwIfAborted();
     return { buffers: (await import('../mock/mock')).mockBuffers(ctx, song), fromCache: 0 };
   }
+  touchMedia(song.slug);
   const version = versionFor(song);
-  if (navigator.onLine) void cachePrune(song.slug, version);
+  if (navigator.onLine && !saved.get()[song.slug]) void cachePrune(song.slug, version);
   // the download is nine tenths of the bar, unpacking the rest
   const { bytes, fromCache } = await download(song, version, signal, (f) => onProgress(f * 0.9));
   let decoded = 0;

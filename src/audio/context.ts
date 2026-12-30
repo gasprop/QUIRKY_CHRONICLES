@@ -1,10 +1,11 @@
+import {connectOutput} from './output';
 /** The single shared AudioContext for the whole app, unlocked on the first user gesture (iOS Safari). */
 let ctx: AudioContext | null = null;
 
 export function audioContext(): AudioContext {
   if (!ctx) {
     const AC: typeof AudioContext = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    try { ctx = new AC({ sampleRate: 44100, latencyHint: 'interactive' }); } catch { ctx = new AC(); }
+    try { ctx = new AC({ latencyHint: 'interactive' }); } catch { ctx = new AC(); }
   }
   return ctx;
 }
@@ -14,7 +15,8 @@ let deck: HTMLAudioElement | null = null;
 export function audioDeck(): HTMLAudioElement {
   if (!deck) {
     deck = document.createElement('audio');
-    deck.preload = 'auto';
+    deck.crossOrigin = 'anonymous';
+    deck.preload = 'auto';connectOutput(audioContext(),deck);
   }
   return deck;
 }

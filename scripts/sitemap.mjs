@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const SITE = (process.env.SITE_URL || 'https://stemv.in').replace(/\/$/, '');
-const CATALOG = process.env.CATALOG_URL || 'https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault/resolve/main/catalog.json';
+import {catalogUrl as CATALOG} from './music-source.mjs';
 let songs = [];
 let updated = '';
 try {

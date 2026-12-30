@@ -1,3 +1,5 @@
+import { setPrivate } from '../components/PrivateListening';
+import { peek, remember, viewerEpoch, unchanged } from '../lib/snapshots';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Cover } from '../components/Cover';
@@ -57,7 +59,7 @@ function SharedCover({ cover, slugs, songs }: { cover: string | null; slugs: str
 }
 
 export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
-  id: string; songs: Song[]; onPlay: (slug: string, context: string[]) => void;
+  id: string; songs: Song[]; onPlay: (slug: string, context: string[],name?:string) => void;
   current: string | null; navigate: (path: string) => void;
 }) {
   const [data, setData] = useState<SharedData | null>(null);
@@ -135,7 +137,7 @@ export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
           {owner && (
             <p className="muted small">
               by <a href={`/u/${owner.username}`} onClick={(e) => inApp(e, () => navigate(`/u/${owner.username}`))}>
-                <Avatar user={owner} size={18} /> @{owner.username}
+                <Avatar user={owner} size={22} /> @{owner.username}
               </a>
               {owner.isOfficial && <> <FounderBadge /></>}
               {playlist.originBy && playlist.originBy !== owner.username ? <> · Copied from <a href={`/u/${playlist.originBy}`} onClick={(e) => inApp(e, () => navigate(`/u/${playlist.originBy}`))}>@{playlist.originBy}</a></> : null}
@@ -145,7 +147,7 @@ export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
             {items.length} songs · {likes} likes · {playlist.views} views{playlist.copies ? ` · ${playlist.copies} copies` : ''}
           </p>
           <div className="row wrap">
-            <button className="btn on" disabled={!items.length} onClick={() => onPlay(items[0].song.slug, items.map((t) => t.song.slug))}>
+            <button className="btn on" disabled={!items.length} onClick={() => onPlay(items[0].song.slug, items.map((t) => t.song.slug),playlist.name)}>
               <Icon name="play" size={16} />Play
             </button>
             <button type="button" className={`btn ${liked ? 'on' : ''}`} aria-pressed={liked} onClick={() => void toggleLike()}>
@@ -161,7 +163,7 @@ export function SharedPlaylistPage({ id, songs, onPlay, current, navigate }: {
         <ul className="rows tracks">
           {items.map(({ song, index }) => (
             <li key={song.slug} className={current === song.slug ? 'playing' : undefined}>
-              <button type="button" className="track" onClick={() => onPlay(song.slug, items.map((t) => t.song.slug))}>
+              <button type="button" className="track" onClick={() => onPlay(song.slug, items.map((t) => t.song.slug),playlist.name)}>
                 <Cover slug={song.slug} index={index} stem={song.stem} />
                 <span className="who"><strong>{song.title}</strong><small>{song.artist}</small></span>
               </button>
@@ -182,16 +184,19 @@ const noteText = (n: Note) =>
   : 'something happened';
 
 function Notifications() {
-  const [notes, setNotes] = useState<Note[] | null>(null);
+  const [notes, setNotes] = useState<Note[] | null>(()=>peek('notes','items'));
   useEffect(() => {
     let alive = true;
+    const ticket=viewerEpoch()
     void apiJson<{ items: Note[] }>('/api/notifications')
       .then((r) => {
         if (!alive) return;
-        setNotes(Array.isArray(r.items) ? r.items : []);
+        const items=Array.isArray(r.items)?r.items:[]
+        remember('notes','items',items,ticket)
+        setNotes(prev=>unchanged(prev,items)?prev:items)
         void post('/api/notifications', { action: 'read' }).then(() => refreshUnread()).catch(() => {});
       })
-      .catch(() => { if (alive) setNotes([]); });
+      .catch(() => { if (alive) setNotes(prev=>prev??[]); });
     return () => { alive = false; };
   }, []);
   return (
@@ -203,7 +208,7 @@ function Notifications() {
           <ul className="note-list">
             {notes.map((n, i) => (
               <li key={i} className={`note ${n.read ? '' : 'fresh'}`}>
-                <Avatar user={{ username: n.actor, avatar: n.avatar }} size={38} />
+                <Avatar user={{ username: n.actor, avatar: n.avatar }} size={46} />
                 <span className="who">
                   <strong>@{n.actor}</strong>
                   <small>{noteText(n)}{n.ts ? ` · ${new Date(n.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}</small>
@@ -225,7 +230,7 @@ export function LoginPage({ navigate }: { navigate: (path: string) => void }) {
         <>
           <div className="page-head"><h1>Account</h1></div>
           <div className="user-row static">
-            <Avatar user={me} size={56} />
+            <Avatar user={me} size={67} />
             <span className="who">
               <strong>{me.name} {me.isOfficial && <FounderBadge />}</strong>
               <small>@{me.username}</small>
@@ -243,7 +248,7 @@ export function LoginPage({ navigate }: { navigate: (path: string) => void }) {
               <strong>Private listening</strong>
               <small className="muted">Nothing you play is recorded or shown.</small>
             </span>
-            <input type="checkbox" checked={privateListen} onChange={(e) => incognito.set(e.target.checked)} />
+            <input type="checkbox" checked={privateListen} onChange={(e) => setPrivate(e.target.checked)} />
             <span className="switch" aria-hidden="true" />
           </label>
           <Notifications />

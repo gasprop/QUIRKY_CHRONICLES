@@ -76,7 +76,7 @@
           {
             "ul": [
               "Play next, or Add to queue.",
-              "Save for offline, or Remove download once it is kept.",
+              "Save for offline, or Remove offline copy once it is saved.",
               "Share, which copies a link that opens the song where it starts.",
               "Every playlist of yours with a tick beside it, plus a box to make a new one on the spot."
             ]
@@ -142,7 +142,7 @@
         "id": "offline",
         "title": "Offline and installing",
         "blocks": [
-          { "p": "⋯ then Save for offline keeps the song and its stems on this device, with the progress shown as it goes. Once it is saved the same menu offers Remove download, and the Downloaded filter in the library finds everything you kept." },
+          { "p": "Open ⋯ and choose Lite for audio, synced lyrics, waveform and sections where available. + Video adds the preview. Full Vault also saves the stems for offline mixing. You can upgrade later, or choose Remove offline copy. Find saved songs under Downloaded in the library." },
           { "p": "Saved songs play with no connection at all: on a train, in a basement, in flight mode. Everything else, meaning the catalogue, other people's playlists and anything added later, needs the network." },
           { "note": "Downloads belong to the device, not to your account. Logging out does not remove them. Clearing this site's storage in the browser does." },
           { "p": "Installed to the home screen, the vault also keeps itself offline, so it opens and finds your songs when nothing else loads." }
@@ -242,7 +242,7 @@
         "id": "apps",
         "title": "Apps",
         "blocks": [
-          { "p": "The iPhone, Android and Mac apps are the thing I am building next. They will bring downloads kept in one place, playing with the screen off, and the system's own media controls, on the same account and the same catalogue. No release date yet, and the website stays free either way." },
+          { "p": "Download Stem Vault for Apple silicon Macs from the Apps page. Native iPhone and Android apps are still in development." },
           { "p": "Until then the site installs to the home screen on both phones and behaves like an app: full screen, opens offline, saved songs ready." },
           { "links": [{ "href": "/apps", "label": "The apps page" }] }
         ]
@@ -302,7 +302,7 @@
           { "q": "Do I need an account?", "a": "No. Play, practise, download and save songs without one. I only ask you to sign in for favourites, for playlists that follow you to another device, and for following people.", "more": "#account" },
           { "q": "What is a stem?", "a": "One piece of a mix on its own. Vocals, drums, bass, guitar, piano, effects. Pull them apart to hear what a part is actually doing, or to play along with everything except yours.", "more": "#practice" },
           { "q": "Which browsers does it work in?", "a": "Current Chrome, Edge, Safari and Firefox on a computer, and Safari or Chrome on a phone. Installed to the home screen, either phone behaves like an app.", "more": "#offline" },
-          { "q": "Is there an app?", "a": "An iPhone, Android and Mac app is in the works and there is no date yet. The site installs to your home screen in the meantime and keeps your saved songs offline.", "more": "/apps" },
+          { "q": "Is there an app?", "a": "There is a Mac app for Apple silicon. Native iPhone and Android apps are in development. The site installs to your home screen in the meantime and keeps your saved songs offline.", "more": "/apps" },
           { "q": "Does it work offline?", "a": "Songs you save with the ⋯ menu play with no connection, and an installed site opens offline too. The catalogue, other people's playlists and anything new need the network.", "more": "#offline" }
         ]
       },

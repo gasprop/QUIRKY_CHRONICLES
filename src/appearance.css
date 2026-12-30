@@ -1,0 +1,121 @@
+/* The browser preference and the site override share a single palette. */
+:root {
+  --storage-saved: #41624e;
+  --storage-temp: #c18a36;
+  --storage-browser: #ac5745;
+}
+.style-options.appearance { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.appearance button { gap: 7px; min-height: 38px; height: auto; font-size: 13px; }
+.appearance svg { width: 18px; }
+.appearance button:focus-visible { outline-offset: -3px; }
+@media (max-height: 640px) {
+  .sheet:has(.vault-settings) { max-height: calc(100dvh - 26px); }
+  .sheet:has(.vault-settings)>div { padding-block: 6px 12px; }
+  .vault-settings .setting-row { min-height: 36px; }
+  .vault-settings h3 { margin: 10px 0 5px; }
+  .vault-settings .settings-tabs { margin: 0 0 8px; }
+  .vault-settings .style-options button { height: 36px; }
+}
+.appearance button[aria-pressed=true]:focus-visible { outline-color: var(--cream); }
+
+:root[data-theme="dark"] {
+  & {
+    --bg: #141918;
+    --panel: #1b2321;
+    --solid: #242d2a;
+    --line: #46534e;
+    --text: #efece2;
+    --muted: #b1bcb5;
+    --ink: #faeed6;
+    --cream: #19201e;
+    --red: #ff937c;
+    --forest: #92d6aa;
+    --mustard: #f3c470;
+    --storage-saved: var(--forest);
+    --storage-temp: var(--mustard);
+    --storage-browser: var(--red);
+    --edge: #f0eddf26;
+    --hover: #f6f1de13;
+    --raised: #2c3935;
+    --positive-bg: #233f31;
+    --pending-bg: #463722;
+    --error-bg: #492c29;
+  }
+  * { scrollbar-color: #c9d2bf57 transparent; }
+  body { background-image: none; }
+  ::selection { color: var(--cream); background: var(--mustard); }
+  input::placeholder, textarea::placeholder { color: #a3aea6; opacity: 1; }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23faeed6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5'/%3E%3C/svg%3E"); }
+  :where(.btn,.sm):enabled:hover:not(.on,.danger-btn,.stop-batch) { background-color: var(--raised); }
+  .btn.on:hover, .play:hover, .cta:hover { color: var(--cream); }
+  .icon:hover, .menu button:hover:not(:disabled), .stat-chip.like:hover,
+  .history-nav button:enabled:hover, .nav-private:hover, .nav nav a:not(.on):hover,
+  .side li button:not(.on):hover, .style-options button:not([aria-pressed=true]):hover,
+  .people-list li a:focus-visible, .list-rows li a:focus-visible { background: var(--hover); }
+  .sheet, .shortcuts, .mini, .endcard, .select-bar, .app .nav[data-floating]::before,
+  .sheet:has(.vault-settings), .sheet:has(.transfer-details), .batch-progress {
+    border-color: var(--edge);
+    box-shadow: 0 14px 48px #0006, inset 0 1px #ffffff05;
+  }
+  .sheet::backdrop, .shortcuts::backdrop { background: #030706a8; }
+  .sheet header, .mix-heading, .export-group, .settings-tabs, .setting-row+.setting-row,
+  .connections li+li, .transfer-list li, .bar, .tabs, .numbers, .hero { border-color: var(--edge); }
+  .tip { color: var(--cream); }
+  .toast-action { color: #843327; }
+
+  /* Warm vinyl jacket, with the original printed artwork left in full colour. */
+  .hero h1 { --red: #e96e50; }
+  .hero h1 span { filter: drop-shadow(.022em .026em 0 #080c0b88); }
+  .tagline { text-shadow: 0 1px 4px #101410; }
+  .tapes { background: #0d1211; color: var(--ink); border-block: 1px solid var(--line); }
+  .tape a i { box-shadow: 0 0 0 2px var(--ink); }
+  .tape a i::after { background: var(--ink); }
+  .sung span { color: #faeed67a; }
+  .sung span.now { background-image: linear-gradient(90deg,var(--red) calc(var(--fill)*100%),#faeed67a calc(var(--fill)*100% + 4px)); }
+  .finale-tear { background-color: var(--bg); }
+  .bone { background-image: linear-gradient(100deg, #202927 30%, #35413c 50%, #202927 70%); }
+  .nav-start::before { background: var(--edge); }
+  .nav .brand img { box-shadow: 0 0 0 1px #faeed657; }
+  .nav:not([data-floating]) nav {
+    background: #25302df7;
+    box-shadow: 0 0 0 4px #25302df7,0 0 0 5px var(--edge),0 6px 18px #0004;
+  }
+  .app .nav[data-floating]::before { background: #202926fa; box-shadow: 0 4px 16px #0005; }
+  &[data-playing] .nav nav a.on::after { --red: #ac422f; }
+  .card-more { background: var(--hover); }
+  .disc, .modes button.on, .sync { color: var(--cream); background: var(--ink); }
+  .artist-face { background: var(--raised); outline-color: #f9efd053; }
+  .cover-stem { background: #14281fed; color: #c0f2c9; border-color: #a1dfa741; box-shadow: none; }
+  .song:hover .art { box-shadow: 0 12px 26px #0006; }
+  .art, .stage { outline: 1px solid #fff6d71a; outline-offset: -1px; }
+
+  /* Player, mixer and queue */
+  .modes .size-cycle { color: #fff2d8; }
+  .stem-guitar { --c: #f6ae79; }
+  .stem-bass { --c: #76d5cf; }
+  .stem-piano { --c: #aabfff; }
+  .channel.silent :is(.name,.pct) { opacity: .7; }
+  .reset-mix:enabled, .transfer-actions .stop-batch { background: #ff937c17; }
+  .reset-mix:enabled:hover { background: #ff937c2b; }
+  .side li button.on, .side li button:not(.on):active { background: #374b40; color: var(--ink); }
+  .side li button.on small, .side li button:not(.on):active small { color: #d0ded4; }
+  .side .eq i { background: var(--forest); }
+  .seek-rail, .transfer-meter { background: #ffffff26; }
+  .menu .danger { color: var(--red); }
+  .sheet:has(.vault-settings) header .icon, .style-options,
+  .switch-list, .transfer-details .transfer-overview { background: #10171585; }
+  .sheet:has(.vault-settings) header .icon:hover { background: var(--hover); }
+  .setting-row input[role=switch]:not(:checked), .private-row .switch { background: #63706a; }
+  .setting-row input[role=switch]:checked::before { background: var(--cream); }
+  .qa[open], .apps-steps i, .bundle-options { background: #f6f1de08; border-color: var(--edge); }
+
+  /* Keep success, pending and error distinct at small text sizes. */
+  .save-state, .file-badges b, .profile-badges .badge-maker, .apps-installed {
+    color: var(--forest); background: var(--positive-bg); border-color: #92d6aa40;
+  }
+  .offline-pill, .sync-chip summary, .sync-note, .save-state.busy, .transfer-result,
+  .profile-badges .badge-collector { color: var(--mustard); background: var(--pending-bg); border-color: #f3c47040; }
+  .save-state.failed, .profile-badges .badge-listener { color: #ffac9a; background: var(--error-bg); border-color: #ff937c40; }
+  .transfer-meter>i { background: var(--forest); }
+  .transfer-result.complete { background: var(--forest); color: var(--cream); }
+}

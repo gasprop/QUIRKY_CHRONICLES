@@ -1,3 +1,4 @@
+import {musicBase} from './scripts/music-source.mjs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -10,7 +11,7 @@ const official = String(process.env.OFFICIAL_USERNAME || '').trim().toLowerCase(
 
 export default defineConfig({
   plugins: [react()],
-  define: { __OFFICIAL_USERNAME__: JSON.stringify(official) },
+  define: { __PUBLIC_MUSIC_BASE__: JSON.stringify(musicBase), __OFFICIAL_USERNAME__: JSON.stringify(official) },
   server: { host: '0.0.0.0', allowedHosts: true },
   preview: { host: '0.0.0.0', allowedHosts: true },
 });

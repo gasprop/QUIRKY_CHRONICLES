@@ -115,6 +115,7 @@ async function run(job: Job, signal: AbortSignal): Promise<Downloaded> {
   const results = await Promise.allSettled(job.song.stems.map(async (name, i) => {
     const key = stemKey(job.song.slug, job.version, name);
     let bytes = await cacheGet(key);
+    if (!bytes && navigator.onLine === false) throw Error('Stem not saved on this device');
     if (bytes) fromCache++;
     else {
       bytes = await fetchRest(mediaUrl(job.song.paths.stems[name]), key, signal, (f) => report(i, f));

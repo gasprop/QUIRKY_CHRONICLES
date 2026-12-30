@@ -1,5 +1,6 @@
 /** Direct, public Hugging Face base URL. No token, no proxy: the browser streams from here. */
-export const BASE_URL = 'https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault/resolve/main/';
+declare const __PUBLIC_MUSIC_BASE__: string;
+export const BASE_URL = __PUBLIC_MUSIC_BASE__;
 
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1';
 

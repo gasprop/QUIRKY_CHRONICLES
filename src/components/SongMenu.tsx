@@ -1,55 +1,46 @@
 import { useState } from 'react';
-import { removeOffline, saveOffline } from '../lib/offline';
+import { BundleOptions } from './Downloads';
+
 import { requireAccount } from '../lib/account';
-import { createPlaylist, playlists, saved, updatePlaylist } from '../lib/prefs';
+import { createPlaylist, playlists, updatePlaylist } from '../lib/prefs';
 import { addLast, addNext } from '../lib/queue';
 import type { Song } from '../lib/types';
-import { menu, shareSong, toast } from '../lib/ui';
+import { menu, shareSong, toast, editToast } from '../lib/ui';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 
 export function SongMenu({ songs }: { songs: Song[] }) {
   const open = menu.use();
   const lists = playlists.use();
-  const kept = saved.use();
   const [name, setName] = useState('');
-  const [progress, setProgress] = useState<{ slug: string; done: number } | null>(null);
   const song = songs.find((s) => s.slug === open?.slug);
   if (!open || !song) return null;
   const close = () => menu.set(null);
   const then = (run: () => void) => () => { close(); run(); };
-
-  const offline = async () => {
-    if (kept[song.slug]) { await removeOffline(song.slug); toast('Removed from this device'); return; }
-    setProgress({ slug: song.slug, done: 0 });
-    try {
-      await saveOffline(song, (done) => setProgress({ slug: song.slug, done }));
-      toast(`Saved “${song.title}” for offline`);
-    } catch (e) {
-      toast(`Couldn’t save it: ${(e as Error).message}`);
-    }
-    setProgress(null);
-  };
-  const busy = progress?.slug === song.slug;
 
   return (
     <Sheet title={song.title} onClose={close}>
       <div className="menu">
         <button onClick={then(() => { addNext(song.slug); toast('Plays next'); })}><Icon name="next" size={18} />Play next</button>
         <button onClick={then(() => { addLast(song.slug); toast('Added to the queue'); })}><Icon name="queue" size={18} />Add to queue</button>
-        <button disabled={busy} onClick={() => void offline()}>
-          <Icon name="files" size={18} />{busy ? `Saving… ${Math.round(progress.done * 100)}%` : kept[song.slug] ? 'Remove download' : 'Save for offline'}
-        </button>
         <button onClick={then(() => void shareSong(song, open.at?.()))}><Icon name="share" size={18} />Share</button>
         {open.extras.map((x) => <button key={x.label} onClick={then(x.run)}><Icon name={x.icon} size={18} />{x.label}</button>)}
       </div>
+      <BundleOptions song={song} />
       <h3>Playlists</h3>
       {lists.map((l) => (
         <label key={l.id} className="check">
           <input type="checkbox" checked={l.slugs.includes(song.slug)}
             onChange={(e) => {
               if (e.target.checked && !requireAccount()) return;
-              updatePlaylist(l.id, (p) => ({ ...p, slugs: e.target.checked ? [...p.slugs, song.slug] : p.slugs.filter((s) => s !== song.slug) }));
+              const adding=e.target.checked;
+              const at=playlists.get().find(p=>p.id===l.id)?.slugs.indexOf(song.slug)??-1;
+              editToast(adding?'Added to '+l.name:'Removed from '+l.name,{label:'Undo',run:()=>updatePlaylist(l.id,p=>{
+                const slugs=p.slugs.filter(s=>s!==song.slug);
+                if(!adding&&at>=0)slugs.splice(Math.min(at,slugs.length),0,song.slug);
+                return {...p,slugs};
+              })});
+              updatePlaylist(l.id, (p) => ({ ...p, slugs: adding ? [...p.slugs, song.slug] : p.slugs.filter((s) => s !== song.slug) }));
             }} />
           {l.name}
         </label>

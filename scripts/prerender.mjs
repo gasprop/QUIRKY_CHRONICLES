@@ -16,7 +16,7 @@ import { notFoundPage } from './not-found.mjs';
 
 const SITE = (process.env.SITE_URL || 'https://stemv.in').replace(/\/+$/, '');
 const BRAND = 'Stem Vault';
-const CATALOG = process.env.CATALOG_URL || 'https://huggingface.co/datasets/aryanhubhaimai/music-stem-vault/resolve/main/catalog.json';
+import {catalogUrl as CATALOG} from './music-source.mjs';
 const shell = readFileSync('dist/index.html', 'utf8');
 
 /* Who runs the place. The About page, the footer and the structured data all say this,
@@ -376,14 +376,12 @@ pages.push({
 /* ---------------------------------------------------------------- the apps pages */
 
 if (apps.length) {
-  const live = apps.filter((a) => a.url);
-  const devLine = live.length ? `${live.length} of ${apps.length} are already available.` : 'None of them has a release date yet.';
 
   pages.push({
     path: '/apps',
     body: pre(
       `<h1>Stem Vault for iPhone, Android and Mac</h1>` +
-        `<p>Native apps are in development. They will play the same library, keep songs on the device and work without a connection. The website stays as it is. ${devLine}</p>` +
+        `<p>Stem Vault is available for Apple silicon Macs. On iPhone and Android, install the web player from your browser while the native apps are in development.</p>` +
         `<h2>What each app adds</h2>` +
         linkList(apps.map((a) => [`/apps/${a.id}`, `${a.name} (${a.system}): ${a.line}`])) +
         `<h2>Use the website on your phone now</h2>` +
@@ -399,7 +397,7 @@ if (apps.length) {
     ),
     head: head({
       title: 'Apps for iPhone, Android and Mac',
-      description: 'Stem Vault apps for iPhone, Android and Mac are in development: offline downloads, background playback and native media controls, with the same library and account.',
+      description: 'Download Stem Vault for Apple silicon Macs or install the web player on your phone. Play offline, practise with synced lyrics and mix individual stems.',
       path: '/apps',
       json: combine(
         crumbs([['Home', '/'], ['Apps', '/apps']]),
@@ -426,7 +424,7 @@ if (apps.length) {
           `<ul>${(a.extras || []).map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` +
           `<h2>Good to know</h2>` +
           `<ul>${(a.notes || []).map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` +
-          `<h2>Until it is released</h2>` +
+          `<h2>${a.url ? 'Install Stem Vault' : 'Until it is released'}</h2>` +
           `<p>The website runs on the same system today, including downloads for offline listening.</p>` +
           (a.url ? `<p><a href="${esc(a.url)}" rel="noreferrer noopener">Get it on ${esc(a.store)}</a></p>` : '') +
           `<p>${others.map((o) => `<a href="/apps/${o.id}">${esc(o.name)}</a>`).join(' · ')} · <a href="/apps">All apps</a></p>`,

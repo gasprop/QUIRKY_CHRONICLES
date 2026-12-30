@@ -43,3 +43,16 @@ export async function shareSong(song: Song, at = 0) {
     if ((e as Error).name !== 'AbortError') toast(url);
   }
 }
+
+const undoStack: Array<()=>void>=[];
+export function clearUndo(){undoStack.length=0}
+export function undoEdit(){undoStack.at(-1)?.()}
+export function editToast(message:string,action:{label:string;run:()=>void}){
+  const run=()=>{
+    if(undoStack.at(-1)!==run)return;
+    undoStack.pop();action.run();toast('Edit undone');
+  };
+  undoStack.push(run);
+  if(undoStack.length>30)undoStack.shift();
+  toast(message,{label:'Undo',run});
+}
