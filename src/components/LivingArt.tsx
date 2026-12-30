@@ -35,7 +35,7 @@ export function LivingArt({ engine, art, peaks }: { engine: Engine; art: Art; pe
   const style=artStyle.use(), intensity=artIntensity.use()/100;
   const rings=style!=='light', lights=style!=='rings';
   const active=engine.playing&&!calm&&intensity>0;
-  const state=useRef({bass:0,voice:0,other:0,usual:0,spin:0,last:0,start:0,hit:0,
+  const state=useRef({bass:0,voice:0,other:0,usual:0,spin:0,last:0,start:0,hit:0,primed:0,above:false,
     pulses:[] as {born:number;energy:number}[]});
   useEffect(()=>{
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -61,7 +61,8 @@ export function LivingArt({ engine, art, peaks }: { engine: Engine; art: Art; pe
     const st=state.current, el=canvas.current;
     if(!active){
       st.pulses.length=0;
-      st.bass=st.voice=st.other=st.usual=st.last=st.start=0;
+      st.bass=st.voice=st.other=st.usual=st.last=st.start=st.primed=st.hit=0;
+      st.above=false;
       if(low.current)low.current.style.opacity='0';
       if(high.current)high.current.style.opacity='0';
       if(el)el.getContext('2d')?.clearRect(0,0,el.width,el.height);
@@ -107,10 +108,18 @@ export function LivingArt({ engine, art, peaks }: { engine: Engine; art: Art; pe
     if(!g)return;
     const w=el.width,h=el.height,cx=w/2,cy=h/2,r=Math.min(w,h)*.30;
     g.clearRect(0,0,w,h);
-    if(drums>.06 && drums>st.usual*1.25 && now-st.hit>155){
+    // Each track mounts a fresh detector. Seed it with the opening sound so
+    // an already-loud intro cannot look like a drum hit against silence.
+    if(!st.primed && drums>.06){
+      st.primed=now;
+      st.usual=drums;
+    }
+    const above=drums>.06 && drums>st.usual*1.25;
+    if(above && !st.above && st.primed && now-st.primed>900 && now-st.hit>155){
       st.hit=now;
       st.pulses.push({born:now,energy:Math.min(1,drums*1.6)});
     }
+    st.above=above;
     st.usual=ease(st.usual,drums,dt,195);
     while(st.pulses.length && now-st.pulses[0].born>900)st.pulses.shift();
     g.strokeStyle=art.light;
