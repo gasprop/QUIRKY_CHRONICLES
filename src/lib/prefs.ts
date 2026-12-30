@@ -112,6 +112,7 @@ export function setFavourites(slugs: string[]) {
 export const getFavourites = () => favourites;
 
 // The settings sheet and player share the same persistent controls.
+export const keepAwake = store<boolean>('fullscreen-awake',false,v=>typeof v==='boolean');
 export type ArtStyle = 'both' | 'rings' | 'light';
 export const artStyle = store<ArtStyle>('art-style','both',v=>v==='both'||v==='rings'||v==='light');
 export const artIntensity = store<number>('art-intensity',75,v=>typeof v==='number'&&v>=0&&v<=100);

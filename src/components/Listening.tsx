@@ -1,11 +1,13 @@
 import {useEffect,useState} from 'react';
 import {useIdle} from './hooks';
-import {scene} from '../lib/prefs';
+import {keepAwake,scene} from '../lib/prefs';
 import {toast} from '../lib/ui';
 import type {Art} from '../lib/art';
 
 export function useListening(onSong:boolean) {
   const [full,setFull]=useState(false);
+  const awake=keepAwake.use();
+  useDisplayLock(awake,full && onSong && !document.fullscreenEnabled);
   useEffect(()=>{
     const sync=()=>setFull(document.fullscreenElement===document.documentElement);
     document.addEventListener('fullscreenchange',sync);
@@ -65,4 +67,52 @@ export function useLighting(art:Art,enabled:boolean) {
     return ()=>{live=false};
   },[art,enabled]);
   return colors;
+}
+
+// The browser releases the screen lock whenever the tab becomes hidden.
+// A late request must never keep the screen on after leaving full screen.
+function useDisplayLock(enabled:boolean,immersive:boolean) {
+  useEffect(()=>{
+    if(!enabled || !navigator.wakeLock)return;
+    const mode=matchMedia('(display-mode: fullscreen)');
+    let held:WakeLockSentinel|undefined;
+    let pending=false,disposed=false,suspended=false;
+    const wanted=()=>!disposed && !suspended && !document.hidden &&
+      (immersive || !!document.fullscreenElement || mode.matches);
+    const release=()=>{
+      const previous=held;
+      held=undefined;
+      if(previous)void previous.release().catch(()=>{});
+    };
+    const sync=async()=>{
+      if(!wanted()){release();return}
+      if(pending || (held && !held.released))return;
+      pending=true;
+      try {
+        const lock=await navigator.wakeLock.request('screen');
+        if(!wanted()){await lock.release();return}
+        held=lock;
+        lock.addEventListener('release',()=>{if(held===lock)held=undefined},{once:true});
+      } catch {
+        if(wanted())toast('Your browser couldn’t keep the display awake.');
+      } finally {pending=false}
+    };
+    const hide=()=>{suspended=true;release()};
+    const show=()=>{suspended=false;void sync()};
+    document.addEventListener('visibilitychange',sync);
+    document.addEventListener('fullscreenchange',sync);
+    mode.addEventListener('change',sync);
+    window.addEventListener('pagehide',hide);
+    window.addEventListener('pageshow',show);
+    void sync();
+    return ()=>{
+      disposed=true;
+      document.removeEventListener('visibilitychange',sync);
+      document.removeEventListener('fullscreenchange',sync);
+      mode.removeEventListener('change',sync);
+      window.removeEventListener('pagehide',hide);
+      window.removeEventListener('pageshow',show);
+      release();
+    };
+  },[enabled,immersive]);
 }

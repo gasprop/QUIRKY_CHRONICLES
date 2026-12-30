@@ -2,7 +2,7 @@ import {clearPlayback} from '../lib/cache';
 import {ArtworkControls} from './LivingArt';
 import {appearance,selectAppearance,type Appearance} from '../lib/appearance';
 import {useEffect,useState} from 'react';
-import {transition,type Transition,chromatic,autoNext,incognito,saved,livingArtwork,lyricMode,lyricSize} from '../lib/prefs';
+import {keepAwake,transition,type Transition,chromatic,autoNext,incognito,saved,livingArtwork,lyricMode,lyricSize} from '../lib/prefs';
 import {LYRIC_MODES,type LyricMode} from '../lib/lyrics';
 import {changeVolume,useVolume} from '../audio/output';
 import {setPrivate} from './PrivateListening';
@@ -55,6 +55,9 @@ function Playback(){
         <option value="crossfade">Crossfade · 3 seconds</option>
       </select>
     </label>
+    <h3>Display</h3>
+    <Toggle label="Keep display awake in full screen" value={keepAwake.use()} change={keepAwake.set} disabled={!navigator.wakeLock}/>
+    {!navigator.wakeLock && <p className="storage-note">This browser doesn’t support keeping the display awake.</p>}
     <Toggle label="Chromatic player" value={chromatic.use()} change={chromatic.set}/>
     <Toggle label="Living Artwork" value={livingArtwork.use()} change={livingArtwork.set}/>
     <ArtworkControls/>
